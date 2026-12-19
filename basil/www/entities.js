@@ -696,7 +696,7 @@
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
-			${f ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete field</button><p class="faint">What items have in it goes too.</p>` : ''}
+			${f ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete field</button><p class="faint">Each item's value for this field is deleted too.</p>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
 			box.addEventListener('click', (ev) =>

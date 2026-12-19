@@ -19,7 +19,7 @@
 		{ id: 'purchase', label: 'Purchase', icon: 'cart', verb: 'Added' },
 		{ id: 'consume', label: 'Consume', icon: 'dining', verb: 'Used' }
 	];
-	const modes = () => (prefs.scanOnly ? MODES.concat([{ id: 'stock', label: 'Stock', icon: 'stock', verb: '' }]) : MODES);
+	const modes = () => (B.scanOnly() ? MODES.concat([{ id: 'stock', label: 'Stock', icon: 'stock', verb: '' }]) : MODES);
 	const mode = () => modes().find((m) => m.id === S.ui.scanMode) || MODES[0];
 	const deviceLoc = () => (prefs.deviceLocation && loc(prefs.deviceLocation)) || null;
 

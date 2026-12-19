@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.15';
+	const VERSION = '0.5.16';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -196,7 +196,11 @@
 		emit('prefs', key, value);
 	}
 	// Gemini runs with a key saved in this browser, or through Basil Server or the add-on, which add their own
-	const aiReady = () => prefs.ai && !!(prefs.geminiKey || C.serverGemini || C.gemini);
+	// An admin can turn AI off for a user on Basil Server: then not even a key of their own works
+	const aiAllowed = () => C.aiAllowed !== false;
+	const aiReady = () => aiAllowed() && prefs.ai && !!(prefs.geminiKey || C.serverGemini || C.gemini);
+	// Scan only: this device's setting, or the user's on Basil Server, which the device can't turn off
+	const scanOnly = () => prefs.scanOnly || !!C.userScanOnly;
 
 	// ---------------------------------------------------------------- API
 
@@ -1174,7 +1178,7 @@
 	{
 	// Scanning adds and consumes, so it needs Edit on Stock; the Plan tab is the meal plan
 	const scanOn = flag('STOCK') && can('stock', 'edit');
-	NAV = prefs.scanOnly && scanOn ? [{ id: 'scan', label: 'Scan', icon: 'scan', on: true }] : [
+	NAV = scanOnly() && scanOn ? [{ id: 'scan', label: 'Scan', icon: 'scan', on: true }] : [
 		{ id: 'scan', label: 'Scan', icon: 'scan', on: scanOn },
 		{ id: 'stock', label: 'Stock', icon: 'stock', on: flag('STOCK') },
 		{ id: 'plan', label: 'Plan', icon: 'utensils', on: serverFlag('RECIPES') && can('meal_plan', 'view') },
@@ -1195,7 +1199,7 @@
 	}
 
 	// The pages this device shows: none in Scan only
-	const pageList = () => (prefs.scanOnly ? [] : B.pages.filter((p) => !p.on || p.on()));
+	const pageList = () => (scanOnly() ? [] : B.pages.filter((p) => !p.on || p.on()));
 	const pageOf = (id) => pageList().find((p) => p.id === id);
 	const onTab = (id) => S.route === id || (id === 'more' && !!pageOf(S.route));
 
@@ -1468,7 +1472,7 @@
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
-		prefs, setPref, aiReady, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
+		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs
@@ -1498,6 +1502,11 @@
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
 			? await get('/basil/me/modules').catch(() => null) : null;
+		// What an admin set for this user: Scan only, and whether AI is allowed at all
+		const mine = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('user_options')
+			? await get('/basil/me').catch(() => null) : null;
+		C.userScanOnly = !!(mine && mine.scan_only);
+		C.aiAllowed = mine ? mine.ai_allowed !== false : true;
 		// Who is signed in, whether they're an admin, and the address phones reach the server at
 		const me = C.basilServer ? await get('/admin/me').catch(() => null) : null;
 		C.isAdmin = !!(me && me.is_admin);

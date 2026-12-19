@@ -4,7 +4,7 @@
 {
 	'use strict';
 	const { C, S, PROXIED, STANDALONE, LOGIN, links, U, get, post, put, del, esc, $, icon, groupIcon, topbar, renderView, renderNav, openSheet, closeSheet, toast, actions,
-		prefs, setPref, aiReady, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv, qrSvg } = B;
+		prefs, setPref, aiReady, aiAllowed, scanOnly, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv, qrSvg } = B;
 
 	const SORTS = { smart: 'Needs attention', due: 'Due date', purchased: 'Purchase date', name: 'Name' };
 	const STRATEGIES = { ai_estimate: 'AI Estimate', user_entry: 'User Entry', not_required: 'Not Required' };
@@ -63,7 +63,8 @@
 			${row({ act: 'set-toggle', id: 'sounds', icon: 'volume', label: 'Sounds', sub: 'Errors, labels printing and undo', toggle: prefs.sounds })}
 			${navigator.vibrate ? row({ act: 'set-toggle', id: 'vibration', icon: 'vibrate', label: 'Vibration', toggle: prefs.vibration }) : ''}
 			${row({ act: 'set-toggle', id: 'produce', icon: 'pepper', label: 'Produce without barcodes', sub: 'A button on Scan: pick fruit and vegetables by name or the code on their sticker.', toggle: prefs.produce })}
-			${row({ act: 'set-toggle', id: 'scanOnly', icon: 'scan', label: 'Scan only', sub: 'For a dedicated scanner: just the Scan screen, with no tabs.', toggle: prefs.scanOnly })}`;
+			${C.userScanOnly ? row({ icon: 'scan', label: 'Scan only', sub: 'Set for your account by an admin on Basil Server.', toggle: true })
+				: row({ act: 'set-toggle', id: 'scanOnly', icon: 'scan', label: 'Scan only', sub: 'For a dedicated scanner: just the Scan screen, with no tabs.', toggle: prefs.scanOnly })}`;
 		out.stock = `
 			<div class="section-label">Stock</div>
 			${row({ act: 'set-sort', icon: 'sort', label: 'Sort order', value: SORTS[prefs.sort] || SORTS.smart })}
@@ -107,7 +108,9 @@
 				arrows: `<span class="arrows"><i data-act="set-section-move" data-id="${s.id}" data-n="-1" class="${i ? '' : 'off'}">${icon('chevU')}</i><i data-act="set-section-move" data-id="${s.id}" data-n="1" class="${i < secs.length - 1 ? '' : 'off'}">${icon('chevD')}</i></span>` })).join('')}
 			${row({ act: 'set-section', id: '', icon: 'plus', label: 'Add meal' })}
 			${row({ act: 'set-plan-days', icon: 'calendar', label: 'Days to show', value: `${prefs.planDays || 3} day${prefs.planDays == 1 ? '' : 's'}`, sub: 'How many days Plan shows at a time' })}`;
-		out.ai = `
+		out.ai = !aiAllowed() ? `
+			<div class="section-label">Intelligence</div>
+			${row({ icon: 'sparkle', label: 'Gemini AI', sub: 'Turned off for your account by an admin on Basil Server.', toggle: false })}` : `
 			<div class="section-label">Intelligence</div>
 			${row({ act: 'set-ai', icon: 'sparkle', label: 'Gemini AI', sub: 'Fills in new products, estimates prices and due dates, and suggests meals', toggle: aiReady() })}
 			${prefs.ai ? row({ act: 'set-model', icon: 'sparkle', label: 'Gemini model', value: prefs.geminiModel === 'gemini-flash-latest' ? 'Latest Flash (auto)' : prefs.geminiModel }) : ''}
@@ -406,6 +409,7 @@
 
 	async function aiSetup()
 	{
+		if (!aiAllowed()) return;  // an admin turned it off for this user: no key of their own either
 		if (prefs.ai) { setPref('ai', false); return draw(); }
 		if (prefs.geminiKey || C.serverGemini || C.gemini) { setPref('ai', true); return draw(); }
 		const r = await dialog(`

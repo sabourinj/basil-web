@@ -131,7 +131,7 @@
 		else if (!I.slot || !I.slot.section) I.slot = slotForMeal(req.meal) || I.slot;
 		I.confirmed = null;
 		I.planned = {};
-		if (!aiReady()) return failIdeas('Turn on Gemini AI in Settings to get meal ideas.');
+		if (!aiReady()) return failIdeas(B.aiAllowed() ? 'Turn on Gemini AI in Settings to get meal ideas.' : 'An admin has turned Gemini AI off for your account.');
 		const s = stockLines();
 		if (!s.any) return failIdeas('Nothing in stock to cook from yet.');
 		I.state = 'loading';

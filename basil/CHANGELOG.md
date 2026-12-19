@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.16
+
+- **Scan only set by an admin.** On Basil Server 0.4.1, a user set to Scan only on the Users card sees only Scan,
+  and Settings shows the switch locked: "Set for your account by an admin".
+- **Gemini off for a user means off.** When an admin hasn't allowed a user Gemini, Settings says so and no key
+  works for them, a key saved in this browser included.
+- Deleting a custom entity field now says what it means: "Each item's value for this field is deleted too."
+
 ## 0.5.15
 
 - **Follows each user's access on Basil Server 0.4.0.** A module set to None is hidden: its tab or More entry, and
