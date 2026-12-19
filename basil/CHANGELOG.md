@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.17
+
+- Deleting a custom entity field: the warning that each item's value goes too is on the confirmation only, not
+  under the Delete button.
+
 ## 0.5.16
 
 - **Scan only set by an admin.** On Basil Server 0.4.1, a user set to Scan only on the Users card sees only Scan,
