@@ -354,7 +354,7 @@
 		catch (e)
 		{
 			if (isServerError(e) && !e.status) return fail('Connection Error: Check your network.', code, { server: true });
-			if (m.id !== 'purchase') return fail('Product not found in Grocy.', code, { unknown: true });
+			if (m.id !== 'purchase') return fail('Product not found.', code, { unknown: true });
 			const made = await addUnknown(code);
 			if (!made) return;
 			found = made;
@@ -376,19 +376,21 @@
 		return consumeOrOpen(r);
 	}
 
-	// A barcode Grocy doesn't know, looked up as Settings says
+	// A barcode the server doesn't know: Basil Server looks it up in the public catalogs when its admin
+	// has that on, and Basil adds the product; grocy looks it up and adds it with its own plugin
 	async function addUnknown(code)
 	{
-		if (prefs.lookup === 'off')
+		const mode = C.basilServer ? (C.serverLookup ? 'basil' : 'off') : 'grocy';
+		if (mode === 'off')
 		{
-			fail('Barcode not in Grocy.\n(Looking up unknown barcodes is off in Settings.)', code, { unknown: true });
+			fail('No product has this barcode.\n(Looking up unknown barcodes is off on the server.)', code, { unknown: true });
 			return null;
 		}
-		loading('Looking up externally…', code);
+		loading('Looking up the barcode…', code);
 		let note = '';
 		try
 		{
-			if (prefs.lookup === 'basil')
+			if (mode === 'basil')
 			{
 				const { hit, networkError } = await B.basilLookup(code);
 				if (hit)
@@ -448,7 +450,7 @@
 		]);
 		r.dnb = truthy((uf || {}).do_not_buy);
 		r.autoPrint = (bf || {}).auto_print_label == '1';
-		if (r.dnb && !await prompt(() => confirmDialog({ icon: 'alert', title: 'Do Not Buy', danger: true, ok: 'Purchase anyway', body: `${p.name} is marked Do Not Buy in Grocy. Purchase it anyway?` })))
+		if (r.dnb && !await prompt(() => confirmDialog({ icon: 'alert', title: 'Do Not Buy', danger: true, ok: 'Purchase anyway', body: `${p.name} is marked Do Not Buy. Purchase it anyway?` })))
 		{
 			S.ui.result = null;
 			return paintResult();
@@ -813,7 +815,7 @@
 		loading(`Transferring to ${to ? to.name : ''}…`, code);
 		let found;
 		try { found = await productByBarcode(code); }
-		catch (e) { return fail(e.status ? 'Product not found in Grocy.' : 'Connection Error: Check your network.', code, { server: !e.status }); }
+		catch (e) { return fail(e.status ? 'Product not found.' : 'Connection Error: Check your network.', code, { server: !e.status }); }
 		const p = found.info.product;
 		let row = null;
 		try { row = await barcodeRow(found); } catch (e) { /* 1 */ }
@@ -839,7 +841,7 @@
 		catch (e)
 		{
 			if (e.status === 405) return fail('Transfer not allowed (Parent Product). Check settings.', code);
-			fail(e.status === 400 ? `Grocy refused the transfer: ${e.message}` : `Transfer failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
+			fail(e.status === 400 ? `The server refused the transfer: ${e.message}` : `Transfer failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
 		}
 	}
 
@@ -856,7 +858,7 @@
 		const choice = await prompt(() => dialog(`
 			<div class="dlg-icon">${icon('camera')}</div>
 			<h3>Add a picture?</h3>
-			<p>${esc(r.newly ? `${p.name} is new, and no source had a picture of it. Take one or choose one, and Basil adds it in Grocy.` : `${p.name} has no picture in Grocy yet. Take one or choose one, and Basil adds it.`)}</p>
+			<p>${esc(r.newly ? `${p.name} is new, and no source had a picture of it. Take one or choose one, and Basil adds it.` : `${p.name} has no picture yet. Take one or choose one, and Basil adds it.`)}</p>
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Skip</button><button class="btn primary" data-dlg="take">${icon('camera')}Take photo</button></div>
 			<button class="btn ghost block" data-dlg="choose">Choose from gallery</button>`));
 		if (!choice) return;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.9
+
+- **Unknown barcodes are looked up by the server.** On Basil Server 0.1.12 or later, Basil Server asks Open Food
+  Facts, Open Products Facts and UPCitemdb, and an admin turns that on or off on its admin page; on Grocy,
+  Grocy's own lookup is used. **Look up unknown barcodes** is gone from Settings, and the add-on no longer
+  passes lookups on to UPCitemdb.
+- Settings, the connect screen and scan messages say **Server** instead of Grocy: *Server* in Settings,
+  *Server URL* when connecting, "Product not found." and the like on Scan.
+
 ## 0.5.8
 
 - **The add-on is called Basil Web** in Home Assistant, next to Basil Server, and its icon is the plain basil

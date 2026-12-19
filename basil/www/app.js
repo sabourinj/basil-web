@@ -97,13 +97,13 @@
 	const flag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.8';
+	const VERSION = '0.5.9';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
 	const PREFS_KEY = 'basil.prefs';
 	const PREF_DEFAULTS = {
-		deviceLocation: '', lookup: 'grocy', resultSeconds: 8, sounds: true, vibration: true,
+		deviceLocation: '', resultSeconds: 8, sounds: true, vibration: true,
 		sort: 'smart', planDays: 3, produce: true, scanOnly: false, ai: false, geminiKey: '', geminiModel: 'gemini-flash-latest'
 	};
 	const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -1378,6 +1378,8 @@
 		C.basilServer = !!(info && info.server && info.server.name === 'basil-server');
 		// Basil Server holds a Gemini key that this user may use (grocy has no such thing)
 		C.serverGemini = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('gemini'));
+		// Basil Server looks unknown barcodes up when its admin has that on; grocy has its own lookup
+		C.serverLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('barcode_lookup'));
 		C.featureFlags = {};
 		for (const k of Object.keys(config))
 		{
@@ -1420,8 +1422,8 @@
 			<div style="min-height:100vh;display:grid;place-items:center;padding:20px">
 				<form class="card" id="connect" style="width:min(440px,100%);padding:28px">
 					<div class="brand" style="margin-bottom:10px;--logo-h:36px">${brandMark()}</div>
-					<p class="muted" style="margin:0 0 20px">Connect to your Grocy server. In Grocy, open <i>Manage API keys</i> from settings, create a key and show its QR code.</p>
-					${askUrl ? `<div class="field"><label for="c-url">Grocy URL</label><input id="c-url" inputmode="url" autocomplete="url" placeholder="http://homeassistant.local:9192" value="${esc(C.serverUrl || '')}"></div>` : ''}
+					<p class="muted" style="margin:0 0 20px">Connect to your server. Open Basil Server’s admin page (or <i>Manage API keys</i> in Grocy), create an API key and show its QR code.</p>
+					${askUrl ? `<div class="field"><label for="c-url">Server URL</label><input id="c-url" inputmode="url" autocomplete="url" placeholder="http://homeassistant.local:9192" value="${esc(C.serverUrl || '')}"></div>` : ''}
 					<div class="field"><label for="c-key">API key</label><input id="c-key" autocomplete="off" spellcheck="false" value="${esc(C.apiKey || '')}"></div>
 					<p class="warn-text" id="c-http" hidden>Unencrypted HTTP! Fine on your home network; use HTTPS for remote access.</p>
 					${B.cameraUnavailable && !B.cameraUnavailable() ? `<button class="btn block" data-act="connect-qr" style="margin-bottom:14px">${icon('qr')}Scan the API key's QR code</button>` : ''}

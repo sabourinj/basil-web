@@ -17,9 +17,8 @@
 #   itself: anyone who could reach the port would then be signed in to Grocy.
 #   GROCY_PUBLIC_URL is where "Open Grocy" links go (default: GROCY_URL).
 #
-# Both: /ext/upcitemdb/ passes barcode lookups on to UPCitemdb, which browsers can't call
-# themselves. The add-on also passes /gemini/ on to Google's Gemini API with the key from its
-# options, when one is set.
+# The add-on also passes /gemini/ on to Google's Gemini API with the key from its options, when
+# one is set.
 set -eu
 
 WWW=/usr/share/basil
@@ -77,7 +76,7 @@ GEMINI=false
 # The add-on's direct port: Grocy's own sign-in, through this server
 direct_config() {
 	if [ -n "$GROCY_URL" ]; then
-		jq -nc --arg link "$GROCY_LINK" '{login: true, apiBase: "api", grocyUrl: $link, extBase: "ext/"}'
+		jq -nc --arg link "$GROCY_LINK" '{login: true, apiBase: "api", grocyUrl: $link}'
 	else
 		standalone_config
 	fi
@@ -85,9 +84,9 @@ direct_config() {
 # For a browser that holds its own key: the plain container
 standalone_config() {
 	if [ -n "$GROCY_URL" ]; then
-		jq -nc --arg link "$GROCY_LINK" '{standalone: true, apiBase: "api", grocyUrl: $link, extBase: "ext/"}'
+		jq -nc --arg link "$GROCY_LINK" '{standalone: true, apiBase: "api", grocyUrl: $link}'
 	else
-		echo '{"standalone": true, "extBase": "ext/"}'
+		echo '{"standalone": true}'
 	fi
 }
 write_config() { printf '// Written by basil-start (%s)\nwindow.BasilConfig = %s;\n' "$1" "$2" > "$3"; }
@@ -96,7 +95,7 @@ mkdir -p "$CONF_DIR"
 if [ "$MODE" = addon ]; then
 	[ -n "$GROCY_URL" ] || log "Set 'Grocy URL' in the add-on's Configuration tab."
 	[ -n "$API_KEY" ] || log "Set 'Grocy API key' in the add-on's Configuration tab."
-	write_config "add-on, ingress" "$(jq -nc --arg link "$GROCY_LINK" --argjson gemini "$GEMINI" '{proxied: true, grocyUrl: $link, extBase: "ext/", gemini: $gemini}')" "$WWW/config.js"
+	write_config "add-on, ingress" "$(jq -nc --arg link "$GROCY_LINK" --argjson gemini "$GEMINI" '{proxied: true, grocyUrl: $link, gemini: $gemini}')" "$WWW/config.js"
 	write_config "add-on, direct port" "$(direct_config)" "$DIRECT_CONFIG"
 else
 	write_config "container" "$(standalone_config)" "$WWW/config.js"
@@ -229,17 +228,6 @@ server {
 
 	resolver ${RESOLVER:-127.0.0.11} valid=30s ipv6=off;
 
-	# Barcode lookups for browsers: UPCitemdb sends no CORS headers
-	location /ext/upcitemdb/ {
-		limit_except GET { deny all; }
-		set \$upc https://api.upcitemdb.com;
-		rewrite ^/ext/upcitemdb/(.*)\$ /prod/trial/\$1 break;
-		proxy_pass \$upc;
-		proxy_set_header Host api.upcitemdb.com;
-		proxy_set_header Cookie "";
-		proxy_ssl_server_name on;
-		proxy_read_timeout 15s;
-	}
 $3
 $4
 }

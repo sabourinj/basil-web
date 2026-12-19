@@ -82,56 +82,17 @@
 
 	// ---------------------------------------------------------------- external lookups
 
-	const OFF_FIELDS = 'product_name,product_name_en,generic_name,brands,categories,quantity,image_front_small_url,image_url';
-
-	async function fetchJson(url, ms)
-	{
-		const ctl = new AbortController();
-		const t = setTimeout(() => ctl.abort(), ms || 8000);
-		try
-		{
-			const r = await fetch(url, { signal: ctl.signal, credentials: 'omit' });
-			if (!r.ok) return null;
-			return await r.json();
-		}
-		finally { clearTimeout(t); }
-	}
-
-	async function offLike(host, code)
-	{
-		const j = await fetchJson(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
-		if (!j || j.status != 1 || !j.product) return null;
-		const p = j.product;
-		const name = [p.product_name, p.product_name_en, p.generic_name].map((x) => String(x || '').trim()).find(Boolean);
-		if (!name) return null;
-		return { name, notes: p.quantity ? `Package: ${p.quantity}` : '', categories: p.categories || '', image: p.image_front_small_url || p.image_url || '' };
-	}
-
-	// UPCitemdb doesn't allow browser calls, so the add-on and container pass them on
-	async function upcItemDb(code)
-	{
-		const base = C.extBase ? new URL(C.extBase, location.href).href.replace(/\/$/, '') + '/upcitemdb' : 'https://api.upcitemdb.com/prod/trial';
-		const j = await fetchJson(`${base}/lookup?upc=${encodeURIComponent(code)}`);
-		const it = j && j.items && j.items[0];
-		if (!it || !it.title) return null;
-		const img = (it.images || []).find((u) => /^https?:/i.test(u)) || '';
-		return { name: it.title.trim(), notes: it.size ? `Size: ${it.size}` : '', categories: [it.category, it.description].filter(Boolean).join(' '), image: img };
-	}
-
-	// Open Food Facts, then Open Products Facts, then UPCitemdb; the first that knows it wins
+	// Basil Server asks Open Food Facts, Open Products Facts and UPCitemdb, in that order, and says what
+	// the first that knows the barcode has. A 404 is no catalog knowing it (or lookup turned off since)
 	async function basilLookup(code)
 	{
-		let networkError = false;
-		for (const src of [() => offLike('world.openfoodfacts.org', code), () => offLike('world.openproductsfacts.org', code), () => upcItemDb(code)])
+		try
 		{
-			try
-			{
-				const hit = await src();
-				if (hit) return { hit };
-			}
-			catch (e) { networkError = true; }
+			const r = await get(`/basil/barcode-lookup/${encodeURIComponent(code)}`);
+			if (r && r.name) return { hit: { name: r.name, notes: r.notes || '', categories: r.categories || '', image: r.image_url || '' } };
+			return {};
 		}
-		return { networkError };
+		catch (e) { return { networkError: !e.status || e.status >= 500 }; }
 	}
 
 	// Adds what a source knew about this barcode to Grocy; resolves with the new product's id

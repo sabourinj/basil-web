@@ -23,8 +23,9 @@ the features only Basil Server has (such as its shared Gemini key), and installs
 
 * **Scan:** purchase or consume by barcode or Grocycode. Read codes with the camera (in any current
   browser, over https), or with a USB or Bluetooth scanner in keyboard mode, with no setup.
-  * Unknown barcodes are looked up in Grocy, or in Open Food Facts, Open Products Facts and UPCitemdb, and
-    the product is created with its picture.
+  * Unknown barcodes are looked up by the server: Basil Server asks Open Food Facts, Open Products Facts and
+    UPCitemdb (an admin can turn that off), and Grocy uses its own lookup. The product is created with its
+    picture.
   * Purchases honour multipack barcodes, a product group's due-date rule (ask, estimate or none), this
     device's location, Do Not Buy, and auto-printed labels.
   * The result card counts down and offers **Undo**, **×N** quantity, **Print**, **Open** and **Link** (a
@@ -92,9 +93,6 @@ container has no login in front of it, so it never holds a key itself.
 | `GROCY_URL` | *(none)* | Grocy's address as the container sees it. Without it, browsers ask for a Grocy URL and call Grocy directly. |
 | `GROCY_PUBLIC_URL` | `GROCY_URL` | Where "Open Grocy" links go, as browsers see it |
 | `PORT` | `80` | Port inside the container |
-
-The container also passes barcode lookups through to UPCitemdb (`/ext/upcitemdb/`), which browsers can't
-call directly.
 
 ### Plain files
 

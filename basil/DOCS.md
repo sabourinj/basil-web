@@ -110,12 +110,12 @@ barcodes, and *Instructions*, *AI generated* and *Picture* on the meal plan.
 
 ## Looking up barcodes
 
-**Look up unknown barcodes** in Basil's settings picks where a barcode Grocy doesn't know is looked up:
+A barcode the server doesn't know is looked up by the server, not the browser:
 
-* **Disabled** looks nothing up: add the product in Grocy.
-* **Grocy** uses Grocy's own lookup plugin.
-* **Basil** asks Open Food Facts, Open Products Facts and UPCitemdb, from the browser. UPCitemdb goes
-  through the add-on, because it can't be called from a browser directly. Only the barcode is sent.
+* **Basil Server** asks Open Food Facts, Open Products Facts and UPCitemdb, and Basil adds the product with
+  its picture. An admin turns this on or off on Basil Server's admin page (**Unknown barcodes**); turned
+  off, unknown barcodes are added by hand. Only the barcode is sent.
+* **Grocy** uses its own barcode lookup plugin, which adds the product itself.
 
 ## Gemini (optional)
 
