@@ -111,7 +111,9 @@
 			<div class="section-label">Intelligence</div>
 			${row({ act: 'set-ai', icon: 'sparkle', label: 'Gemini AI', sub: 'Fills in new products, estimates prices and due dates, and suggests meals', toggle: aiReady() })}
 			${prefs.ai ? row({ act: 'set-model', icon: 'sparkle', label: 'Gemini model', value: prefs.geminiModel === 'gemini-flash-latest' ? 'Latest Flash (auto)' : prefs.geminiModel }) : ''}
-			${prefs.geminiKey ? row({ act: 'set-ai-remove', icon: 'trash', label: 'Remove Gemini key', sub: '••••' + prefs.geminiKey.slice(-4) }) : C.gemini ? '<p class="faint">The Basil add-on holds the Gemini key.</p>' : ''}`;
+			${prefs.geminiKey ? row({ act: 'set-ai-remove', icon: 'trash', label: 'Remove Gemini key', sub: '••••' + prefs.geminiKey.slice(-4) + (C.serverGemini ? '. Remove it to use Basil Server’s key.' : '') })
+				: C.serverGemini ? '<p class="faint">Basil Server holds the Gemini key.</p>'
+				: C.gemini ? '<p class="faint">The Basil add-on holds the Gemini key.</p>' : ''}`;
 		out.grocy = `
 			<div class="section-label">${C.basilServer ? 'Basil Server' : 'Grocy'}</div>
 			${row({ icon: 'db', label: C.basilServer ? 'Basil Server' : STANDALONE ? (C.serverUrl || 'This server’s Grocy') : PROXIED || LOGIN ? 'Grocy add-on' : 'This Grocy', sub: `User: ${C.userName || '?'}${STANDALONE && C.apiKey ? ' | API key: ••••' + C.apiKey.slice(-4) : ''}` })}
@@ -401,7 +403,7 @@
 	async function aiSetup()
 	{
 		if (prefs.ai) { setPref('ai', false); return draw(); }
-		if (prefs.geminiKey || C.gemini) { setPref('ai', true); return draw(); }
+		if (prefs.geminiKey || C.serverGemini || C.gemini) { setPref('ai', true); return draw(); }
 		const r = await dialog(`
 			<div class="dlg-icon">${icon('sparkle')}</div>
 			<h3>Gemini AI</h3>

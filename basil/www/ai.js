@@ -1,6 +1,7 @@
 /* Basil Web: Gemini, as Basil for Android uses it: filling in new products, shelf life,
- * prices and generic parents. Loaded after app.js (the shared core, Basil). The key is kept in
- * this browser, or the add-on adds its own (gemini/ on the add-on's server). */
+ * prices and generic parents. Loaded after app.js (the shared core, Basil). The key is the one
+ * kept in this browser; else Basil Server's (its /api/basil/gemini/, when it lists "gemini" for
+ * this user); else the add-on's (gemini/ on the add-on's server). */
 (function (B)
 {
 	'use strict';
@@ -11,8 +12,10 @@
 
 	function endpoint(path)
 	{
-		if (prefs.geminiKey) return { url: DIRECT + path, headers: { 'x-goog-api-key': prefs.geminiKey } };
-		return { url: new URL('gemini/v1beta/' + path, location.href).href, headers: {} };
+		if (prefs.geminiKey) return { url: DIRECT + path, headers: { 'x-goog-api-key': prefs.geminiKey }, credentials: 'omit' };
+		if (C.serverGemini)
+			return { url: B.API() + '/basil/gemini/v1beta/' + path, headers: B.authHeaders(), credentials: B.STANDALONE ? 'omit' : 'same-origin' };
+		return { url: new URL('gemini/v1beta/' + path, location.href).href, headers: {}, credentials: 'omit' };
 	}
 
 	async function call(path, body, timeoutMs)
@@ -23,7 +26,7 @@
 		try
 		{
 			const res = await fetch(ep.url, {
-				method: body ? 'POST' : 'GET', signal: ctl.signal, credentials: 'omit',
+				method: body ? 'POST' : 'GET', signal: ctl.signal, credentials: ep.credentials,
 				headers: Object.assign({ 'Content-Type': 'application/json' }, ep.headers),
 				body: body ? JSON.stringify(body) : undefined
 			});

@@ -97,7 +97,7 @@
 	const flag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.6';
+	const VERSION = '0.5.7';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -114,8 +114,8 @@
 		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 		emit('prefs', key, value);
 	}
-	// Gemini runs with a key saved in this browser, or through the add-on, which adds its own
-	const aiReady = () => prefs.ai && !!(prefs.geminiKey || C.gemini);
+	// Gemini runs with a key saved in this browser, or through Basil Server or the add-on, which add their own
+	const aiReady = () => prefs.ai && !!(prefs.geminiKey || C.serverGemini || C.gemini);
 
 	// ---------------------------------------------------------------- API
 
@@ -1376,6 +1376,8 @@
 	{
 		const [config, settings, user, info] = await Promise.all([get('/system/config'), get('/user/settings'), get('/user').catch(() => null), get('/system/info').catch(() => null)]);
 		C.basilServer = !!(info && info.server && info.server.name === 'basil-server');
+		// Basil Server holds a Gemini key that this user may use (grocy has no such thing)
+		C.serverGemini = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('gemini'));
 		C.featureFlags = {};
 		for (const k of Object.keys(config))
 		{

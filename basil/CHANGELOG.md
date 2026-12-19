@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7
+
+- **Gemini through Basil Server.** When Basil Server 0.1.11 or later holds a Gemini key that you may use, turning
+  on **Gemini AI** in Settings needs no key of your own: Basil uses the server's. A key saved in this browser still
+  comes first, and the add-on's own Gemini key still works with Grocy.
+
 ## 0.5.6
 
 - **Settings has a search box** that filters as you type. It looks through every section, not just the page's
