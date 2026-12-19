@@ -1,16 +1,25 @@
-# Basil Web 🌿
-### *A friendlier web front end for [Grocy](https://grocy.info/): scan, check stock, plan meals and shop.*
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/header-dark.svg">
+    <img src="docs/header.svg" alt="Basil Web" height="64">
+  </picture>
+</h1>
 
-Basil Web is the browser sibling of [Basil for Android](https://github.com/sabourinj/basil-android). It keeps Grocy as the
-back end and replaces the everyday screens with Basil's card-first, touch-friendly design. Anything it doesn't
-cover yet links straight into Grocy.
+### *Basil in the browser: scan, check stock, plan meals and shop.*
 
-It is plain HTML, CSS and JavaScript with no build step, and it only talks to Grocy's REST API. It works with an
-unmodified Grocy server, and installs as a Home Assistant add-on next to the Grocy add-on.
+Part of [Basil](https://github.com/sabourinj/Basil): [Android](https://github.com/sabourinj/basil-android) · **Web** · [Server](https://github.com/sabourinj/basil-server) · [Capture](https://github.com/sabourinj/basil-capture) · [Bulk](https://github.com/sabourinj/basil-bulk)
+
+Basil Web is the browser sibling of [Basil for Android](https://github.com/sabourinj/basil-android). It runs on
+[Basil Server](https://github.com/sabourinj/basil-server) or an unmodified [Grocy](https://grocy.info/) server, and
+gives the everyday screens Basil's card-first, touch-friendly design. On Grocy, anything it doesn't cover yet links
+straight into Grocy.
+
+It is plain HTML, CSS and JavaScript with no build step. It talks Grocy's REST API, plus Basil Server's own API for
+the features only Basil Server has (such as its shared Gemini key), and installs as a Home Assistant add-on.
 
 > **Status:** prototype.
 
-## ✨ What's in it
+## What's in it
 
 * **Scan:** purchase or consume by barcode or Grocycode. Read codes with the camera (in any current
   browser, over https), or with a USB or Bluetooth scanner in keyboard mode, with no setup.
@@ -47,7 +56,7 @@ unmodified Grocy server, and installs as a Home Assistant add-on next to the Gro
 * Dark plum and light themes. A bottom tab bar on phones (Recipes, Chores and custom entities open from More), a
   sidebar on wider screens.
 
-## 🛠 Installing
+## Installing
 
 ### Home Assistant add-on (recommended)
 
@@ -107,7 +116,7 @@ Then open <http://localhost:8766/demo.html>. `mock.js` stands in for Grocy with 
 `extras/grocy-fork/` has what it takes to serve Basil Web from Grocy itself at `/basil`, using Grocy's login
 session instead of an API key. See its README.
 
-## 🔑 A Grocy user and API key for Basil
+## A Grocy user and API key for Basil
 
 However you install it, Basil needs a Grocy API key:
 
@@ -120,7 +129,7 @@ However you install it, Basil needs a Grocy API key:
 On the connect screen you can paste the text behind the key's QR code (`http://…/api|key`), the same code Basil
 for Android scans, instead of typing the URL and key.
 
-## 🗂 Files
+## Files
 
 | Path | What it is |
 |---|---|
@@ -131,7 +140,7 @@ for Android scans, instead of typing the URL and key.
 | `basil/www/demo.html`, `mock.js` | Demo with fake data |
 | `extras/grocy-fork/` | Optional: serve it from a Grocy fork |
 
-## 📱 Compared with Basil for Android
+## Compared with Basil for Android
 
 Basil Web does what Basil for Android does, with these differences:
 
@@ -144,7 +153,17 @@ Basil Web does what Basil for Android does, with these differences:
 | The Gemini key in the app | Kept in the browser, or in the add-on's configuration so no browser holds it. |
 | | Extras: **Undo** on bookings, **Spoiled**, a **Due soon** filter, more than one shopping list, a light theme and a desktop layout. |
 
-## 📄 License
+## Tests
+
+There are no automated tests. Try changes in the demo (see *Demo (no server)* above):
+
+```bash
+cd basil/www && uv run --no-project python -m http.server 8766
+```
+
+Then open `http://localhost:8766/demo.html`.
+
+## License
 
 MIT. Interface icons are Google's [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0).
 Plus Jakarta Sans and JetBrains Mono are under the SIL Open Font License 1.1

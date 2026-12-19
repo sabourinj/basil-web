@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.8
+
+- **The add-on is called Basil Web** in Home Assistant, next to Basil Server, and its icon is the plain basil
+  sprig that Basil Server uses. So is the browser tab's icon.
+
 ## 0.5.7
 
 - **Gemini through Basil Server.** When Basil Server 0.1.11 or later holds a Gemini key that you may use, turning
