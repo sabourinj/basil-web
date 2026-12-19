@@ -109,10 +109,76 @@
 	const LINKS = PROXIED || LOGIN || (STANDALONE && C.apiBase) ? !!BASE : true;
 	// Basil Server has Grocy's API but not its web pages, so there is nothing to link to there
 	const links = () => LINKS && !C.basilServer;
-	const flag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
+	const serverFlag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
+
+	// ---------------------------------------------------------------- module access
+	// Basil Server gives each user None, View, Edit or Manage per module and custom entity
+	// (its "module_access" feature). None hides the module; View hides the controls that change
+	// it; Manage adds the setup ones. Without the feature (grocy) everything is allowed, as before.
+	const LEVEL_RANK = { none: 0, view: 1, edit: 2, manage: 3 };
+	const LEVEL_DOING = { view: 'see', edit: 'change', manage: 'set up' };
+	const MODULE_NAMES = { stock: 'Stock', shopping_list: 'the shopping list', recipes: 'Recipes', meal_plan: 'the meal plan',
+		chores: 'Chores', tasks: 'Tasks', batteries: 'Batteries', equipment: 'Equipment', calendar: 'the calendar' };
+	const can = (module, level) => !C.modules || LEVEL_RANK[C.modules[module] || 'edit'] >= LEVEL_RANK[level];
+	const FLAG_MODULE = { STOCK: 'stock', SHOPPINGLIST: 'shopping_list', RECIPES: 'recipes', CHORES: 'chores', TASKS: 'tasks',
+		BATTERIES: 'batteries', CALENDAR: 'calendar', EQUIPMENT: 'equipment' };
+	const flag = (name) => serverFlag(name) && (!FLAG_MODULE[name] || can(FLAG_MODULE[name], 'view'));
+	const entityModule = (el) => 'entity:' + (el.dataset.entity || el.dataset.id);
+	// What each action that changes something needs: [module, level], or a function of the clicked element
+	const S_EDIT = ['stock', 'edit'], L_EDIT = ['shopping_list', 'edit'], R_EDIT = ['recipes', 'edit'], M_EDIT = ['meal_plan', 'edit'];
+	const C_EDIT = ['chores', 'edit'], C_MANAGE = ['chores', 'manage'];
+	const NEEDS = {
+		'p-add': S_EDIT, 'p-consume': S_EDIT, 'p-open': S_EDIT, 'p-spoil': S_EDIT, 'p-edit': S_EDIT, 'batch': S_EDIT,
+		'audit': S_EDIT, 'audit-apply': S_EDIT, 'transfer': S_EDIT, 'edit-save': S_EDIT, 'edit-photo': S_EDIT,
+		'edit-conv': S_EDIT, 'edit-delete': ['stock', 'manage'], 'r-undo': S_EDIT, 'r-qty': S_EDIT, 'r-link': S_EDIT,
+		'scan-undo': S_EDIT, 'leftovers': S_EDIT, 'lo-add': S_EDIT,
+		'p-shop': L_EDIT, 'r-shop': L_EDIT, 'shop-add': L_EDIT, 'shop-add-product': L_EDIT, 'shop-clear': L_EDIT,
+		'shop-del': L_EDIT, 'shop-done': L_EDIT, 'shop-low': L_EDIT, 'shop-notes': L_EDIT, 'add-go': L_EDIT,
+		'add-pick': L_EDIT, 'add-produce': L_EDIT, 'recipe-shop': L_EDIT,
+		'recipe-add': R_EDIT, 'recipe-edit': R_EDIT, 'recipe-save': R_EDIT, 'recipe-photo': R_EDIT, 'ing-edit': R_EDIT,
+		'recipe-cook': R_EDIT, 'recipe-delete': ['recipes', 'manage'],
+		'recipe-plan': M_EDIT, 'meal-done': M_EDIT, 'meal-menu': M_EDIT, 'lo-plan': M_EDIT, 'idea-add': M_EDIT,
+		'idea-confirm': M_EDIT,
+		'chore-done': C_EDIT, 'chore-done-at': C_EDIT, 'chore-skip': C_EDIT, 'chore-undo': C_EDIT,
+		'chore-edit': C_MANAGE, 'chore-save': C_MANAGE, 'chore-delete': C_MANAGE,
+		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
+		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
+		'item-save': (el) => [entityModule(el), 'edit'],
+		'item-delete': (el) => [entityModule(el), 'edit'],
+		'field-edit': (el) => [entityModule(el), 'manage'],
+		'entity-edit': (el) => (el.dataset.id ? [entityModule(el), 'manage'] : ['admin']),
+		'entity-save': (el) => (el.dataset.id ? [entityModule(el), 'manage'] : ['admin']),
+		'entity-delete': (el) => [entityModule(el), 'manage']
+	};
+	// Why an action is refused, or '' when it's allowed
+	function refusal(el)
+	{
+		if (!C.modules) return '';
+		// Links to Scan too: scanning adds and consumes
+		let need = el.dataset.act ? NEEDS[el.dataset.act] : el.getAttribute('href') === '#/scan' ? S_EDIT : null;
+		if (typeof need === 'function') need = need(el);
+		if (!need) return '';
+		if (need[0] === 'admin') return C.isAdmin ? '' : 'Only an admin can add a custom entity';
+		if (can(need[0], need[1])) return '';
+		const name = MODULE_NAMES[need[0]] || ((S.data.entities || []).find((e) => 'entity:' + e.id === need[0]) || {}).caption || 'this';
+		return `You don't have access to ${LEVEL_DOING[need[1]]} ${name}`;
+	}
+	// Controls the user can't use aren't shown: checked as they're added to the page
+	function hideRefused(root)
+	{
+		if (!C.modules || !root.querySelectorAll) return;
+		const sel = '[data-act], a[href="#/scan"]';
+		const els = root.matches && root.matches(sel) ? [root, ...root.querySelectorAll(sel)] : root.querySelectorAll(sel);
+		for (const el of els) if (refusal(el)) el.hidden = true;
+	}
+	new MutationObserver((changes) =>
+	{
+		if (!C.modules) return;
+		for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1) hideRefused(n);
+	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.14';
+	const VERSION = '0.5.15';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -883,6 +949,8 @@
 				if (S.userfields.has(f.entity + '.' + f.name)) continue;
 				// Basil Server has columns for these
 				if (C.productFlags && f.entity === 'products' && FLAG_COLUMNS.includes(f.name)) continue;
+				// Adding a field is setup: Manage on its module (Basil Server), so don't ask when it would be refused
+				if (!can(f.entity === 'meal_plan' ? 'meal_plan' : 'stock', 'manage')) continue;
 				const body = { entity: f.entity, name: f.name, caption: f.caption, type: f.type, show_as_column_in_tables: 0 };
 				if (f.config) body.config = JSON.stringify(f.config);
 				try
@@ -1104,10 +1172,12 @@
 	let NAV = [], CLASSIC = [];
 	function buildNav()
 	{
-	NAV = prefs.scanOnly && flag('STOCK') ? [{ id: 'scan', label: 'Scan', icon: 'scan', on: true }] : [
-		{ id: 'scan', label: 'Scan', icon: 'scan', on: flag('STOCK') },
+	// Scanning adds and consumes, so it needs Edit on Stock; the Plan tab is the meal plan
+	const scanOn = flag('STOCK') && can('stock', 'edit');
+	NAV = prefs.scanOnly && scanOn ? [{ id: 'scan', label: 'Scan', icon: 'scan', on: true }] : [
+		{ id: 'scan', label: 'Scan', icon: 'scan', on: scanOn },
 		{ id: 'stock', label: 'Stock', icon: 'stock', on: flag('STOCK') },
-		{ id: 'plan', label: 'Plan', icon: 'utensils', on: flag('RECIPES') },
+		{ id: 'plan', label: 'Plan', icon: 'utensils', on: serverFlag('RECIPES') && can('meal_plan', 'view') },
 		{ id: 'shop', label: 'Shop', icon: 'cart', on: flag('SHOPPINGLIST') },
 		{ id: 'more', label: 'More', icon: 'grid', on: true }
 	].filter((n) => n.on);
@@ -1355,6 +1425,8 @@
 		const fn = actions[el.dataset.act];
 		if (!fn) return;
 		e.preventDefault();
+		const no = refusal(el);
+		if (no) return toast(no);
 		fn(el);
 	});
 
@@ -1367,6 +1439,7 @@
 
 	function route()
 	{
+		if (!NAV.length) return;  // not started yet
 		const r = (location.hash.replace(/^#\/?/, '') || 'stock').split('?')[0];
 		const prev = S.route;
 		S.route = NAV.some((n) => n.id === r) || pageOf(r) ? r : NAV.some((n) => n.id === 'stock') ? 'stock' : NAV[0].id;
@@ -1422,6 +1495,9 @@
 		C.productBrand = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_brand'));
 		C.productFlags = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_flags'));
 		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
+		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
+		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
+			? await get('/basil/me/modules').catch(() => null) : null;
 		// Who is signed in, whether they're an admin, and the address phones reach the server at
 		const me = C.basilServer ? await get('/admin/me').catch(() => null) : null;
 		C.isAdmin = !!(me && me.is_admin);

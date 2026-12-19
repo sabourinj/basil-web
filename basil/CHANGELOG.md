@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.15
+
+- **Follows each user's access on Basil Server 0.4.0.** A module set to None is hidden: its tab or More entry, and
+  Scan when Stock isn't Edit. A module set to View shows everything but hides the buttons that change it, and the
+  setup ones (editing a chore, a custom entity's fields, deleting a recipe or product) need Manage. On grocy, and
+  on older Basil Servers, nothing changes.
+
 ## 0.5.14
 
 - **Stock's search has no dropdown.** The products below narrow as you type, so the list of matching locations,
