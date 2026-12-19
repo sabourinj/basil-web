@@ -63,7 +63,22 @@
 	}
 	// Whether requests sign in with a header (an API key or that token), which pictures need too
 	const HEADER_AUTH = STANDALONE || !!SESSION;
-	const authHeaders = () => (STANDALONE ? { 'GROCY-API-KEY': C.apiKey } : SESSION ? { 'BASIL-SESSION': SESSION } : {});
+	// Act as: an admin on Basil Server can use Basil as another user, until they stop. Basil Server
+	// reads the user from this header on every call, so their access and their name go on what's done.
+	const ACT_KEY = 'basil.actAs';
+	let ACT_AS = localStorage.getItem(ACT_KEY) || '';
+	function setActAs(id)
+	{
+		if (id) localStorage.setItem(ACT_KEY, String(id));
+		else localStorage.removeItem(ACT_KEY);
+		location.reload();
+	}
+	function forgetActAs()
+	{
+		ACT_AS = '';
+		localStorage.removeItem(ACT_KEY);
+	}
+	const authHeaders = () => Object.assign(STANDALONE ? { 'GROCY-API-KEY': C.apiKey } : SESSION ? { 'BASIL-SESSION': SESSION } : {}, ACT_AS ? { 'BASIL-ACT-AS': ACT_AS } : {});
 
 	// BASE is where Grocy's own pages live (for links); API is the REST API root
 	let BASE, API;
@@ -97,7 +112,7 @@
 	const flag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.11';
+	const VERSION = '0.5.12';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -222,6 +237,7 @@
 		chevR: '<path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>',
 		chevD: '<path d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"/>',
 		chevU: '<path d="M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z"/>',
+		grip: '<path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>',
 		sparkle: '<path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/>',
 		external: '<path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>',
 		book: '<g></g><g><g/><g><path d="M21,5c-1.11-0.35-2.33-0.5-3.5-0.5c-1.95,0-4.05,0.4-5.5,1.5c-1.45-1.1-3.55-1.5-5.5-1.5S2.45,4.9,1,6v14.65 c0,0.25,0.25,0.5,0.5,0.5c0.1,0,0.15-0.05,0.25-0.05C3.1,20.45,5.05,20,6.5,20c1.95,0,4.05,0.4,5.5,1.5c1.35-0.85,3.8-1.5,5.5-1.5 c1.65,0,3.35,0.3,4.75,1.05c0.1,0.05,0.15,0.05,0.25,0.05c0.25,0,0.5-0.25,0.5-0.5V6C22.4,5.55,21.75,5.25,21,5z M21,18.5 c-1.1-0.35-2.3-0.5-3.5-0.5c-1.7,0-4.15,0.65-5.5,1.5V8c1.35-0.85,3.8-1.5,5.5-1.5c1.2,0,2.4,0.15,3.5,0.5V18.5z"/><g><path d="M17.5,10.5c0.88,0,1.73,0.09,2.5,0.26V9.24C19.21,9.09,18.36,9,17.5,9c-1.7,0-3.24,0.29-4.5,0.83v1.66 C14.13,10.85,15.7,10.5,17.5,10.5z"/><path d="M13,12.49v1.66c1.13-0.64,2.7-0.99,4.5-0.99c0.88,0,1.73,0.09,2.5,0.26V11.9c-0.79-0.15-1.64-0.24-2.5-0.24 C15.8,11.66,14.26,11.96,13,12.49z"/><path d="M17.5,14.33c-1.7,0-3.24,0.29-4.5,0.83v1.66c1.13-0.64,2.7-0.99,4.5-0.99c0.88,0,1.73,0.09,2.5,0.26v-1.52 C19.21,14.41,18.36,14.33,17.5,14.33z"/></g></g></g>',
@@ -1122,7 +1138,12 @@
 	{
 		document.documentElement.dataset.theme = S.theme;
 		document.body.classList.toggle('scan-only', NAV.length === 1);
-		$('#app').innerHTML = `
+		// While an admin acts as someone, say so on every page, with a way back
+		const acting = C.actingBy ? `
+			<div class="acting-bar" role="status">${icon('swap')}<span>Acting as <b>${esc(C.userName || 'another user')}</b></span>
+				<button class="btn" data-act="act-stop">Stop</button></div>` : '';
+		document.body.classList.toggle('acting', !!C.actingBy);
+		$('#app').innerHTML = `${acting}
 			<div class="shell">
 				<nav class="sidenav" aria-label="Main"></nav>
 				<main class="main"><div class="page" id="view"></div></main>
@@ -1377,7 +1398,7 @@
 		prefs, setPref, aiReady, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, confirmDialog, pickDialog, numberDialog, dateDialog,
-		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf
+		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs
 	});
 
 	// ---------------------------------------------------------------- boot
@@ -1385,6 +1406,12 @@
 	// Standalone: read what the Blade page would have injected from the API instead
 	async function loadRemoteConfig()
 	{
+		// A user to act as that is gone, or a signed-in user who is no longer an admin: be yourself
+		if (ACT_AS)
+		{
+			try { await get('/admin/me'); }
+			catch (e) { forgetActAs(); }
+		}
 		const [config, settings, user, info] = await Promise.all([get('/system/config'), get('/user/settings'), get('/user').catch(() => null), get('/system/info').catch(() => null)]);
 		C.basilServer = !!(info && info.server && info.server.name === 'basil-server');
 		// Basil Server holds a Gemini key that this user may use (grocy has no such thing)
@@ -1394,6 +1421,14 @@
 		// Basil Server's own product columns: brand, and the Leftover and Do Not Buy flags
 		C.productBrand = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_brand'));
 		C.productFlags = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_flags'));
+		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
+		// Who is signed in, whether they're an admin, and the address phones reach the server at
+		const me = C.basilServer ? await get('/admin/me').catch(() => null) : null;
+		C.isAdmin = !!(me && me.is_admin);
+		C.actingBy = (me && me.acting_by) || null;
+		C.publicUrl = (me && me.public_url) || '';
+		C.lanAddress = (me && me.lan_address) || '';
+		if (ACT_AS && !C.actingBy) forgetActAs();
 		C.featureFlags = {};
 		for (const k of Object.keys(config))
 		{
@@ -1557,11 +1592,13 @@
 	{
 		try
 		{
+			forgetActAs();
 			if (SESSION) await fetch(API + '/admin/logout', { method: 'POST', headers: authHeaders() });
 			else await fetch(new URL('logout', location.href), { credentials: 'same-origin', redirect: 'manual' });
 		}
 		catch (e) { /* signed out here either way */ }
 		forgetSession();
+		forgetActAs();
 		location.reload();
 	}
 

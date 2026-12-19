@@ -615,10 +615,10 @@
 				<div class="field"><label>Description</label><input data-f="description" value="${esc(st.description)}" maxlength="200" placeholder="What goes in it"></div>
 				<label class="switch"><input type="checkbox" data-f="menu" ${st.menu ? 'checked' : ''}><span>In the side menu<small>Grocy’s and Basil’s; it’s always under More</small></span></label>
 				${e ? `<label class="dlg-label">Fields</label>
-				<div class="ingredients edit">${fields.map((f, i) => `
-					<div class="ingredient">
-						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' *' : ''}</b><small>${esc(typeLabel(f.type))}${presets(f).length ? ': ' + esc(presets(f).join(', ')) : ''}</small></button>
-						<span class="arrows"><i data-act="field-move" data-entity="${e.id}" data-id="${f.id}" data-n="-1" class="${i ? '' : 'off'}">${icon('chevU')}</i><i data-act="field-move" data-entity="${e.id}" data-id="${f.id}" data-n="1" class="${i < fields.length - 1 ? '' : 'off'}">${icon('chevD')}</i></span>
+				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
+					<div class="ingredient" data-field="${f.id}">
+						${fields.length > 1 ? `<span class="drag-handle" tabindex="0" role="button" aria-label="Move ${esc(f.caption || f.name)}: drag, or use the arrow keys" title="Drag to reorder">${icon('grip')}</span>` : ''}
+						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc(typeLabel(f.type))}${presets(f).length ? ': ' + esc(presets(f).join(', ')) : ''}</small></button>
 					</div>`).join('') || '<p class="faint" style="margin:4px">None yet: add the first</p>'}</div>
 				<button type="button" class="btn block" data-act="field-edit" data-entity="${e.id}" data-id="" style="margin:8px 0 14px">${icon('plus')}Add field</button>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="entity-save" data-id="${e ? e.id : ''}">${e ? 'Save changes' : 'Next: fields'}</button></div>`;
@@ -695,7 +695,7 @@
 			<label class="dlg-label">Kind</label>
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
-			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Must be filled in</span></label>
+			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
 			${f ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete field</button><p class="faint">What items have in it goes too.</p>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
@@ -749,13 +749,12 @@
 		if (sameEntity(e)) renderView();
 	}
 
-	async function moveField(entityId, fieldId, n)
+	// Saves the fields' order as their sort numbers (10, 20, 30...), changing only those that moved
+	async function saveFieldOrder(entityId, ids)
 	{
 		const e = entityOf(entityId);
-		const fields = fieldsOf(e).slice();
-		const i = fields.findIndex((x) => x.id == fieldId), j = i + n;
-		if (i < 0 || j < 0 || j >= fields.length) return;
-		[fields[i], fields[j]] = [fields[j], fields[i]];
+		const byId = new Map(fieldsOf(e).map((f) => [String(f.id), f]));
+		const fields = ids.map((id) => byId.get(String(id))).filter(Boolean);
 		try { for (let k = 0; k < fields.length; k++) if (parseInt(fields[k].sort_number, 10) !== (k + 1) * 10) await put(`/objects/userfields/${fields[k].id}`, { sort_number: (k + 1) * 10 }); }
 		catch (err) { toast(err.message, { error: true }); }
 		await loadEntities().catch(() => {});
@@ -763,6 +762,71 @@
 		if (sheet) sheet._draw();
 		if (sameEntity(e)) renderView();
 	}
+
+	// Dragging a field by its handle. The row follows the finger or mouse; the others make room as
+	// it passes their middle; letting go saves the new order.
+	const orderOf = (list) => [...list.querySelectorAll(':scope > [data-field]')].map((r) => r.dataset.field);
+	document.addEventListener('pointerdown', (ev) =>
+	{
+		const handle = ev.target.closest('.field-order .drag-handle');
+		if (!handle || ev.button > 0) return;
+		ev.preventDefault();
+		const list = handle.closest('.field-order'), row = handle.closest('[data-field]');
+		const before = orderOf(list).join(',');
+		let lastY = ev.clientY, shift = 0;
+		row.classList.add('dragging');
+		document.body.classList.add('row-dragging');
+		handle.setPointerCapture(ev.pointerId);
+		const move = (m) =>
+		{
+			shift += m.clientY - lastY;
+			lastY = m.clientY;
+			// Swap with the neighbour once the row passes its middle
+			const prev = row.previousElementSibling, next = row.nextElementSibling;
+			if (shift < 0 && prev && prev.dataset.field && shift < -prev.offsetHeight / 2)
+			{
+				shift += prev.offsetHeight;
+				list.insertBefore(row, prev);
+			}
+			else if (shift > 0 && next && next.dataset.field && shift > next.offsetHeight / 2)
+			{
+				shift -= next.offsetHeight;
+				list.insertBefore(next, row);
+			}
+			row.style.transform = `translateY(${shift}px)`;
+		};
+		const end = () =>
+		{
+			handle.removeEventListener('pointermove', move);
+			handle.removeEventListener('pointerup', end);
+			handle.removeEventListener('pointercancel', end);
+			row.classList.remove('dragging');
+			row.style.transform = '';
+			document.body.classList.remove('row-dragging');
+			const ids = orderOf(list);
+			if (ids.join(',') !== before) saveFieldOrder(list.dataset.entity, ids);
+		};
+		handle.addEventListener('pointermove', move);
+		handle.addEventListener('pointerup', end);
+		handle.addEventListener('pointercancel', end);
+	});
+	// The arrow keys move a field whose handle has focus
+	document.addEventListener('keydown', (ev) =>
+	{
+		const handle = ev.target.closest && ev.target.closest('.field-order .drag-handle');
+		if (!handle || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+		ev.preventDefault();
+		const list = handle.closest('.field-order'), row = handle.closest('[data-field]');
+		const ids = orderOf(list), i = ids.indexOf(row.dataset.field), j = i + (ev.key === 'ArrowUp' ? -1 : 1);
+		if (j < 0 || j >= ids.length) return;
+		[ids[i], ids[j]] = [ids[j], ids[i]];
+		const id = row.dataset.field;
+		saveFieldOrder(list.dataset.entity, ids).then(() =>
+		{
+			const h = document.querySelector(`.field-order [data-field="${id}"] .drag-handle`);
+			if (h) h.focus();
+		});
+	});
 
 	// ---------------------------------------------------------------- wiring
 
@@ -795,8 +859,7 @@
 		'entity-edit': (el) => { closeSheet(true); openEntity(el.dataset.id); },
 		'entity-save': (el) => saveEntity(el.dataset.id),
 		'entity-delete': (el) => deleteEntity(el.dataset.id),
-		'field-edit': (el) => editField(el.dataset.entity, el.dataset.id),
-		'field-move': (el) => { if (!el.classList.contains('off')) moveField(el.dataset.entity, el.dataset.id, parseInt(el.dataset.n, 10)); }
+		'field-edit': (el) => editField(el.dataset.entity, el.dataset.id)
 	});
 	if (!actions.photo) actions.photo = (el) => viewPhoto(el.dataset.path);
 

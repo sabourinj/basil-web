@@ -4,7 +4,7 @@
 {
 	'use strict';
 	const { C, S, PROXIED, STANDALONE, LOGIN, links, U, get, post, put, del, esc, $, icon, groupIcon, topbar, renderView, renderNav, openSheet, closeSheet, toast, actions,
-		prefs, setPref, aiReady, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv } = B;
+		prefs, setPref, aiReady, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv, qrSvg } = B;
 
 	const SORTS = { smart: 'Needs attention', due: 'Due date', purchased: 'Purchase date', name: 'Name' };
 	const STRATEGIES = { ai_estimate: 'AI Estimate', user_entry: 'User Entry', not_required: 'Not Required' };
@@ -13,6 +13,12 @@
 	const FIRST = { scan: ['scanning'], stock: ['stock'], shop: ['shop'], plan: ['plan'], more: ['scanning'], entities: ['entities'],
 		recipes: ['plan'], chores: ['chores'] };
 	const firstFor = (route) => FIRST[route] || ((B.pageOf(route) || {}).entity ? ['entities'] : null);
+	// Settings › About › Attributions
+	const ATTRIBUTIONS = [
+		{ what: 'Scan sounds', who: 'Kenney, Interface Sounds', license: 'CC0', href: 'https://kenney.nl/assets/interface-sounds' },
+		{ what: 'Barcode reading', who: 'zxing-wasm', license: 'MIT', href: 'https://github.com/Sec-ant/zxing-wasm' },
+		{ what: 'PLU codes', who: 'International Federation for Produce Standards', license: 'IFPS', href: 'https://www.ifpsglobal.com/' }
+	];
 	const CHORE_VIEWS = { when: 'By when', person: 'By person' };
 
 	// ---------------------------------------------------------------- the sheet
@@ -112,10 +118,14 @@
 			<div class="section-label">Server</div>
 			${row({ icon: 'db', label: C.basilServer ? 'Basil Server' : STANDALONE ? (C.serverUrl || 'This server’s Grocy') : PROXIED || LOGIN ? 'Grocy add-on' : 'This Grocy', sub: `User: ${C.userName || '?'}${STANDALONE && C.apiKey ? ' | API key: ••••' + C.apiKey.slice(-4) : ''}` })}
 			${row({ act: 'set-sync', icon: 'refresh', label: 'Sync now' })}
+			${C.basilServer && !C.actingBy ? row({ act: 'connect-phone', icon: 'qr', label: 'Connect a phone', sub: 'A QR code that signs the Basil app in as you' }) : ''}
+			${canActAs() ? row({ act: C.actingBy ? 'act-stop' : 'act-as', icon: 'swap', label: C.actingBy ? 'Stop acting as ' + (C.userName || 'this user') : 'Act as…', sub: C.actingBy ? 'Back to ' + (C.actingBy.display_name || C.actingBy.username) : 'Use Basil as another user, with their access, until you stop' }) : ''}
 			${STANDALONE ? row({ act: 'set-disconnect', icon: 'logout', label: 'Disconnect' }) : ''}
 			${LOGIN ? row({ act: 'signout', icon: 'logout', label: 'Sign out' }) : ''}
 			<div class="section-label">About</div>
-			${row({ icon: 'info', label: 'Basil Web', sub: `Version ${B.VERSION} · sounds by Kenney (CC0) · barcode reading by zxing-wasm (MIT) · PLU codes from IFPS` })}`;
+			${row({ icon: 'info', label: 'Basil Web', sub: `Version ${B.VERSION}` })}
+			${row({ act: 'set-attributions', icon: 'note', label: 'Attributions', sub: 'The work Basil Web is built with' })}
+			<p class="credit">Developed with ❤️ in Massachusetts by Justin Sabourin</p>`;
 		return out;
 	}
 
@@ -452,7 +462,11 @@
 			<div class="more-grid">
 				${links()
 					? `<a class="card clickable" href="${U('/usersettings')}"><span class="ico">${icon('user')}</span><span>${esc(C.userName || 'User')}<small>User settings</small></span></a>`
-					: `<div class="card more-user"><span class="ico">${icon('user')}</span><span>${esc(C.userName || 'User')}<small>Signed in to ${C.basilServer ? 'Basil Server' : 'Grocy'}</small></span></div>`}
+					: `<div class="card more-user"><span class="ico">${icon('user')}</span><span>${esc(C.userName || 'User')}<small>${C.actingBy ? 'You are ' + esc(C.actingBy.display_name || C.actingBy.username) + ', acting as them' : 'Signed in to ' + (C.basilServer ? 'Basil Server' : 'Grocy')}</small></span></div>`}
+				${C.basilServer && !C.actingBy ? `<button class="card clickable" data-act="connect-phone"><span class="ico">${icon('qr')}</span><span>Connect a phone<small>Sign the Basil app in as you</small></span></button>` : ''}
+				${canActAs() ? (C.actingBy
+					? `<button class="card clickable" data-act="act-stop"><span class="ico">${icon('swap')}</span><span>Stop acting as ${esc(C.userName || 'this user')}<small>Back to ${esc(C.actingBy.display_name || C.actingBy.username)}</small></span></button>`
+					: `<button class="card clickable" data-act="act-as"><span class="ico">${icon('swap')}</span><span>Act as…<small>Use Basil as another user</small></span></button>`) : ''}
 				${STANDALONE
 					? `<button class="card clickable" data-act="set-disconnect"><span class="ico">${icon('logout')}</span><span>Disconnect<small>${esc(C.serverUrl || 'Forget the API key')}</small></span></button>`
 					: LOGIN ? `<button class="card clickable" data-act="signout"><span class="ico">${icon('logout')}</span><span>Sign out<small>End this session</small></span></button>`
@@ -462,8 +476,79 @@
 
 	B.views.more = renderMore;
 
+	// ---------------------------------------------------------------- Connect a phone, Act as
+
+	// Only Basil Server's admins may act as someone else; the one acting can always stop
+	const canActAs = () => !!(C.actAsFeature && (C.isAdmin || C.actingBy));
+
+	// Where a phone reaches Basil Server: the address its admin set, the one this browser connected
+	// to, or this host on the server's own port when that host is on the network
+	function phoneAddress()
+	{
+		const t = (u) => String(u || '').replace(/\/+$/, '');
+		if (C.publicUrl) return t(C.publicUrl);
+		const loopback = (h) => /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(h);
+		let url = STANDALONE && C.serverUrl ? t(C.serverUrl).replace(/\/api$/, '') : `http://${location.hostname}:9283`;
+		try
+		{
+			const u = new URL(url);
+			// A phone can't reach this computer's own loopback; the server's network address works
+			if (loopback(u.hostname)) { if (!C.lanAddress) return ''; u.hostname = C.lanAddress; }
+			return t(u.href);
+		}
+		catch (e) { return ''; }
+	}
+
+	async function connectPhone()
+	{
+		const url = phoneAddress();
+		if (!url)
+		{
+			await dialog(`<h3>Connect a phone</h3><p>Basil doesn’t know an address your phone can reach the server at. Ask your admin to set <b>Public address</b> on Basil Server’s admin page.</p><div class="dlg-btns"><button class="btn primary" data-dlg="ok">OK</button></div>`);
+			return;
+		}
+		let key;
+		try { key = await post('/admin/api-keys', { description: 'Phone · ' + new Date().toLocaleDateString() }); }
+		catch (e) { toast('Couldn’t make a key: ' + e.message); return; }
+		await dialog(`
+			<h3>Connect a phone</h3>
+			<p>In the Basil app, tap <b>Scan QR code</b> on its connect screen and point it here. It signs in as you.</p>
+			<div style="display:grid;place-items:center;gap:8px;margin:12px 0">
+				<div class="qr"><div class="skeleton"></div></div>
+				<code class="faint">${esc(url)}</code>
+			</div>
+			<p class="faint">This QR holds a new API key just for that phone. To sign it out later, delete the key under API keys on Basil Server’s admin page.</p>
+			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, async (box) =>
+		{
+			const q = box.querySelector('.qr');
+			try { q.innerHTML = await qrSvg(`${url}/api|${key.api_key}`); }
+			catch (e) { q.innerHTML = `<div class="faint">${esc(e.message)}</div>`; }
+		});
+	}
+
+	async function actAs()
+	{
+		let users;
+		try { users = await get('/users'); }
+		catch (e) { toast('Couldn’t list users: ' + e.message); return; }
+		const me = C.userLogin;
+		const items = users.filter((u) => u.username !== me).map((u) => ({ value: u.id, label: u.display_name || u.username, sub: u.display_name && u.display_name !== u.username ? u.username : '' }));
+		if (!items.length) { toast('There’s no one else to act as'); return; }
+		const id = await pickDialog({ title: 'Act as', body: 'Basil works as this user, with their access, until you stop. What you do is done in their name.', items });
+		if (id != null) B.setActAs(id);
+	}
+
 	Object.assign(actions, {
 		settings: () => openSettings(),
+		'set-attributions': () => dialog(`
+			<h3>Attributions</h3>
+			<div class="dlg-list">
+				${ATTRIBUTIONS.map((a) => `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener"><span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span><em>${esc(a.license)}</em></a>`).join('')}
+			</div>
+			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`),
+		'connect-phone': () => connectPhone(),
+		'act-as': () => actAs(),
+		'act-stop': () => B.setActAs(''),
 		'set-all': () => { S.ui.settingsAll = true; draw(); },
 		'set-toggle': (el) =>
 		{
@@ -550,6 +635,7 @@
 		{
 			if (!await confirmDialog({ title: 'Disconnect from the server?', ok: 'Disconnect', danger: true, body: "Basil forgets this server and its API key in this browser. Nothing on the server is touched." })) return;
 			localStorage.removeItem(B.STORE_KEY);
+			localStorage.removeItem('basil.actAs');
 			location.reload();
 		}
 	});

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.12
+
+- **Connect a phone.** On Basil Server, More and Settings have **Connect a phone**: it shows a QR code that the
+  Basil app scans to sign in as you, with a key of its own. No trip to the server's admin page. To sign a phone
+  out, delete its key under API keys on the admin page.
+- **Act as.** On a Basil Server that offers it (the release after 0.2.2), an admin can pick another user under
+  More or Settings and use Basil as them, with their access, until they stop. A bar across the top says who
+  you're acting as, with a Stop button.
+- **Custom entity fields drag to reorder** by their handle (or the arrow keys on a focused handle), and "Must be
+  filled in" is now **Required**.
+- **Settings › About:** the version on its own row, an **Attributions** list (scan sounds, barcode reading, PLU
+  codes) under it, and the credit line at the bottom, as in the Android app.
+
 ## 0.5.11
 
 - **Installing Basil Web as an app** (Chrome's Install button, or Add to Home Screen) names it Basil Web, with
