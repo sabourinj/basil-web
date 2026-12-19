@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.14
+
+- **Stock's search has no dropdown.** The products below narrow as you type, so the list of matching locations,
+  groups and products under the field only repeated them. Locations and groups are still picked from their chips
+  and cards, and Enter on a barcode still opens its product.
+
 ## 0.5.13
 
 - **The sign-in page is plainer:** the line explaining that you sign in with your Basil Server username and

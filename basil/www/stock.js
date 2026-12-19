@@ -32,7 +32,6 @@
 							: B.cameraUnavailable() ? `<span class="hint">${icon('qr')}</span>`
 							: `<button class="icon-btn hint" data-act="cam-search" title="Scan a barcode with the camera">${icon('camera')}</button>`}
 					</label>
-					<div id="stock-sugg" class="suggest" hidden></div>
 				</div>
 				<div id="stock-dyn"></div>
 			</div>
@@ -171,7 +170,7 @@
 			</div>`;
 	}
 
-	// ---------------------------------------------------------------- search suggestions
+	// ---------------------------------------------------------------- ranking names against a search
 
 	// 0 starts with q, 1 a word starts with q, 2 contains q, 3 a barcode starts with q
 	function rankName(name, q)
@@ -200,37 +199,6 @@
 		const i = String(name).toLowerCase().indexOf(q);
 		return i < 0 ? esc(name) : esc(name.slice(0, i)) + '<b>' + esc(name.slice(i, i + q.length)) + '</b>' + esc(name.slice(i + q.length));
 	};
-
-	function renderSuggestions()
-	{
-		const box = $('#stock-sugg');
-		const input = $('#stock-q');
-		if (!box || !input) return;
-		const q = S.ui.q.trim().toLowerCase();
-		if (!q || document.activeElement !== input || S.ui.suggPicked === S.ui.q) { box.hidden = true; return; }
-		const rows = productRows();
-		const count = (pred) => rows.filter((r) => (S.ui.showAll || r.amount > 0) && pred(r)).length;
-		const byRank = (list) => list.map((x) => ({ x, t: rankName(x.name, q) })).filter((y) => y.t >= 0).sort((a, b) => a.t - b.t || byName(a.x, b.x)).map((y) => y.x);
-		const locs = byRank(S.data.locations);
-		const groups = byRank(S.data.groups);
-		const products = rankProducts(q, rows.map((r) => r.p));
-		if (!locs.length && !groups.length && (!products.length || (products.length === 1 && products[0].name.toLowerCase() === q)))
-		{
-			box.hidden = true;
-			return;
-		}
-		const sections = [
-			locs.length && { title: 'Locations', html: locs.map((l) => { const n = count((r) => rowLocs(r).includes(String(l.id))); return `<button class="sugg" data-act="sugg-loc" data-id="${l.id}">${locIcon(l)}<span>${mark(l.name, q)}<small>${n} product${n === 1 ? '' : 's'}</small></span></button>`; }).join('') },
-			groups.length && { title: 'Product groups', html: groups.map((g) => { const n = count((r) => r.p.product_group_id == g.id); return `<button class="sugg" data-act="sugg-group" data-id="${g.id}">${groupIcon(g.name)}<span>${mark(g.name, q)}<small>${n} product${n === 1 ? '' : 's'}</small></span></button>`; }).join('') },
-			products.length && { title: 'Products', html: products.map((p) =>
-			{
-				const r = S.data.rowsById.get(String(p.id));
-				return `<button class="sugg" data-act="sugg-product" data-id="${p.id}">${thumb(p, 64, 'sm')}<span>${mark(p.name, q)}<small class="${r && r.amount > 0 ? '' : 'red'}">${r && r.amount > 0 ? esc(amountText(r.amount, p.qu_id_stock) + ' · ' + r.locSummary) : 'Out of stock'}</small></span></button>`;
-			}).join('') }
-		].filter(Boolean);
-		box.innerHTML = sections.map((s) => (sections.length > 1 ? `<div class="sugg-h">${s.title}</div>` : '') + s.html).join('');
-		box.hidden = false;
-	}
 
 	// ---------------------------------------------------------------- Product sheet
 
@@ -891,9 +859,6 @@
 		'stock-clear': () => { Object.assign(S.ui, { q: '', loc: 'all', group: 'all', onlyLow: false, onlyDue: false, showAll: true }); renderView(); },
 		'clear-q': () => { S.ui.q = ''; renderView(); $('#stock-q').focus(); },
 		'cam-search': () => B.openCameraSheet((code) => { S.ui.q = ''; return findByBarcode(code); }),
-		'sugg-loc': (el) => { Object.assign(S.ui, { loc: el.dataset.id, q: '' }); renderView(); },
-		'sugg-group': (el) => { Object.assign(S.ui, { group: el.dataset.id, q: '' }); renderView(); },
-		'sugg-product': (el) => { S.ui.suggPicked = S.ui.q; renderSuggestions(); openProduct(el.dataset.id); },
 		product: (el) => openProduct(el.dataset.id),
 		photo: (el) => viewPhoto(el.dataset.path),
 		'p-add': (el) => stockAction('p-add', el.dataset.id, el.dataset.loc),
@@ -917,7 +882,6 @@
 		if (e.target.id !== 'stock-q') return;
 		const hadQ = !!S.ui.q;
 		S.ui.q = e.target.value;
-		S.ui.suggPicked = null;
 		if (hadQ !== !!S.ui.q)
 		{
 			// swap the clear button in/out without losing focus
@@ -928,12 +892,7 @@
 			i.setSelectionRange(pos, pos);
 		}
 		else onStockSearch();
-		renderSuggestions();
 	});
-	document.addEventListener('focusin', (e) => { if (e.target.id === 'stock-q') renderSuggestions(); });
-	document.addEventListener('focusout', (e) => { if (e.target.id === 'stock-q') setTimeout(renderSuggestions, 150); });
-	// Picking a suggestion mustn't blur the field first
-	document.addEventListener('mousedown', (e) => { if (e.target.closest('#stock-sugg')) e.preventDefault(); });
 
 	document.addEventListener('keydown', (e) =>
 	{
@@ -942,11 +901,6 @@
 		{
 			const v = e.target.value.trim();
 			if (/^(\d{6,}|grcy:\S+)$/i.test(v)) findByBarcode(v);
-			else
-			{
-				const first = $('#stock-sugg:not([hidden]) .sugg');
-				if (first) first.click();
-			}
 		}
 		if (e.target.id === 'stock-q' && e.key === 'Escape') { e.target.blur(); }
 		// Enter or space on a product card opens it
