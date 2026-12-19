@@ -112,7 +112,7 @@
 	const flag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.12';
+	const VERSION = '0.5.13';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1499,8 +1499,7 @@
 		$('#app').innerHTML = `
 			<div style="min-height:100vh;display:grid;place-items:center;padding:20px">
 				<form class="card" id="signin" style="width:min(440px,100%);padding:28px">
-					<div class="brand" style="margin-bottom:10px;--logo-h:36px">${brandMark()}</div>
-					<p class="muted" style="margin:0 0 20px">Sign in with your Basil Server username and password.</p>
+					<div class="brand" style="margin-bottom:24px;--logo-h:36px">${brandMark()}</div>
 					<div class="field"><label for="s-user">Username</label><input id="s-user" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(username || '')}"></div>
 					<div class="field"><label for="s-pass">Password</label><input id="s-pass" type="password" autocomplete="current-password"></div>
 					<label class="switch" style="margin-bottom:14px"><input type="checkbox" id="s-stay" checked><span>Stay signed in<small>On this device, after the browser closes</small></span></label>

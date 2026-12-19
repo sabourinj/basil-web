@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.13
+
+- **The sign-in page is plainer:** the line explaining that you sign in with your Basil Server username and
+  password is gone.
+
 ## 0.5.12
 
 - **Connect a phone.** On Basil Server, More and Settings have **Connect a phone**: it shows a QR code that the
