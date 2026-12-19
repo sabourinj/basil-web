@@ -1,7 +1,7 @@
 {
-	"name": "Basil",
+	"name": "Basil Web",
 	"short_name": "Basil",
-	"description": "A friendlier front end for Grocy: scan, check stock, plan meals and shop.",
+	"description": "Your pantry on Basil Server or Grocy: scan, check stock, plan meals and shop.",
 	"start_url": "./",
 	"scope": "./",
 	"display": "standalone",

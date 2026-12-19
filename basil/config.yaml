@@ -1,7 +1,7 @@
 name: Basil Web
-version: "0.5.10"
+version: "0.5.11"
 slug: basil
-description: A friendlier front end for Grocy - scan, check stock, plan meals and shop
+description: Your pantry on Basil Server or Grocy - scan, check stock, plan meals and shop
 url: https://github.com/sabourinj/basil-web
 arch:
   - aarch64

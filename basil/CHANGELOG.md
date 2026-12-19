@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.11
+
+- **Installing Basil Web as an app** (Chrome's Install button, or Add to Home Screen) names it Basil Web, with
+  "Basil" under its icon, and describes it as working with Basil Server or Grocy. The add-on's description in
+  Home Assistant says the same.
+
 ## 0.5.10
 
 - **Brand.** On Basil Server 0.1.13 or later, products have a brand: shown under the product's name, edited
