@@ -448,7 +448,7 @@
 			get(`/userfields/products/${p.id}`).catch(() => ({})),
 			r.barcodeRow ? get(`/userfields/product_barcodes/${r.barcodeRow.id}`).catch(() => ({})) : Promise.resolve({})
 		]);
-		r.dnb = truthy((uf || {}).do_not_buy);
+		r.dnb = p && 'do_not_buy' in p ? truthy(p.do_not_buy) : truthy((uf || {}).do_not_buy);
 		r.autoPrint = (bf || {}).auto_print_label == '1';
 		if (r.dnb && !await prompt(() => confirmDialog({ icon: 'alert', title: 'Do Not Buy', danger: true, ok: 'Purchase anyway', body: `${p.name} is marked Do Not Buy. Purchase it anyway?` })))
 		{
@@ -714,7 +714,7 @@
 		if (!r) return;
 		try
 		{
-			await put(`/userfields/products/${r.p.id}`, { do_not_buy: '1' });
+			await B.setProductFlag(r.p.id, 'do_not_buy', true);
 			r.blocked = true;
 			toast(`${r.p.name} is marked Do Not Buy`);
 			paintResult();
@@ -947,8 +947,7 @@
 				try { await post(`/stock/products/${id}/add`, body); }
 				catch (e2) { await del(`/objects/products/${id}`).catch(() => {}); throw e2; }
 			}
-			await B.ensureUserfields();
-			await put(`/userfields/products/${id}`, { leftover: '1' }).catch(() => {});
+			await B.setProductFlag(id, 'leftover', true).catch(() => {});
 			let printed = false;
 			if (labels())
 			{

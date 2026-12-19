@@ -89,7 +89,9 @@
 		try
 		{
 			const r = await get(`/basil/barcode-lookup/${encodeURIComponent(code)}`);
-			if (r && r.name) return { hit: { name: r.name, notes: r.notes || '', categories: r.categories || '', image: r.image_url || '' } };
+			// The catalogs list brands with commas ("Ferrero, Nutella"): the first is the maker
+			const brand = String(r && r.brand || '').split(',').map((b) => b.trim()).find(Boolean) || '';
+			if (r && r.name) return { hit: { name: r.name, brand, notes: r.notes || '', categories: r.categories || '', image: r.image_url || '' } };
 			return {};
 		}
 		catch (e) { return { networkError: !e.status || e.status >= 500 }; }
@@ -101,7 +103,8 @@
 		const name = hit.name.slice(0, 120);
 		const cat = categorize([name, hit.categories, hit.notes].join(' '));
 		const group = suggestGroup(cat, name);
-		const id = await createProduct({ name, description: hit.notes || null, product_group_id: group ? group.id : null, qu_id: unitFor(cat.unit) });
+		const id = await createProduct({ name, description: hit.notes || null, product_group_id: group ? group.id : null, qu_id: unitFor(cat.unit),
+			brand: C.productBrand && hit.brand ? hit.brand.slice(0, 80) : null });
 		await post('/objects/product_barcodes', { product_id: id, barcode: code, amount: 1 });
 		return { id, image: hit.image };
 	}

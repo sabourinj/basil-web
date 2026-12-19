@@ -97,7 +97,7 @@
 	const flag = (name) => C.featureFlags['GROCY_FEATURE_FLAG_' + name] !== false;
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.9';
+	const VERSION = '0.5.10';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -833,7 +833,16 @@
 
 	const truthy = (v) => v === true || (typeof v === 'number' && v !== 0) || /^(1|1\.0|true|yes|on)$/i.test(String(v == null ? '' : v).trim());
 	const ufv = (row, name) => (row && row.userfields ? row.userfields[name] : undefined);
-	const flagged = (row, name) => truthy(ufv(row, name));
+	// Leftover and Do Not Buy are product columns on Basil Server (its products carry them) and
+	// userfields on grocy. Brand is a column on Basil Server only.
+	const FLAG_COLUMNS = ['leftover', 'do_not_buy'];
+	const flagged = (row, name) => (row && FLAG_COLUMNS.includes(name) && name in row ? truthy(row[name]) : truthy(ufv(row, name)));
+	async function setProductFlag(id, name, on)
+	{
+		if (C.productFlags) return put(`/objects/products/${id}`, { [name]: on ? 1 : 0 });
+		await ensureUserfields();
+		return put(`/userfields/products/${id}`, { [name]: on ? '1' : '0' });
+	}
 
 	// The fields Basil for Android creates on connect, so both apps share them
 	const BASIL_USERFIELDS = [
@@ -856,6 +865,8 @@
 			for (const f of BASIL_USERFIELDS)
 			{
 				if (S.userfields.has(f.entity + '.' + f.name)) continue;
+				// Basil Server has columns for these
+				if (C.productFlags && f.entity === 'products' && FLAG_COLUMNS.includes(f.name)) continue;
 				const body = { entity: f.entity, name: f.name, caption: f.caption, type: f.type, show_as_column_in_tables: 0 };
 				if (f.config) body.config = JSON.stringify(f.config);
 				try
@@ -1363,7 +1374,7 @@
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
-		prefs, setPref, aiReady, raw, httpError, truthy, ufv, flagged, ensureUserfields,
+		prefs, setPref, aiReady, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf
@@ -1380,6 +1391,9 @@
 		C.serverGemini = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('gemini'));
 		// Basil Server looks unknown barcodes up when its admin has that on; grocy has its own lookup
 		C.serverLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('barcode_lookup'));
+		// Basil Server's own product columns: brand, and the Leftover and Do Not Buy flags
+		C.productBrand = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_brand'));
+		C.productFlags = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_flags'));
 		C.featureFlags = {};
 		for (const k of Object.keys(config))
 		{

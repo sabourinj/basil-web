@@ -319,7 +319,8 @@
 		return `
 			<div class="grab"></div>
 			<h2>${esc(p.name)}</h2>
-			${row.dnb ? `<div class="banner red">${icon('alert')}Marked Do Not Buy in Grocy</div>` : ''}
+			${p.brand ? `<div class="muted" style="margin:-6px 0 10px">${esc(p.brand)}</div>` : ''}
+			${row.dnb ? `<div class="banner red">${icon('alert')}Marked Do Not Buy</div>` : ''}
 			<div class="sheet-head ${p.picture_file_name || p._emoji ? '' : 'no-pic'}">
 				${p.picture_file_name ? `<span data-act="photo" data-path="${esc(productPictureUrl(p.picture_file_name, 256))}">${thumb(p, 240, 'lg')}</span>` : p._emoji ? thumb(p, 240, 'lg') : ''}
 				<div class="action-grid">
@@ -698,7 +699,7 @@
 			min: parseFloat(p.min_stock_amount) || 0, due_type: p.due_type == 2 ? 2 : 1,
 			days: parseInt(p.default_best_before_days, 10) || 0, open: parseInt(p.default_best_before_days_after_open, 10) || 0,
 			freeze: parseInt(p.default_best_before_days_after_freezing, 10) || 0, thaw: parseInt(p.default_best_before_days_after_thawing, 10) || 0,
-			noFreeze: p.should_not_be_frozen == 1, notes: htmlToText(p.description), x: {}
+			noFreeze: p.should_not_be_frozen == 1, notes: htmlToText(p.description), brand: p.brand || '', x: {}
 		};
 		const dayField = (k, label) => `<div class="field"><label>${label}</label><input type="number" min="0" inputmode="numeric" data-f="${k}" value="${st[k] || ''}" placeholder="0 (off)"></div>`;
 		const sheet = openSheet(`
@@ -708,13 +709,14 @@
 				<div><h2 style="margin:0">Edit product</h2><div class="muted">${esc(p.name)}</div></div>
 				<button class="icon-btn danger" data-act="edit-delete" data-id="${p.id}" title="Delete product">${icon('trash')}</button>
 			</div>
-			${B.flagged(p, 'do_not_buy') ? `<div class="banner red">${icon('alert')}Marked Do Not Buy in Grocy</div>` : ''}
+			${B.flagged(p, 'do_not_buy') ? `<div class="banner red">${icon('alert')}Marked Do Not Buy</div>` : ''}
 			<div class="action-grid" style="margin-bottom:14px">
 				<button class="btn" data-act="edit-photo" data-id="${p.id}" data-capture="1">${icon('camera')}Take photo</button>
 				<button class="btn" data-act="edit-photo" data-id="${p.id}">${icon('image')}Choose picture</button>
 			</div>
 			<form id="edit-form">
 				<div class="field"><label>Item name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
+				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
 				<label class="dlg-label">Default location</label>
 				<div class="chips" data-pick="location_id">${S.data.locations.map((l) => `<button type="button" class="chip ${String(l.id) === st.location_id ? 'on' : ''}" data-v="${l.id}">${locIcon(l)}${esc(l.name)}</button>`).join('')}</div>
 				<label class="dlg-label">Product group</label>
@@ -793,6 +795,8 @@
 			default_best_before_days: st.days, default_best_before_days_after_open: st.open, default_best_before_days_after_freezing: st.freeze,
 			default_best_before_days_after_thawing: st.thaw, due_type: st.due_type, should_not_be_frozen: st.noFreeze ? 1 : 0
 		};
+		// Basil Server only: grocy has no brand
+		if (C.productBrand && st.brand.trim() !== (p.brand || '')) body.brand = st.brand.trim() || null;
 		Object.assign(body, st.x);
 		// Untouched notes keep Grocy's own formatting
 		if (st.notes.trim() === htmlToText(p.description)) delete body.description;

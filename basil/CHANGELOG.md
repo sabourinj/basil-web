@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.10
+
+- **Brand.** On Basil Server 0.1.13 or later, products have a brand: shown under the product's name, edited
+  with it, and filled in from the barcode lookup. Grocy has no brand, so it's hidden there.
+- **Leftover and Do Not Buy are part of the product** on Basil Server 0.1.13 or later, not custom fields. On
+  Grocy they're still custom fields.
+
 ## 0.5.9
 
 - **Unknown barcodes are looked up by the server.** On Basil Server 0.1.12 or later, Basil Server asks Open Food
