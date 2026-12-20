@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.30';
+	const VERSION = '0.5.31';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -725,10 +725,17 @@
 			${o.icon ? `<div class="dlg-icon ${o.danger ? 'danger' : ''}">${icon(o.icon)}</div>` : ''}
 			<h3>${esc(o.title)}</h3>
 			${o.body ? `<p>${esc(o.body)}</p>` : ''}
+			${o.typeToConfirm ? `<div class="field"><label>Type <b>${esc(o.typeToConfirm)}</b> to confirm</label><input data-confirm-name autocomplete="off" autocapitalize="off" spellcheck="false"></div>` : ''}
 			<div class="dlg-btns">
 				<button class="btn" data-dlg="cancel">${esc(o.cancel || 'Cancel')}</button>
-				<button class="btn ${o.danger ? 'danger' : 'primary'}" data-dlg="ok">${esc(o.ok || 'OK')}</button>
-			</div>`);
+				<button class="btn ${o.danger ? 'danger' : 'primary'}" data-dlg="ok" ${o.typeToConfirm ? 'disabled' : ''}>${esc(o.ok || 'OK')}</button>
+			</div>`, o.typeToConfirm ? (box) =>
+		{
+			// Exactly the name, case and all, before OK works
+			const input = box.querySelector('[data-confirm-name]'), ok = box.querySelector('[data-dlg="ok"]');
+			input.addEventListener('input', () => { ok.disabled = input.value !== o.typeToConfirm; });
+			setTimeout(() => input.focus(), 50);
+		} : undefined);
 		return r === 'ok';
 	}
 

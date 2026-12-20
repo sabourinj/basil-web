@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.31
+
+- **A new list's fields can be added right away.** On Basil Server, the Fields button of a list you'd just made
+  stayed locked until the page was reloaded. A list with no fields yet also shows its own Add field button.
+- **Deleting a list asks for its name.** Type it exactly, capitals included, before Delete works: a list's items
+  and fields go with it.
+
 ## 0.5.30
 
 - **Add a list in the sidebar too,** at the end of the menu, in quiet grey so it doesn't read as another page (on

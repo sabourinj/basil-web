@@ -268,7 +268,7 @@
 		const fields = fieldsOf(e);
 		if (!fields.length)
 		{
-			host.innerHTML = `<div class="empty">${icon('note')}<b>No fields yet</b><div>Give ${esc(e.caption || e.name)} the fields each item has, like a name and a date, under Fields.</div></div>`;
+			host.innerHTML = `<div class="empty">${icon('note')}<b>No fields yet</b><div>Give ${esc(e.caption || e.name)} the fields each item has, like a name and a date.</div><button type="button" class="btn" data-act="entity-edit" data-id="${e.id}" style="margin-top:12px">${icon('plus')}Add field</button></div>`;
 			return;
 		}
 		const view = viewOf(e);
@@ -630,6 +630,9 @@
 	async function afterEntityChange()
 	{
 		await loadEntities().catch(() => {});
+		// A new list gets its own access level on Basil Server: fetch them again, or its Fields chip
+		// stays locked until the page reloads
+		if (C.modules) C.modules = await get('/basil/me/modules').catch(() => C.modules);
 		renderNav();
 		renderView();
 	}
@@ -667,7 +670,7 @@
 		const e = entityOf(id);
 		if (!e) return;
 		const items = await loadItems(e).catch(() => cachedItems(e) || []);
-		if (!await confirmDialog({ title: `Delete ${e.caption || e.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: `${items.length ? `Its ${items.length} item${items.length === 1 ? '' : 's'} and fields go` : 'Its fields go'} too. This can’t be undone.` })) return;
+		if (!await confirmDialog({ title: `Delete ${e.caption || e.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: `${items.length ? `Its ${items.length} item${items.length === 1 ? '' : 's'} and fields go` : 'Its fields go'} too. This can’t be undone.`, typeToConfirm: e.caption || e.name })) return;
 		try
 		{
 			for (const it of items) await del(`/objects/userobjects/${it.id}`);
