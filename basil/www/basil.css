@@ -1420,11 +1420,23 @@ button.card:active {
 	}
 
 	.week-grid .meal {
+		position: relative;
 		flex-direction: column;
 		align-items: stretch;
 		background: var(--sunken);
 		border: 0;
 		padding: 8px;
+	}
+
+	/* The ⋯ menu sits in the card's bottom-right corner; the text keeps clear of it */
+	.week-grid .meal > [data-act="meal-menu"] {
+		position: absolute;
+		right: 2px;
+		bottom: 2px;
+	}
+
+	.week-grid .meal .body {
+		padding-right: 36px;
 	}
 
 	.week-grid .meal .thumb {

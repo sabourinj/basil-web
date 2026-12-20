@@ -769,6 +769,13 @@
 	// For the leftovers sheet: the two meals that just passed (today's latest two, reaching back to yesterday's last)
 	async function lastMealTitles()
 	{
+		return (await lastMeals()).map((m) => m.title);
+	}
+
+	// For the leftovers sheet: [{title, path}] of what was planned for the two meals that just passed, path
+	// being the meal's picture (a /files/... address) or ''
+	async function lastMeals()
+	{
 		const t = iso(today()), y = iso(addDays(today(), -1));
 		const [plan, sections, recipes] = await Promise.all([
 			get(`/objects/meal_plan?query[]=day>=${y}&query[]=day<=${t}`),
@@ -793,7 +800,14 @@
 			};
 			const es = pick(t, (sec, list) => (sec && sectionPassed(t, sec)) || (!(sec && parseMealTime(sec.time_info) != null) && list.some((m) => m.done == 1)))
 				.concat(pick(y, () => true)).slice(0, 2).flat();
-			return [...new Set(es.map((m) => (entryInfo(m) || {}).title).filter(Boolean))];
+			const seen = new Map();
+			for (const m of es)
+			{
+				const info = entryInfo(m) || {};
+				if (info.title && !seen.has(info.title)) seen.set(info.title, { title: info.title, path: info.path || '' });
+				else if (info.title && !seen.get(info.title).path && info.path) seen.get(info.title).path = info.path;
+			}
+			return [...seen.values()];
 		}
 		finally { Object.assign(S.data, old); }
 	}
@@ -818,5 +832,5 @@
 		loadPlan().then(renderView).catch((e) => toast(e.message, { error: true }));
 	});
 
-	Object.assign(B, { loadPlan, parseMealTime, openMeals, named, sectionOf, sectionPassed, sectionOver, entryInfo, addPlanNote, slotPicker, when, lastMealTitles, planStart: start });
+	Object.assign(B, { loadPlan, parseMealTime, openMeals, named, sectionOf, sectionPassed, sectionOver, entryInfo, addPlanNote, slotPicker, when, lastMealTitles, lastMeals, planStart: start });
 })(window.Basil);

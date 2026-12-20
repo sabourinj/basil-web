@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.41
+
+- Plan: on a wide screen, a meal's ⋯ menu sits in its card's bottom-right corner again, not on a line of its own.
+- Leftovers: a leftover picked from a planned meal takes that meal's picture. One without a picture (or typed under Custom) gets the takeout box.
+
 ## 0.5.40
 
 - **Your list views follow you.** On Basil Server 0.6.7 or later, Stock's sort order, how Chores shows (By when or By person), Chores' **My turn** filter and each custom list's view (list, grid or tiles) are kept with your user, so every browser and device you sign in on shows them your way. The first time, a browser hands over what it had saved itself, so nothing resets. On Grocy they stay in this browser as before.

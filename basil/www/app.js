@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.40';
+	const VERSION = '0.5.41';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -633,6 +633,32 @@
 	}
 
 	// Uploads a picture (a File, Blob or image) as the product's picture in Grocy
+	// A picture from the server (a /files/... path), as a blob: e.g. a meal's, to give its leftovers
+	async function fetchPicture(path)
+	{
+		const r = await fetch(API + path, { headers: authHeaders() });
+		if (!r.ok) throw new Error(`HTTP ${r.status}`);
+		return r.blob();
+	}
+
+	// An icon from ICONS drawn as a square picture, for a product that has no photo (leftovers get the takeout box)
+	function iconPicture(name)
+	{
+		const c = document.createElement('canvas');
+		c.width = c.height = 512;
+		const ctx = c.getContext('2d');
+		ctx.fillStyle = '#422939';
+		ctx.fillRect(0, 0, 512, 512);
+		const img = new Image();
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="300" height="300" fill="#A5D6A7">${ICONS[name] || ''}</svg>`;
+		return new Promise((ok, fail) =>
+		{
+			img.onload = () => { ctx.drawImage(img, 106, 106, 300, 300); c.toBlob(ok, 'image/jpeg', 0.92); };
+			img.onerror = fail;
+			img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+		});
+	}
+
 	async function setProductPicture(productId, src)
 	{
 		const jpeg = await shrinkImage(src, 1024, 0.85);
@@ -1718,7 +1744,7 @@
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
 		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
-		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
+		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu
 	});

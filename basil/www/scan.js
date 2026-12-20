@@ -911,12 +911,13 @@
 		// What was planned for the two meals that just passed, then Custom for the text field
 		try
 		{
-			const titles = await B.lastMealTitles();
+			const meals = await B.lastMeals();
+			const titles = meals.map((m) => m.title);
 			const box = $('#lo-recent', sheet);
 			const field = $('#lo-name-field', sheet);
 			if (box && field && titles.length && !$('#lo-name', sheet).value.trim())
 			{
-				box.innerHTML = `<label class="dlg-label">What is it?</label><div class="chips">${titles.map((t) => `<button type="button" class="chip" data-act="lo-pick" data-name="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip" data-act="lo-custom">${icon('pencil', 'tiny')}Custom</button></div>`;
+				box.innerHTML = `<label class="dlg-label">What is it?</label><div class="chips">${meals.map((m) => `<button type="button" class="chip" data-act="lo-pick" data-name="${esc(m.title)}" data-pic="${esc(m.path)}">${esc(m.title)}</button>`).join('')}<button type="button" class="chip" data-act="lo-custom">${icon('pencil', 'tiny')}Custom</button></div>`;
 				field.hidden = true;
 				$('label', field).textContent = 'Your own';
 				$('#lo-name', sheet).blur();
@@ -935,6 +936,9 @@
 	async function addLeftover()
 	{
 		const name0 = ($('#lo-name').value || '').trim();
+		// The meal's picture when its chip was picked (and the name not changed since), else the takeout box
+		const chip = $('#lo-recent .chip.on[data-act="lo-pick"]');
+		const pic = chip && chip.dataset.name === name0 ? chip.dataset.pic : '';
 		const days = parseInt($('#lo-days').value, 10);
 		if (!name0) return toast($('#lo-name-field').hidden ? 'Pick what it is, or Custom' : 'What is it?', { error: true });
 		closeSheet();
@@ -963,6 +967,8 @@
 				catch (e2) { await del(`/objects/products/${id}`).catch(() => {}); throw e2; }
 			}
 			await B.setProductFlag(id, 'leftover', true).catch(() => {});
+			try { await B.setProductPicture(id, pic ? await B.fetchPicture(pic) : await B.iconPicture('takeout')); }
+			catch (e) { try { await B.setProductPicture(id, await B.iconPicture('takeout')); } catch (e2) { /* no picture */ } }
 			let printed = false;
 			if (labels())
 			{
