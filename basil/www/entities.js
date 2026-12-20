@@ -939,7 +939,9 @@
 		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false };
 		// Scanning a barcode in, and looking the code up (Basil Server)
 		const saved = f ? lookupOf(f) : null;
-		Object.assign(st, { scan: f ? scans(f) : false, source: saved ? saved.source : '', fill: {} });
+		// A lookup goes with scanning: its settings show only while scan is ticked. A field saved with a
+		// lookup but no scan opens with scan ticked, so the lookup isn't lost without the user seeing it.
+		Object.assign(st, { scan: f ? scans(f) || (!!C.fieldScan && !!saved) : false, source: saved ? saved.source : '', fill: {} });
 		let sources = [];
 		if (C.fieldLookup) sources = (await loadSources().catch(() => [])).slice();
 		if (saved && !sources.some((s) => s.id === saved.source)) sources.push({ id: saved.source, name: saved.source, code: 'code', hint: 'Not offered by the server now', attributes: [] });
@@ -964,10 +966,10 @@
 		const codeOpts = C.fieldScan || C.fieldLookup ? `
 			<div data-code-opts ${codeType(st.type) ? '' : 'hidden'}>
 				${C.fieldScan ? `<label class="switch"><input type="checkbox" data-scan ${st.scan ? 'checked' : ''}><span>Scan a barcode into this field</span></label>` : ''}
-				${C.fieldLookup ? `<div class="field"><label>Look up</label>
+				${C.fieldLookup ? `<div data-lookup-opts ${!C.fieldScan || st.scan ? '' : 'hidden'}><div class="field"><label>Look up</label>
 					<select data-source><option value="">None</option>${sources.map((s) => `<option value="${esc(s.id)}" ${s.id === st.source ? 'selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('')}</select>
 					<small class="faint" data-source-hint></small></div>
-					<div data-fill>${fillRows()}</div>` : ''}
+					<div data-fill>${fillRows()}</div></div>` : ''}
 				<p class="faint" data-num-hint hidden>For codes, a Text field is better: a number drops a leading 0, can’t hold an ISBN’s X and shows commas.</p>
 			</div>` : '';
 		const r = await dialog(`
@@ -986,7 +988,10 @@
 				if (!opts) return;
 				opts.hidden = !codeType(st.type);
 				const scan = box.querySelector('[data-scan]'), sel = box.querySelector('[data-source]');
-				const src = sources.find((s) => s.id === (sel ? sel.value : ''));
+				const lookupOn = !C.fieldScan || !!(scan && scan.checked);
+				const lk = box.querySelector('[data-lookup-opts]');
+				if (lk) lk.hidden = !lookupOn;
+				const src = lookupOn ? sources.find((s) => s.id === (sel ? sel.value : '')) : null;
 				const hint = box.querySelector('[data-source-hint]');
 				if (hint) { hint.textContent = src ? `${src.hint}. Fills the fields below when one is entered or scanned.` : ''; hint.hidden = !src; }
 				box.querySelector('[data-num-hint]').hidden = !(/^number/.test(st.type) && ((scan && scan.checked) || src));
@@ -1040,7 +1045,8 @@
 				if (/^preset/.test(st.type) && !options.length) return toast('Add at least one choice.', { error: true });
 				const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
 				if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
-				if (C.fieldLookup) body.lookup = codeType(st.type) && st.source ? { source: st.source, fill: st.fill } : null;
+				// No lookup on a field that isn't scanned
+				if (C.fieldLookup) body.lookup = codeType(st.type) && (!C.fieldScan || st.scan) && st.source ? { source: st.source, fill: st.fill } : null;
 				if (f) await put(`/objects/userfields/${f.id}`, body);
 				else
 				{

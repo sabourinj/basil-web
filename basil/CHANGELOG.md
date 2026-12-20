@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.43
+
+- Custom fields: the Look up settings show only while "Scan a barcode into this field" is ticked, and unticking it drops the lookup. A field saved with a lookup but no scan opens with scan ticked. Typing a code still runs the lookup.
+
 ## 0.5.42
 
 - No more Batteries link under In Grocy. Basil drops grocy's batteries and equipment: on Basil Server 0.6.8 they become the custom lists Batteries and Equipment, and charge reminders become chores.
