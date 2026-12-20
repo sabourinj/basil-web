@@ -118,10 +118,10 @@
 	const LEVEL_RANK = { none: 0, view: 1, edit: 2, manage: 3 };
 	const LEVEL_DOING = { view: 'see', edit: 'change', manage: 'set up' };
 	const MODULE_NAMES = { stock: 'Stock', shopping_list: 'the shopping list', recipes: 'Recipes', meal_plan: 'the meal plan',
-		chores: 'Chores', tasks: 'Tasks', batteries: 'Batteries', equipment: 'Equipment', calendar: 'the calendar' };
+		chores: 'Chores', tasks: 'Tasks', calendar: 'the calendar' };
 	const can = (module, level) => !C.modules || LEVEL_RANK[C.modules[module] || 'edit'] >= LEVEL_RANK[level];
 	const FLAG_MODULE = { STOCK: 'stock', SHOPPINGLIST: 'shopping_list', RECIPES: 'recipes', CHORES: 'chores', TASKS: 'tasks',
-		BATTERIES: 'batteries', CALENDAR: 'calendar', EQUIPMENT: 'equipment' };
+		CALENDAR: 'calendar' };
 	const flag = (name) => serverFlag(name) && (!FLAG_MODULE[name] || can(FLAG_MODULE[name], 'view'));
 	const entityModule = (el) => 'entity:' + (el.dataset.entity || el.dataset.id);
 	// What each action that changes something needs: [module, level], or a function of the clicked element
@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.41';
+	const VERSION = '0.5.42';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -355,7 +355,6 @@
 		home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
 		homeO: '<path d="M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/>',
 		tasks: '<path d="M22,5.18L10.59,16.6l-4.24-4.24l1.41-1.41l2.83,2.83l10-10L22,5.18z M19.79,10.22C19.92,10.79,20,11.39,20,12 c0,4.42-3.58,8-8,8s-8-3.58-8-8c0-4.42,3.58-8,8-8c1.58,0,3.04,0.46,4.28,1.25l1.44-1.44C16.1,2.67,14.13,2,12,2C6.48,2,2,6.48,2,12 c0,5.52,4.48,10,10,10s10-4.48,10-10c0-1.19-0.22-2.33-0.6-3.39L19.79,10.22z"/>',
-		battery: '<path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/>',
 		calendar: '<path d="M16.53 11.06L15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17l5.94-5.94zM19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>',
 		editDate: '<path d="M12,22H5c-1.11,0-2-0.9-2-2L3.01,6c0-1.1,0.88-2,1.99-2h1V2h2v2h8V2h2v2h1c1.1,0,2,0.9,2,2v6h-2v-2H5v10h7V22z M22.13,16.99 l0.71-0.71c0.39-0.39,0.39-1.02,0-1.41l-0.71-0.71c-0.39-0.39-1.02-0.39-1.41,0l-0.71,0.71L22.13,16.99z M21.42,17.7l-5.3,5.3H14 v-2.12l5.3-5.3L21.42,17.7z"/>',
 		journal: '<g><path d="M19.5,3.5L18,2l-1.5,1.5L15,2l-1.5,1.5L12,2l-1.5,1.5L9,2L7.5,3.5L6,2v14H3v3c0,1.66,1.34,3,3,3h12c1.66,0,3-1.34,3-3V2 L19.5,3.5z M19,19c0,0.55-0.45,1-1,1s-1-0.45-1-1v-3H8V5h11V19z"/><rect height="2" width="6" x="9" y="7"/><rect height="2" width="2" x="16" y="7"/><rect height="2" width="6" x="9" y="10"/><rect height="2" width="2" x="16" y="10"/></g>',
@@ -1291,7 +1290,6 @@
 	// Recipes, chores and custom entities are Basil's own pages (B.pages)
 	CLASSIC = [
 		{ href: '/tasks', label: 'Tasks', sub: 'To-dos', icon: 'tasks', on: flag('TASKS') },
-		{ href: '/batteriesoverview', label: 'Batteries', sub: 'Charge cycles', icon: 'battery', on: flag('BATTERIES') },
 		{ href: '/calendar', label: 'Calendar', sub: 'Everything by date', icon: 'calendar', on: flag('CALENDAR') },
 		{ href: '/stockjournal', label: 'Stock journal', sub: 'Every booking', icon: 'journal', on: flag('STOCK') },
 		{ href: '/products', label: 'Master data', sub: 'Products, locations, units', icon: 'db', on: true },

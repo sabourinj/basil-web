@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.42
+
+- No more Batteries link under In Grocy. Basil drops grocy's batteries and equipment: on Basil Server 0.6.8 they become the custom lists Batteries and Equipment, and charge reminders become chores.
+
 ## 0.5.41
 
 - Plan: on a wide screen, a meal's ⋯ menu sits in its card's bottom-right corner again, not on a line of its own.
