@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.21
+
+- **Attributions start with where Basil came from:** Basil v1, a 2010 hobby project, and grocy, which revitalized
+  it as this advanced version.
+
 ## 0.5.20
 
 - **Connect a phone says when it worked.** Once the phone signs in with the code, the code goes away and

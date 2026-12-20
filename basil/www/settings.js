@@ -14,7 +14,10 @@
 		recipes: ['plan'], chores: ['chores'] };
 	const firstFor = (route) => FIRST[route] || ((B.pageOf(route) || {}).entity ? ['entities'] : null);
 	// Settings › About › Attributions
+	// Where Basil came from first; Android's Attributions.kt keeps the same list
 	const ATTRIBUTIONS = [
+		{ what: 'Basil v1', who: 'Justin Sabourin’s 2010 hobby project, where Basil began', license: '2010' },
+		{ what: 'grocy', who: 'Bernd Bestel. It revitalized Basil as this advanced version', license: 'MIT', href: 'https://grocy.info' },
 		{ what: 'Scan sounds', who: 'Kenney, Interface Sounds', license: 'CC0', href: 'https://kenney.nl/assets/interface-sounds' },
 		{ what: 'Barcode reading', who: 'zxing-wasm', license: 'MIT', href: 'https://github.com/Sec-ant/zxing-wasm' },
 		{ what: 'PLU codes', who: 'International Federation for Produce Standards', license: 'IFPS', href: 'https://www.ifpsglobal.com/' }
@@ -658,7 +661,7 @@
 		'set-attributions': () => dialog(`
 			<h3>Attributions</h3>
 			<div class="dlg-list">
-				${ATTRIBUTIONS.map((a) => `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener"><span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span><em>${esc(a.license)}</em></a>`).join('')}
+				${ATTRIBUTIONS.map((a) => { const inner = `<span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span><em>${esc(a.license)}</em>`; return a.href ? `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener">${inner}</a>` : `<div class="dlg-item">${inner}</div>`; }).join('')}
 			</div>
 			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`),
 		'connect-phone': () => connectPhone(),
