@@ -165,7 +165,8 @@
 	}
 
 	// By person: everyone who takes turns at something, each with what's late, due today and coming up
-	// (within the due-soon days), and Anyone last for chores nobody is assigned to
+	// (within the due-soon days). Chores nobody is assigned to come last, below their own divider and in a
+	// tinted card with a group icon, so they read as a shared pool rather than as one more person
 	function renderByPerson(all)
 	{
 		const ids = new Set(all.filter((c) => c.next_execution_assigned_to_user_id).map((c) => String(c.next_execution_assigned_to_user_id)));
@@ -178,8 +179,8 @@
 			if (c.next_execution_assigned_user && !people.some((u) => u.id == c.next_execution_assigned_to_user_id)) people.push(c.next_execution_assigned_user);
 		const cols = people.map((u) => ({ id: u.id, name: userName(u), me: C.userId != null && u.id == C.userId, chores: all.filter((c) => c.next_execution_assigned_to_user_id == u.id) }));
 		const anyone = all.filter((c) => !c.next_execution_assigned_to_user_id);
-		if (anyone.length) cols.push({ id: null, name: 'Anyone', chores: anyone });
-		return `<div class="grid chore-people">${cols.map(personCard).join('')}</div>`;
+		const shared = anyone.length ? `${cols.length ? '<div class="section-label chore-shared">Shared · anyone can do these</div>' : ''}${personCard({ id: null, name: 'Anyone', chores: anyone })}` : '';
+		return `<div class="grid chore-people">${cols.map(personCard).join('')}${shared}</div>`;
 	}
 
 	function personCard(col)
@@ -191,10 +192,10 @@
 		const more = col.chores.length - rows.length;
 		const status = late ? 'late' : now ? 'today' : 'clear';
 		return `
-			<section class="card chore-person ${status}">
+			<section class="card chore-person ${status}${col.id == null ? ' anyone' : ''}">
 				<header>
-					<span class="avatar">${col.id == null ? icon('home', 'tiny') : esc(col.name.slice(0, 1).toUpperCase())}</span>
-					<b>${esc(col.name)}${col.me ? ' <small>(you)</small>' : ''}</b>
+					<span class="avatar">${col.id == null ? icon('people', 'tiny') : esc(col.name.slice(0, 1).toUpperCase())}</span>
+					<b>${esc(col.name)}${col.me ? ' <small>(you)</small>' : ''}${col.id == null ? '<small>Whoever gets to it first</small>' : ''}</b>
 					<span class="status">${late ? `${late} late` : now ? `${now} today` : ''}</span>
 				</header>
 				${now ? '' : `<div class="chore-row all-done"><span class="mark">${icon('check', 'tiny')}</span><span class="what"><b>All done!</b></span></div>`}

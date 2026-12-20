@@ -3788,6 +3788,42 @@ button.set-row:hover {
 	background: var(--danger-soft);
 }
 
+/* Chores nobody is assigned to: a shared pool, set apart from the people above it */
+.section-label.chore-shared {
+	grid-column: 1 / -1;
+	margin: 10px 6px -2px;
+	color: var(--text-2);
+}
+
+.section-label.chore-shared::after {
+	content: "";
+	flex: 1;
+	border-top: 1px dashed var(--border);
+}
+
+.chore-person.anyone {
+	background: var(--sunken);
+	border-style: dashed;
+}
+
+/* Light theme's plain tags share the tint's color; lift them onto the card's own white */
+[data-theme="light"] .chore-person.anyone {
+	--tag-bg: var(--surface);
+}
+
+.chore-person.anyone header b small {
+	display: block;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--text-2);
+}
+
+.chore-person.anyone .avatar {
+	border-radius: 10px;
+	background: var(--surface-2);
+	color: var(--text-2);
+}
+
 .chore-row {
 	display: flex;
 	align-items: center;

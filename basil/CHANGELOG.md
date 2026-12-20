@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.25
+
+- **Shared chores stand apart in By person.** Chores nobody in particular is assigned to come last, below a
+  "Shared · anyone can do these" divider, in a tinted card with a dashed border and a group icon instead of an
+  initial, so they read as a pool anyone can take rather than as one more person.
+
 ## 0.5.24
 
 - **Edit a product's barcodes.** Edit product has a Barcodes section under More settings, one row per barcode.
