@@ -209,7 +209,7 @@
 						qu_id_purchase: p.qu_id_purchase, qu_id_stock: p.qu_id_stock, qu_factor_purchase_to_stock: p.qu_factor_purchase_to_stock };
 					Object.keys(body).forEach((k) => body[k] == null && delete body[k]);
 					const made = await B.createProduct(body);
-					await put(`/userfields/products/${made}`, { parent_product: '1' }).catch(() => {});
+					await B.setProductFlag(made, 'parent_product', true).catch(() => {});
 					parent = { id: made };
 				}
 				await put(`/objects/products/${p.id}`, { parent_product_id: parent.id });

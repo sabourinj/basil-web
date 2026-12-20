@@ -446,10 +446,11 @@
 		}
 		const [uf, bf] = await Promise.all([
 			get(`/userfields/products/${p.id}`).catch(() => ({})),
-			r.barcodeRow ? get(`/userfields/product_barcodes/${r.barcodeRow.id}`).catch(() => ({})) : Promise.resolve({})
+			r.barcodeRow && !('auto_print_label' in r.barcodeRow) ? get(`/userfields/product_barcodes/${r.barcodeRow.id}`).catch(() => ({})) : Promise.resolve({})
 		]);
 		r.dnb = p && 'do_not_buy' in p ? truthy(p.do_not_buy) : truthy((uf || {}).do_not_buy);
-		r.autoPrint = (bf || {}).auto_print_label == '1';
+		// A column on Basil Server's barcodes, a userfield on grocy's
+		r.autoPrint = r.barcodeRow && 'auto_print_label' in r.barcodeRow ? truthy(r.barcodeRow.auto_print_label) : (bf || {}).auto_print_label == '1';
 		if (r.dnb && !await prompt(() => confirmDialog({ icon: 'alert', title: 'Do Not Buy', danger: true, ok: 'Purchase anyway', body: `${p.name} is marked Do Not Buy. Purchase it anyway?` })))
 		{
 			S.ui.result = null;
@@ -458,7 +459,7 @@
 
 		// When it's due: the product group's expiration strategy decides
 		const group = grp(p.product_group_id);
-		const strategy = (group && B.ufv(group, 'expiration_strategy')) || 'ai_estimate';
+		const strategy = B.groupStrategy(group);
 		const days = shelfLife(p, dl);
 		let due = null;
 		if (strategy === 'user_entry')

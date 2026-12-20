@@ -2624,10 +2624,11 @@ body.auditing .tabbar {
 }
 
 .qr {
-	width: 240px;
-	height: 240px;
+	/* Square, as wide as fits: 240px, or less on a narrow screen. The code itself brings its quiet zone. */
+	width: min(240px, 100%, 70vw);
+	aspect-ratio: 1;
 	margin: 0 auto 12px;
-	padding: 12px;
+	padding: 8px;
 	background: #fff;
 	border-radius: 18px;
 	display: grid;
@@ -2635,6 +2636,7 @@ body.auditing .tabbar {
 }
 
 .qr svg {
+	display: block;
 	width: 100%;
 	height: 100%;
 }

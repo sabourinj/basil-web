@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.17';
+	const VERSION = '0.5.18';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -853,7 +853,11 @@
 		const w = await writerPromise;
 		const r = await w.writeBarcode(text, { format: 'QRCode', scale: 6, withQuietZones: true });
 		if (r.error) throw new Error(r.error);
-		return r.svg;
+		// The writer gives a fixed width and height and no viewBox, so CSS could size the box but not the
+		// drawing, and a bigger code (a long API key) was cut off on the right and bottom. A viewBox lets
+		// it scale to whatever box it's in.
+		return r.svg.replace(/^[\s\S]*?(<svg\b)/, '$1').replace(/<svg\b([^>]*?)\swidth="(\d+(?:\.\d+)?)"\s+height="(\d+(?:\.\d+)?)"/,
+			(m, before, wd, ht) => `<svg${before} viewBox="0 0 ${wd} ${ht}" preserveAspectRatio="xMidYMid meet"`);
 	}
 
 	// Dates are handled as local calendar days (YYYY-MM-DD)
@@ -919,13 +923,21 @@
 
 	const truthy = (v) => v === true || (typeof v === 'number' && v !== 0) || /^(1|1\.0|true|yes|on)$/i.test(String(v == null ? '' : v).trim());
 	const ufv = (row, name) => (row && row.userfields ? row.userfields[name] : undefined);
-	// Leftover and Do Not Buy are product columns on Basil Server (its products carry them) and
-	// userfields on grocy. Brand is a column on Basil Server only.
+	// Leftover and Do Not Buy (product_flags), and Parent Product and Bulk (product_fields), are product
+	// columns on Basil Server (its products carry them) and userfields on grocy. Brand is a column on
+	// Basil Server only.
 	const FLAG_COLUMNS = ['leftover', 'do_not_buy'];
-	const flagged = (row, name) => (row && FLAG_COLUMNS.includes(name) && name in row ? truthy(row[name]) : truthy(ufv(row, name)));
+	const FIELD_COLUMNS = ['parent_product', 'bulk'];
+	const flagged = (row, name) => (row && (FLAG_COLUMNS.includes(name) || FIELD_COLUMNS.includes(name)) && name in row ? truthy(row[name]) : truthy(ufv(row, name)));
+	// A product group's due date rule, the same way: a column on Basil Server, a userfield on grocy
+	const groupStrategy = (group) => (group && 'expiration_strategy' in group ? group.expiration_strategy : ufv(group, 'expiration_strategy')) || 'ai_estimate';
+	// Basil Server's columns for what the apps kept in userfields: entity.name
+	const nativeField = (entity, name) => (C.productFlags && entity === 'products' && FLAG_COLUMNS.includes(name))
+		|| (C.productFields && ['products.parent_product', 'products.bulk', 'product_groups.expiration_strategy',
+			'product_barcodes.auto_print_label'].includes(entity + '.' + name));
 	async function setProductFlag(id, name, on)
 	{
-		if (C.productFlags) return put(`/objects/products/${id}`, { [name]: on ? 1 : 0 });
+		if (nativeField('products', name)) return put(`/objects/products/${id}`, { [name]: on ? 1 : 0 });
 		await ensureUserfields();
 		return put(`/userfields/products/${id}`, { [name]: on ? '1' : '0' });
 	}
@@ -952,7 +964,7 @@
 			{
 				if (S.userfields.has(f.entity + '.' + f.name)) continue;
 				// Basil Server has columns for these
-				if (C.productFlags && f.entity === 'products' && FLAG_COLUMNS.includes(f.name)) continue;
+				if (nativeField(f.entity, f.name)) continue;
 				// Adding a field is setup: Manage on its module (Basil Server), so don't ask when it would be refused
 				if (!can(f.entity === 'meal_plan' ? 'meal_plan' : 'stock', 'manage')) continue;
 				const body = { entity: f.entity, name: f.name, caption: f.caption, type: f.type, show_as_column_in_tables: 0 };
@@ -1473,6 +1485,7 @@
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
 		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
+		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs
@@ -1498,6 +1511,8 @@
 		// Basil Server's own product columns: brand, and the Leftover and Do Not Buy flags
 		C.productBrand = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_brand'));
 		C.productFlags = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_flags'));
+		// ...and parent_product, bulk, product groups' expiration_strategy and barcodes' auto_print_label
+		C.productFields = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_fields'));
 		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
@@ -1632,6 +1647,23 @@
 		}
 		// A fresh page, so nothing of an earlier user's stays in memory
 		location.reload();
+	}
+
+	// Whether this is the signed-in user's password, before showing them a secret (a phone's API key).
+	// Basil Server's sign-in checks it; the session that opens is ended again at once. False for a wrong
+	// password; throws when the server can't say.
+	async function checkPassword(password)
+	{
+		const res = await fetch(API + '/admin/login', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+			body: JSON.stringify({ username: C.userLogin, password })
+		});
+		if (res.status === 401) return false;
+		const json = await res.json().catch(() => null);
+		if (!res.ok || !json || !json.token) throw httpError(res.status, json && json.error_message);
+		await fetch(API + '/admin/logout', { method: 'POST', headers: { 'BASIL-SESSION': json.token } }).catch(() => {});
+		return true;
 	}
 
 	// Basil Server's sign-in, as its admin page does it: a session token to send in a header.

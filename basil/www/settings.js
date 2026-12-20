@@ -4,7 +4,7 @@
 {
 	'use strict';
 	const { C, S, PROXIED, STANDALONE, LOGIN, links, U, get, post, put, del, esc, $, icon, groupIcon, topbar, renderView, renderNav, openSheet, closeSheet, toast, actions,
-		prefs, setPref, aiReady, aiAllowed, scanOnly, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv, qrSvg } = B;
+		prefs, setPref, aiReady, aiAllowed, scanOnly, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv, qrSvg, checkPassword } = B;
 
 	const SORTS = { smart: 'Needs attention', due: 'Due date', purchased: 'Purchase date', name: 'Name' };
 	const STRATEGIES = { ai_estimate: 'AI Estimate', user_entry: 'User Entry', not_required: 'Not Required' };
@@ -73,7 +73,7 @@
 			${S.data.locations.map((l) => row({ act: 'set-loc', id: l.id, icon: l.is_freezer == 1 ? 'snow' : 'pin', label: l.name, sub: l.is_freezer == 1 ? 'Freezer' : '' })).join('')}
 			${row({ act: 'set-loc', id: '', icon: 'plus', label: 'Add location' })}
 			<div class="set-sub">Product groups</div>
-			${S.data.groups.map((g) => row({ act: 'set-group', id: g.id, iconHtml: groupIcon(g.name), label: g.name, sub: 'Due dates: ' + (STRATEGIES[ufv(g, 'expiration_strategy') || 'ai_estimate'] || ufv(g, 'expiration_strategy')) })).join('')}
+			${S.data.groups.map((g) => row({ act: 'set-group', id: g.id, iconHtml: groupIcon(g.name), label: g.name, sub: 'Due dates: ' + (STRATEGIES[B.groupStrategy(g)] || B.groupStrategy(g)) })).join('')}
 			${row({ act: 'set-group', id: '', icon: 'plus', label: 'Add product group' })}
 			<div class="set-sub">Quantity units</div>
 			${units().map((q) => row({ act: 'set-qu', id: q.id, icon: 'box', label: q.name, sub: q.name_plural && q.name_plural !== q.name ? 'Plural: ' + q.name_plural : '' })).join('')}
@@ -207,11 +207,14 @@
 	async function editGroup(id)
 	{
 		const g = id ? S.data.groups.find((x) => x.id == id) : null;
-		let strategy = (g && ufv(g, 'expiration_strategy')) || 'ai_estimate';
+		let strategy = B.groupStrategy(g);
+		// A column on Basil Server; on grocy, the userfield Basil makes
+		const native = B.nativeField('product_groups', 'expiration_strategy');
+		const hasStrategy = native || S.userfields.has('product_groups.expiration_strategy');
 		const r = await dialog(`
 			<h3>${g ? 'Edit product group' : 'Add product group'}</h3>
 			<div class="field"><label>Name</label><input data-name value="${esc(g ? g.name : '')}" maxlength="100"></div>
-			${S.userfields.has('product_groups.expiration_strategy') ? `<label class="dlg-label">Due dates when scanned in</label>
+			${hasStrategy ? `<label class="dlg-label">Due dates when scanned in</label>
 			<div class="chips">${Object.entries(STRATEGIES).map(([k, v]) => `<button class="chip ${k === strategy ? 'on' : ''}" data-s="${k}">${v}</button>`).join('')}</div>
 			<p class="faint">AI Estimate uses the product's shelf life (or Gemini's guess); User Entry asks each time; Not Required books without a date.</p>` : ''}
 			${g ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete group</button><p class="faint">Its products are left without a group.</p>` : ''}
@@ -229,8 +232,8 @@
 			S.ui.dlgBox = box;
 		});
 		const name = S.ui.dlgBox._name();
-		const newId = await saveRow(r, 'product_groups', id, { name }, name || (g && g.name));
-		if (r === 'ok' && newId && S.userfields.has('product_groups.expiration_strategy'))
+		const newId = await saveRow(r, 'product_groups', id, native ? { name, expiration_strategy: strategy } : { name }, name || (g && g.name));
+		if (r === 'ok' && newId && !native && hasStrategy)
 		{
 			await put(`/userfields/product_groups/${newId}`, { expiration_strategy: strategy }).catch(() => {});
 			await loadStock().catch(() => {});
@@ -511,6 +514,38 @@
 			await dialog(`<h3>Connect a phone</h3><p>Basil doesn’t know an address your phone can reach the server at. Ask your admin to set <b>Public address</b> on Basil Server’s admin page.</p><div class="dlg-btns"><button class="btn primary" data-dlg="ok">OK</button></div>`);
 			return;
 		}
+		// The code holds a new API key, a secret: whoever has the screen must know the password too
+		const confirmed = await dialog(`
+			<h3>Connect a phone</h3>
+			<p>The code signs a phone in as you. Enter your password to show it.</p>
+			<form data-pw autocomplete="off">
+				<input type="text" name="username" autocomplete="username" value="${esc(C.userLogin || '')}" hidden>
+				<div class="field"><label for="cp-pass">Password</label><input id="cp-pass" type="password" autocomplete="current-password" required></div>
+				<p class="faint" data-err role="alert" hidden></p>
+				<div class="dlg-btns"><button type="button" class="btn" data-dlg="cancel">Cancel</button><button class="btn primary">Show code</button></div>
+			</form>`, (box, done) =>
+		{
+			const form = box.querySelector('[data-pw]'), input = box.querySelector('#cp-pass'), err = box.querySelector('[data-err]');
+			setTimeout(() => input.focus(), 50);
+			form.addEventListener('submit', async (e) =>
+			{
+				e.preventDefault();
+				if (!input.value) return input.focus();
+				const go = form.querySelector('.primary');
+				go.disabled = true;
+				err.hidden = true;
+				try
+				{
+					if (await checkPassword(input.value)) return done('ok');
+					err.textContent = 'Wrong password.';
+				}
+				catch (ex) { err.textContent = 'Couldn’t check it: ' + ex.message; }
+				err.hidden = false;
+				go.disabled = false;
+				input.select();
+			});
+		});
+		if (confirmed !== 'ok') return;
 		let key;
 		try { key = await post('/admin/api-keys', { description: 'Phone · ' + new Date().toLocaleDateString() }); }
 		catch (e) { toast('Couldn’t make a key: ' + e.message); return; }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.18
+
+- **Connect a phone asks for your password** before it shows the code, since the code signs a phone in as you.
+- **Its QR code fits.** It was cut off on the right and bottom; it now scales to its box, centered, on any
+  screen size. Product QR codes too.
+- **Basil Server 0.5.0's fields.** With it, Parent product, Bulk, a product group's due date rule and a barcode's
+  auto print label are read and written as Basil Server's own fields, and Basil no longer makes custom fields for
+  them. A product's **Bulk** switch is under More settings. On grocy, nothing changes.
+
 ## 0.5.17
 
 - Deleting a custom entity field: the warning that each item's value goes too is on the confirmation only, not

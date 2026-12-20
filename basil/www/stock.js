@@ -603,7 +603,9 @@
 		['disable_open', 'Can’t be opened', 'Hides Open for it'],
 		['no_own_stock', 'No stock of its own', 'A parent that only gathers its sub-products'],
 		['hide_on_stock_overview', 'Hide on Stock', 'Grocy’s stock overview leaves it out'],
-		['active', 'Active', 'Inactive products are hidden everywhere']
+		['active', 'Active', 'Inactive products are hidden everywhere'],
+		// Basil Server's own column (product_fields); grocy keeps it in a custom field
+		['bulk', 'Bulk', 'Shows on Basil Bulk’s touch panel']
 	];
 	const LABEL_TYPES = { 0: 'No label', 1: 'One label', 2: 'A label per unit' };
 
