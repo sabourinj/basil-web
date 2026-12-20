@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.20
+
+- **Connect a phone says when it worked.** Once the phone signs in with the code, the code goes away and
+  "Device connected" shows the phone's name.
+
 ## 0.5.19
 
 - **Your API keys, in Settings.** See the keys you've made (phones you connected, for one) by name and last four

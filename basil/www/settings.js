@@ -602,13 +602,43 @@
 				<div class="qr"><div class="skeleton"></div></div>
 				<code class="faint">${esc(url)}</code>
 			</div>
-			<p class="faint">This QR holds a new API key just for that phone. To sign it out later, delete the key under API keys on Basil Server’s admin page.</p>
+			<p class="faint">This QR holds a new API key just for that phone. To sign it out later, revoke it under Your API keys.</p>
 			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, async (box) =>
 		{
 			const q = box.querySelector('.qr');
 			try { q.innerHTML = await qrSvg(`${url}/api|${key.api_key}`); }
 			catch (e) { q.innerHTML = `<div class="faint">${esc(e.message)}</div>`; }
+			waitForPhone(box, key.id);
 		});
+	}
+
+	// While the code is up, watch the new key: once a phone uses it, the code goes and the phone's name
+	// shows. Basil Server's app names the key right after its first call, so wait a moment for that.
+	async function waitForPhone(box, keyId)
+	{
+		const named = (k) => k.description && !/^Phone( · |$)/.test(k.description);
+		let usedFor = 0;
+		while (box.isConnected)
+		{
+			await new Promise((r) => setTimeout(r, 2000));
+			if (!box.isConnected) return;
+			let k;
+			try { k = (await get('/admin/api-keys')).find((x) => x.id === keyId); }
+			catch { continue; }
+			if (!k) return;
+			if (!k.last_used) continue;
+			if (!named(k) && ++usedFor < 3) continue;
+			box.innerHTML = `
+				<h3>Device connected</h3>
+				<div style="display:grid;place-items:center;gap:8px;margin:16px 0">
+					<span style="display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--accent-soft);color:var(--accent)">${icon('check').replace('<svg ', '<svg style="width:36px;height:36px" ')}</span>
+					<b style="font-size:1.15em">${esc(named(k) ? k.description : 'Your phone')}</b>
+				</div>
+				<p class="faint">It’s signed in as you. To sign it out later, revoke its key under Your API keys.</p>
+				<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`;
+			box.querySelector('[data-dlg]').focus();
+			return;
+		}
 	}
 
 	async function actAs()
