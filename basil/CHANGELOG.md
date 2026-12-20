@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.27
+
+- **Every custom entity is in the menu.** Adding or changing one no longer asks "In the side menu": a new list joins
+  the menu, and tap and hold arranges where it sits (above the divider, or below it and on More).
+
 ## 0.5.26
 
 - **Basil stops saying Grocy where it means your server.** Toasts, dialogs, empty states and errors ("Added to

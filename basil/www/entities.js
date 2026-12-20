@@ -178,7 +178,7 @@
 		for (let i = B.pages.length - 1; i >= 0; i--) if (B.pages[i].entity) B.pages.splice(i, 1);
 		for (const e of S.data.entities)
 		{
-			B.pages.push({ entity: true, id: pageId(e), label: e.caption || e.name, icon: 'note', sub: e.description || 'Your own list', menu: e.show_in_sidebar_menu == 1, view: renderEntity });
+			B.pages.push({ entity: true, id: pageId(e), label: e.caption || e.name, icon: 'note', sub: e.description || 'Your own list', view: renderEntity });
 		}
 		B.pages.push({ entity: true, id: 'entities', label: 'Custom entities', icon: 'db', menu: false, view: renderManage,
 			sub: S.data.entities.length ? 'Add lists of your own, or change their fields' : 'Lists of your own, with the fields you choose' });
@@ -583,8 +583,7 @@
 				return `<a class="card shop-item entity-card" href="#/${pageId(e)}">
 					<span class="thumb sm emoji">${icon('note')}</span>
 					<div class="body"><div class="title">${esc(e.caption || e.name)}</div>
-						<div class="meta">${esc([`${n} field${n === 1 ? '' : 's'}`, e.description].filter(Boolean).join(' • '))}</div>
-						${e.show_in_sidebar_menu == 1 ? '<span class="tag">In the side menu</span>' : ''}</div>
+						<div class="meta">${esc([`${n} field${n === 1 ? '' : 's'}`, e.description].filter(Boolean).join(' • '))}</div></div>
 					<button class="icon-btn" data-act="entity-edit" data-id="${e.id}" title="Change">${icon('pencil')}</button>
 				</a>`;
 			}).join('')}</div>`
@@ -596,7 +595,7 @@
 	function openEntity(id)
 	{
 		const e = id ? entityOf(id) : null;
-		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '', menu: e ? e.show_in_sidebar_menu == 1 : true };
+		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '' };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
 		sheet._st = st;
@@ -613,7 +612,6 @@
 				</div>
 				<div class="field"><label>Name</label><input data-f="caption" value="${esc(st.caption)}" maxlength="100" placeholder="Warranties"><small class="faint">${e ? `Its short name is ${esc(e.name)}` : 'It also gets a short name from this, which can’t change later'}</small></div>
 				<div class="field"><label>Description</label><input data-f="description" value="${esc(st.description)}" maxlength="200" placeholder="What goes in it"></div>
-				<label class="switch"><input type="checkbox" data-f="menu" ${st.menu ? 'checked' : ''}><span>In the side menu<small>It’s always under More too</small></span></label>
 				${e ? `<label class="dlg-label">Fields</label>
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
@@ -642,7 +640,9 @@
 		if (!sheet) return;
 		const st = sheet._st;
 		if (!st.caption.trim()) return toast('Give it a name.', { error: true });
-		const body = { caption: st.caption.trim(), description: st.description.trim() || null, show_in_sidebar_menu: st.menu ? 1 : 0 };
+		// Every list is in the menu, arranged with tap and hold; a new one is also in grocy's own sidebar
+		const body = { caption: st.caption.trim(), description: st.description.trim() || null };
+		if (!id) body.show_in_sidebar_menu = 1;
 		try
 		{
 			if (id) await put(`/objects/userentities/${id}`, body);
