@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.29';
+	const VERSION = '0.5.30';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1352,6 +1352,7 @@
 			<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
 			${barItems().map(sideItem).join('')}
 			${moreItems().length ? `<div class="nav-sep"></div>${moreItems().map(sideItem).join('')}` : ''}
+			${!C.modules || C.isAdmin ? `<button class="nav-item nav-add" data-act="entity-edit" data-id="">${icon('plus')}<span>Add a list</span></button>` : ''}
 			${links() ? `<div class="nav-label">In Grocy</div>
 			${CLASSIC.slice(0, -1).map((n) => `<a class="nav-item" href="${U(n.href)}">${icon(n.icon)}<span>${n.label}</span></a>`).join('')}` : ''}
 			<div class="spacer"></div>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.30
+
+- **Add a list in the sidebar too,** at the end of the menu, in quiet grey so it doesn't read as another page (on
+  Basil Server, admins only).
+
 ## 0.5.29
 
 - **Add a list from More,** as in the Android app: it starts a new custom entity (on Basil Server, admins only).

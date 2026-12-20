@@ -2462,6 +2462,18 @@ textarea.notes:focus {
 	position: relative;
 }
 
+/* Add a list, after the menu: quiet, so it doesn't read as another page */
+.sidenav .nav-add {
+	color: var(--text-3);
+	font-weight: 500;
+	opacity: .7;
+}
+
+.sidenav .nav-add:hover,
+.sidenav .nav-add:focus-visible {
+	opacity: 1;
+}
+
 /* Three twinkling stars on the Plan tab while meal ideas wait to be seen */
 .sparkles {
 	position: absolute;
