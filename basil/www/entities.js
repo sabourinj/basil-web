@@ -7,7 +7,7 @@
 {
 	'use strict';
 	const { C, S, links, U, get, post, put, del, raw, esc, $, nf, b64, icon, imgTag, fmtDay, parseDay, daysUntil,
-		topbar, renderView, renderNav, openSheet, closeSheet, toast, actions, confirmDialog, dialog, viewPhoto, prefs, setPref, hue } = B;
+		topbar, renderView, renderNav, openSheet, closeSheet, toast, actions, confirmDialog, dialog, viewPhoto, prefs, setPref, hue, labels } = B;
 
 	S.data.entities = [];
 	S.data.entityFields = new Map();
@@ -89,9 +89,159 @@
 	const fillable = (a, t) => (a.type === 'image' ? t.type === 'image' || t.type === 'file'
 		: ['text-single-line', 'text-multi-line', 'number-integral', 'number-decimal', 'number-currency', 'preset-list', 'link'].includes(t.type));
 
+	// ---------------------------------------------------------------- item labels (Basil Server)
+	// Each item can carry a code of its own (basil_code), unique across every entity: a pre-printed
+	// sticker's, or the entity's next number (code_prefix BK, code_next 1: BK-0001). Its label prints
+	// the fields ticked "Print on label" (on_label). Scanning the code finds the item. Feature item_labels.
+
+	const NOT_ON_LABEL = ['image', 'file'];
+	// A prefix as the server keeps it: capitals, no trailing dash. '' is none; null is not a prefix.
+	function cleanPrefix(v)
+	{
+		const p = String(v || '').trim().replace(/-+$/, '').toUpperCase();
+		return !p ? '' : /^[A-Z0-9]{1,8}$/.test(p) ? p : null;
+	}
+	const numbered = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}`;
+	const codeOf = (it) => (C.itemLabels && it && it.basil_code) || '';
+
+	// The code an item has now, everywhere it shows: the cached list, the open item sheet, the page
+	function setCode(e, id, code)
+	{
+		const items = (cachedItems(e) || []).slice();
+		const it = items.find((x) => x.id == id);
+		if (it) { it.basil_code = code || null; keep(e, items); }
+		const sheet = $('.sheet.open.item-edit');
+		if (sheet && sheet._st && sheet._st.entity == e.id && sheet._st.id == id) { sheet._st.code = code || ''; sheet._draw(); }
+		if (sameEntity(e)) drawItems();
+	}
+
+	// Prints an item's label. The server numbers an item without a code first, so its code comes back.
+	async function printItem(entityId, id)
+	{
+		const e = entityOf(entityId);
+		if (!e) return;
+		try
+		{
+			const r = await get(`/basil/items/${id}/printlabel`);
+			toast('Label printing');
+			B.sound('printed');
+			if (r && r.code_text) setCode(e, id, r.code_text);
+		}
+		catch (err) { toast('Print failed: ' + err.message, { error: true }); }
+	}
+
+	// A pre-printed sticker's code, scanned or typed. Taken codes (409) and bad ones (400) show in the
+	// dialog with the server's words, and it stays open to try another.
+	async function stickerItem(entityId, id)
+	{
+		const e = entityOf(entityId);
+		if (!e) return;
+		const cam = !B.cameraUnavailable();
+		let saved = null;
+		const r = await dialog(`
+			${B.dlgTitle('Use a sticker')}
+			<p class="muted" style="margin-top:0">Scan the sticker’s code${cam ? '' : ' with a scanner'}, or type it.${codeOf(itemOf(e, id)) ? ` It replaces ${esc(codeOf(itemOf(e, id)))}.` : ''}</p>
+			<div class="field"><label>Code</label><div class="code-row"><input data-sticker maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Scan or type">${cam ? `<button type="button" class="icon-btn" data-sticker-scan title="Scan the sticker" aria-label="Scan the sticker">${icon('barcode')}</button>` : ''}</div>
+			<small class="bad" data-sticker-err role="alert" hidden></small></div>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-sticker-save>Save</button></div>`, (box, done) =>
+		{
+			const input = box.querySelector('[data-sticker]'), err = box.querySelector('[data-sticker-err]'), btn = box.querySelector('[data-sticker-save]');
+			const show = (text) => { err.textContent = text || ''; err.hidden = !text; input.toggleAttribute('aria-invalid', !!text); };
+			const save = async () =>
+			{
+				const code = input.value.trim();
+				if (!code) return show('Scan or type the sticker’s code.');
+				if (/\s/.test(code)) return show('A code has no spaces.');
+				btn.disabled = true;
+				try
+				{
+					saved = (await put(`/basil/items/${id}/code`, { code })).code || code;
+					done('saved');
+				}
+				catch (x) { show(x.message); input.focus(); input.select(); }
+				finally { btn.disabled = false; }
+			};
+			btn.addEventListener('click', (ev) => { ev.preventDefault(); save(); });
+			input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } });
+			input.addEventListener('input', () => show(''));
+			const scan = box.querySelector('[data-sticker-scan]');
+			if (scan) scan.addEventListener('click', async (ev) =>
+			{
+				ev.preventDefault();
+				const code = await B.scanDialog({ title: 'Scan the sticker' });
+				if (!code) return;
+				input.value = code;
+				save();
+			});
+			setTimeout(() => input.focus(), 50);
+		});
+		if (r !== 'saved') return;
+		toast(`Code ${saved}`);
+		setCode(e, id, saved);
+	}
+
+	// The entity's next number, for an item without a code
+	async function numberItem(entityId, id)
+	{
+		const e = entityOf(entityId);
+		if (!e) return;
+		try
+		{
+			const code = (await put(`/basil/items/${id}/code`, {})).code;
+			toast(`Code ${code}`);
+			setCode(e, id, code);
+		}
+		catch (err) { toast(err.message, { error: true }); }
+	}
+
+	async function uncodeItem(entityId, id)
+	{
+		const e = entityOf(entityId);
+		const it = e && itemOf(e, id);
+		if (!it || !await confirmDialog({ title: `Remove ${codeOf(it)}?`, danger: true, ok: 'Remove', icon: 'x',
+			body: `Scanning ${codeOf(it)} won’t find ${titleOf(e, it)} any more. A label already printed with it stops working.` })) return;
+		try
+		{
+			await put(`/basil/items/${id}/code`, { code: null });
+			toast('Code removed');
+			setCode(e, id, null);
+		}
+		catch (err) { toast(err.message, { error: true }); }
+	}
+
+	// Opens the item a code belongs to, in its own entity: the server's {entity, object}
+	async function openFound(found)
+	{
+		let e = entityOf(found.entity.id);
+		if (!e) { await loadEntities().catch(() => {}); e = entityOf(found.entity.id); }
+		if (!e) return toast(`${found.object.basil_code || 'That code'} is in a list you can’t open.`, { error: true });
+		const { userfields, ...row } = found.object;
+		const it = Object.assign(row, { values: userfields || {} });
+		// Into the list only when it was loaded before: one item alone would look like the whole list
+		const items = cachedItems(e);
+		if (items)
+		{
+			const i = items.findIndex((x) => x.id == it.id);
+			keep(e, i < 0 ? items.concat(it) : items.map((x, k) => (k === i ? it : x)));
+		}
+		if (sameEntity(e)) return openItem(e.id, it.id, it);
+		location.hash = '#/' + pageId(e);
+		setTimeout(() => openItem(e.id, it.id, it), 300);
+	}
+
+	// The item with this code, or null: only on Basil Server, and only for what isn't a product's code
+	async function findItem(code)
+	{
+		code = String(code || '').trim();
+		if (!C.itemLabels || !code || /\s/.test(code) || /^grcy:p:/i.test(code)) return null;
+		try { return await get(`/basil/items/by-code/${encodeURIComponent(code)}`); }
+		catch (err) { if (err.status === 404 || err.status === 400) return null; throw err; }
+	}
+
 	// ---------------------------------------------------------------- loading
 
 	const entityOf = (id) => S.data.entities.find((e) => e.id == id);
+	const itemOf = (e, id) => (S.data.entityItems.get(String(e.id)) || []).find((x) => x.id == id);
 	const key = (e) => 'userentity-' + e.name;
 	const fieldsOf = (e) => S.data.entityFields.get(key(e)) || [];
 	const pageId = (e) => 'entity/' + e.id;
@@ -337,7 +487,7 @@
 		const soFar = all ? null : partial.get(String(e.id));
 		const items = (all || soFar || []).map((it) => ({ it, title: titleOf(e, it) }));
 		if (!soFar) items.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }));
-		searchIndex = items.map(({ it, title }) => [title].concat(fields.map((f) => shown(f, it.values[f.name]))).join(' \u0001 ').toLowerCase());
+		searchIndex = items.map(({ it, title }) => [title, codeOf(it)].concat(fields.map((f) => shown(f, it.values[f.name]))).join(' \u0001 ').toLowerCase());
 		if (!items.length)
 		{
 			host.innerHTML = `<div class="empty">${icon('note')}<b>Nothing in ${esc(e.caption || e.name)} yet</b><div>Add the first one with Add.</div></div>`;
@@ -352,19 +502,21 @@
 			const ticks = view === 'tiles' ? [] : fields.filter((f) => f.type === 'checkbox' && B.truthy(it.values[f.name]));
 			const picture = pic ? imgTag(picturePath(it.values[pic.name], px)) : '';
 			const attrs = `data-act="item-edit" data-entity="${e.id}" data-id="${it.id}" data-i="${i}"`;
+			const code = codeOf(it) ? `<span class="item-code">${esc(codeOf(it))}</span>` : '';
 			if (view === 'tiles')
 			{
 				return `<button class="entity-tile" ${attrs}>
 					<span class="cover" style="--h:${hue(title)}">${picture || `<b>${esc(title.slice(0, 1).toUpperCase())}</b>`}</span>
 					<span class="title">${esc(title)}</span>
 					${meta.length ? `<span class="meta">${esc(meta[0])}</span>` : ''}
+					${code}
 				</button>`;
 			}
 			if (view === 'list')
 			{
 				return `<button class="entity-row" ${attrs}>
 					${pic ? `<span class="thumb xs">${picture}</span>` : ''}
-					<span class="title">${esc(title)}</span>
+					<span class="title">${esc(title)}${code}</span>
 					<span class="meta">${esc(meta.join(' • '))}${ticks.map((f) => ` <span class="tag green">${icon('check', 'tiny')}${esc(f.caption || f.name)}</span>`).join('')}</span>
 				</button>`;
 			}
@@ -373,6 +525,7 @@
 				<div class="body">
 					<div class="title">${esc(title)}</div>
 					${meta.length ? `<div class="meta">${esc(meta.join(' • '))}</div>` : ''}
+					${code}
 					${ticks.map((f) => `<span class="tag green">${icon('check', 'tiny')}${esc(f.caption || f.name)}</span>`).join(' ')}
 				</div>
 			</button>`;
@@ -478,6 +631,24 @@
 		}
 	}
 
+	// An item's code and what can be done with it: print its label, use a sticker, number it, remove it
+	function labelSection(e, it, st)
+	{
+		if (!C.itemLabels) return '';
+		const prefix = cleanPrefix(e.code_prefix);
+		const a = `data-entity="${e.id}" data-id="${it.id}"`;
+		const sub = st.code ? 'Scan it to find this item again'
+			: prefix ? `Printing its label numbers it ${prefix}-…` : 'No code yet: use a sticker, or give the list a code prefix';
+		return `<label class="dlg-label">Label</label>
+			<div class="set-row static item-label"><span class="ico">${icon('qr')}</span><span><b class="${st.code ? 'item-code' : ''}">${esc(st.code || 'No code')}</b><small>${esc(sub)}</small></span></div>
+			<div class="chips" style="margin-bottom:14px">
+				${labels() ? `<button type="button" class="chip" data-act="item-print" ${a}>${icon('printer')}Print label</button>` : ''}
+				<button type="button" class="chip" data-act="item-sticker" ${a}>${icon('barcode')}Use a sticker</button>
+				${!st.code && prefix ? `<button type="button" class="chip" data-act="item-number" ${a}>${icon('plus')}Give it a number</button>` : ''}
+				${st.code ? `<button type="button" class="chip" data-act="item-uncode" ${a}>${icon('x')}Remove code</button>` : ''}
+			</div>`;
+	}
+
 	// A picture picked but not saved yet, shown from this device
 	function preview(st, name, file)
 	{
@@ -488,11 +659,13 @@
 		return st.previews[name].url;
 	}
 
-	function openItem(entityId, id)
+	// found: the item itself, when it came from a code scanned in another list's page
+	function openItem(entityId, id, found)
 	{
 		const e = entityOf(entityId);
 		if (!e) return;
-		const it = id ? (S.data.entityItems.get(String(e.id)) || []).find((x) => x.id == id) : null;
+		const it = id ? found || itemOf(e, id) : null;
+		if (id && !it) return;
 		const values = {};
 		for (const f of fieldsOf(e))
 		{
@@ -503,7 +676,7 @@
 		}
 		// msg: a lookup's line under its field. auto: values a lookup (or a new item's defaults) put
 		// in, which another lookup may replace without asking. looked: the code each field last looked up.
-		const st = { entity: e.id, values, files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0 };
+		const st = { entity: e.id, id: it ? it.id : '', code: codeOf(it), values, files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0 };
 		const sheet = openSheet('');
 		sheet.classList.add('item-edit');
 		sheet._st = st;
@@ -521,11 +694,12 @@
 				<div class="grab"></div>
 				<div class="edit-head">
 					<span class="thumb lg emoji">${icon('note')}</span>
-					<div><h2 style="margin:0">${it ? esc(titleOf(e, it)) : 'Add to ' + esc(e.caption || e.name)}</h2><div class="muted">${esc(e.caption || e.name)}</div></div>
+					<div><h2 style="margin:0">${it ? esc(titleOf(e, it)) : 'Add to ' + esc(e.caption || e.name)}</h2><div class="muted">${esc(e.caption || e.name)}${st.code ? ` · <span class="item-code">${esc(st.code)}</span>` : ''}</div></div>
 					${it ? `<button class="icon-btn danger" data-act="item-delete" data-entity="${e.id}" data-id="${it.id}" title="Delete">${icon('trash')}</button>` : ''}
 				</div>
 				${formFields(e).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
-				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
+				${it ? labelSection(e, it, st) : ''}
+				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button>${!it && C.itemLabels && labels() ? `<button type="button" class="btn" data-act="item-save" data-print="1" data-entity="${e.id}" data-id="">${icon('printer')}Add &amp; print label</button>` : ''}<button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
 			sheet.scrollTop = keep;
 			const el = focused && sheet.querySelector(`[data-uf="${CSS.escape(focused)}"]`);
 			if (el)
@@ -745,7 +919,7 @@
 		return btoa(stored) + '_' + b64(String(file.name || 'file').replace(/[^\w .-]/g, '').trim() || 'file');
 	}
 
-	async function saveItem(entityId, id)
+	async function saveItem(entityId, id, print)
 	{
 		const sheet = $('.sheet.open.item-edit');
 		const e = entityOf(entityId);
@@ -754,8 +928,8 @@
 		const missing = fieldsOf(e).find((f) => f.input_required == 1 && f.type !== 'checkbox' && !(st.files[f.name] || (st.files[f.name] !== null && st.values[f.name])));
 		if (missing) return toast(`Fill in ${missing.caption || missing.name}.`, { error: true });
 		const isNew = !id;
-		const btn = sheet.querySelector('[data-act="item-save"]');
-		btn.disabled = true;
+		const btns = sheet.querySelectorAll('[data-act="item-save"]');
+		btns.forEach((b) => { b.disabled = true; });
 		try
 		{
 			const values = Object.assign({}, st.values);
@@ -769,14 +943,20 @@
 			}
 			if (!id) id = (await post('/objects/userobjects', { userentity_id: parseInt(e.id, 10) })).created_object_id;
 			await put(`/userfields/${key(e)}/${id}`, values);
-			toast(isNew ? `Added to ${e.caption || e.name}` : 'Saved');
+			if (!print) toast(isNew ? `Added to ${e.caption || e.name}` : 'Saved');
 		}
 		catch (err)
 		{
-			btn.disabled = false;
+			btns.forEach((b) => { b.disabled = false; });
 			return toast(err.message, { error: true });
 		}
 		closeSheet();
+		// The server numbers it first when it has no code yet; the refresh below brings its code
+		if (print)
+		{
+			try { await get(`/basil/items/${id}/printlabel`); toast(`Added to ${e.caption || e.name}, label printing`); B.sound('printed'); }
+			catch (err) { toast('Added, but the label didn’t print: ' + err.message, { error: true }); }
+		}
 		await refreshItem(e, id).catch(() => loadItems(e)).catch(() => {});
 		if (sameEntity(e)) drawItems();
 	}
@@ -843,7 +1023,8 @@
 	function openEntity(id)
 	{
 		const e = id ? entityOf(id) : null;
-		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '' };
+		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '',
+			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1' };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
 		sheet._st = st;
@@ -860,19 +1041,41 @@
 				</div>
 				<div class="field"><label>Name</label><input data-f="caption" value="${esc(st.caption)}" maxlength="100" placeholder="Warranties"><small class="faint">${e ? `Its short name is ${esc(e.name)}` : 'It also gets a short name from this, which can’t change later'}</small></div>
 				<div class="field"><label>Description</label><input data-f="description" value="${esc(st.description)}" maxlength="200" placeholder="What goes in it"></div>
+				${C.itemLabels ? `<label class="dlg-label">Item labels</label>
+				<div class="field-grid">
+					<div class="field"><label>Code prefix</label><input data-f="code_prefix" value="${esc(st.code_prefix)}" maxlength="9" placeholder="BK" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+					<div class="field"><label>Next number</label><input data-f="code_next" type="number" min="1" step="1" inputmode="numeric" value="${esc(st.code_next)}"></div>
+				</div>
+				<div class="field" style="margin-top:-6px"><small class="${codeHint(st).bad ? 'bad' : 'faint'}" data-code-hint>${esc(codeHint(st).text)}</small></div>` : ''}
 				${e ? `<label class="dlg-label">Fields</label>
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
 						${fields.length > 1 ? `<span class="drag-handle" tabindex="0" role="button" aria-label="Move ${esc(f.caption || f.name)}: drag, or use the arrow keys" title="Drag to reorder">${icon('grip')}</span>` : ''}
-						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type) + (presets(f).length ? ': ' + presets(f).join(', ') : ''), scans(f) && 'Scanned', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
+						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type) + (presets(f).length ? ': ' + presets(f).join(', ') : ''), scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
 					</div>`).join('') || '<p class="faint" style="margin:4px">None yet: add the first</p>'}</div>
 				<button type="button" class="btn block" data-act="field-edit" data-entity="${e.id}" data-id="" style="margin:8px 0 14px">${icon('plus')}Add field</button>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="entity-save" data-id="${e ? e.id : ''}">${e ? 'Save changes' : 'Next: fields'}</button></div>`;
 		};
 		sheet._draw = draw;
 		draw();
-		sheet.addEventListener('input', (ev) => { const f = ev.target.dataset.f; if (f) st[f] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value; });
+		sheet.addEventListener('input', (ev) =>
+		{
+			const f = ev.target.dataset.f;
+			if (f) st[f] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value;
+			const hint = (f === 'code_prefix' || f === 'code_next') && sheet.querySelector('[data-code-hint]');
+			if (hint) { const h = codeHint(st); hint.textContent = h.text; hint.className = h.bad ? 'bad' : 'faint'; }
+		});
 		if (!e) setTimeout(() => { const n = sheet.querySelector('[data-f="caption"]'); if (n) n.focus(); }, 280);
+	}
+
+	// What the prefix and next number typed give new items
+	function codeHint(st)
+	{
+		const prefix = cleanPrefix(st.code_prefix), n = parseInt(st.code_next, 10);
+		if (prefix === null) return { text: 'A prefix is 1 to 8 letters or digits, like BK.', bad: true };
+		if (!prefix) return { text: 'No prefix: new items aren’t numbered. Give one, like BK, to number them; an item can still take a sticker’s code.' };
+		if (!(n >= 1) || String(n) !== String(st.code_next).trim()) return { text: 'The next number is a whole number, 1 or more.', bad: true };
+		return { text: `New items are numbered ${numbered(prefix, n)}, ${numbered(prefix, n + 1)}…` };
 	}
 
 	async function afterEntityChange()
@@ -894,6 +1097,13 @@
 		// Every list is in the menu, arranged with tap and hold; a new one is also in grocy's own sidebar
 		const body = { caption: st.caption.trim(), description: st.description.trim() || null };
 		if (!id) body.show_in_sidebar_menu = 1;
+		if (C.itemLabels)
+		{
+			const h = codeHint(st);
+			if (h.bad) return toast(h.text, { error: true });
+			body.code_prefix = cleanPrefix(st.code_prefix) || null;
+			if (body.code_prefix) body.code_next = parseInt(st.code_next, 10);
+		}
 		try
 		{
 			if (id) await put(`/objects/userentities/${id}`, body);
@@ -939,7 +1149,8 @@
 		const e = entityOf(entityId);
 		if (!e) return;
 		const f = fieldId ? fieldsOf(e).find((x) => x.id == fieldId) : null;
-		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false };
+		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false,
+			onLabel: f ? B.truthy(f.on_label) : false };
 		// Scanning a barcode in, and looking the code up (Basil Server)
 		const saved = f ? lookupOf(f) : null;
 		// A lookup goes with scanning: its settings show only while scan is ticked. A field saved with a
@@ -982,6 +1193,7 @@
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
+			${C.itemLabels ? `<label class="switch" data-label-opt ${NOT_ON_LABEL.includes(st.type) ? 'hidden' : ''}><input type="checkbox" data-on-label ${st.onLabel ? 'checked' : ''}><span>Print on label<small class="faint" style="display:block;font-weight:400">The first ticked field is the label’s name; the rest print under it.</small></span></label>` : ''}
 			${codeOpts}
 			<p class="bad" data-save-err role="alert" hidden style="color:var(--danger);margin:0"></p>
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-save>Save</button></div>`, (box, done) =>
@@ -1007,6 +1219,8 @@
 				st.type = t.dataset.t;
 				box.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === t));
 				box.querySelector('[data-opts]').hidden = !/^preset/.test(st.type);
+				const lbl = box.querySelector('[data-label-opt]');
+				if (lbl) lbl.hidden = NOT_ON_LABEL.includes(st.type);
 				sync();
 			});
 			box.addEventListener('change', (ev) =>
@@ -1024,6 +1238,8 @@
 				st.caption = box.querySelector('[data-caption]').value.trim();
 				st.options = box.querySelector('[data-options]').value;
 				st.required = box.querySelector('[data-required]').checked;
+				const onLabel = box.querySelector('[data-on-label]');
+				if (onLabel) st.onLabel = onLabel.checked;
 				const scan = box.querySelector('[data-scan]'), sel = box.querySelector('[data-source]');
 				if (scan) st.scan = scan.checked;
 				if (sel) st.source = sel.value;
@@ -1069,6 +1285,7 @@
 			if (/^preset/.test(st.type) && !options.length) return { text: 'Add at least one choice.' };
 			const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
 			if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
+			if (C.itemLabels) body.on_label = st.onLabel && !NOT_ON_LABEL.includes(st.type) ? 1 : 0;
 			// No lookup on a field that isn't scanned
 			if (C.fieldLookup) body.lookup = codeType(st.type) && (!C.fieldScan || st.scan) && st.source ? { source: st.source, fill: st.fill } : null;
 			if (f) await put(`/objects/userfields/${f.id}`, body);
@@ -1187,6 +1404,23 @@
 	// renderEntity loads a page's items when they're missing or stale
 	B.on('route', (r, prev) => { if (r !== prev) S.ui.entityQ = ''; });
 
+	// Enter in an entity's search with a code in it opens the item that has it, in whichever list it is
+	document.addEventListener('keydown', async (ev) =>
+	{
+		if (ev.target.id !== 'entity-q' || ev.key !== 'Enter' || !C.itemLabels) return;
+		const code = ev.target.value.trim();
+		const e = routeEntity();
+		if (!code || /\s/.test(code) || !e) return;
+		const mine = (cachedItems(e) || []).find((x) => codeOf(x).toLowerCase() === code.toLowerCase());
+		if (mine) { ev.target.blur(); return openItem(e.id, mine.id); }
+		try
+		{
+			const found = await findItem(code);
+			if (found) { ev.target.blur(); S.ui.entityQ = ''; ev.target.value = ''; filterItems(); openFound(found); }
+		}
+		catch (err) { toast(err.message, { error: true }); }
+	});
+
 	document.addEventListener('input', (ev) =>
 	{
 		if (ev.target.id !== 'entity-q') return;
@@ -1202,7 +1436,11 @@
 			document.querySelectorAll('.seg.views button').forEach((b) => { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); });
 			drawItems();
 		},
-		'item-save': (el) => saveItem(el.dataset.entity, el.dataset.id),
+		'item-save': (el) => saveItem(el.dataset.entity, el.dataset.id, !!el.dataset.print),
+		'item-print': (el) => printItem(el.dataset.entity, el.dataset.id),
+		'item-sticker': (el) => stickerItem(el.dataset.entity, el.dataset.id),
+		'item-number': (el) => numberItem(el.dataset.entity, el.dataset.id),
+		'item-uncode': (el) => uncodeItem(el.dataset.entity, el.dataset.id),
 		'item-delete': (el) => deleteItem(el.dataset.entity, el.dataset.id),
 		'item-file-open': (el) => openFile(el.dataset.v),
 		'entity-edit': (el) => { closeSheet(true); openEntity(el.dataset.id); },
@@ -1212,5 +1450,5 @@
 	});
 	if (!actions.photo) actions.photo = (el) => viewPhoto(el.dataset.path);
 
-	Object.assign(B, { loadEntities, loadItems });
+	Object.assign(B, { loadEntities, loadItems, findItem, openFound });
 })(window.Basil);

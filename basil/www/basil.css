@@ -4384,6 +4384,34 @@ button.ingredient:hover {
 	white-space: nowrap;
 }
 
+/* A custom item's own code (Basil Server's item labels): small and quiet, in the mono face */
+.item-code {
+	font-family: var(--mono);
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--text-3);
+	letter-spacing: .02em;
+	white-space: nowrap;
+}
+
+.entity-row .title .item-code {
+	margin-left: 8px;
+}
+
+.entity-card .item-code,
+.entity-tile .item-code {
+	display: block;
+	margin-top: 2px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.item-label b.item-code {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--text);
+}
+
 /* Edit product: Grocy's less used settings, folded away under More settings */
 .more-fields {
 	margin: 6px 0 14px;

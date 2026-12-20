@@ -145,6 +145,9 @@
 		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
 		'item-save': (el) => [entityModule(el), 'edit'],
 		'item-delete': (el) => [entityModule(el), 'edit'],
+		'item-sticker': (el) => [entityModule(el), 'edit'],
+		'item-number': (el) => [entityModule(el), 'edit'],
+		'item-uncode': (el) => [entityModule(el), 'edit'],
 		'field-edit': (el) => [entityModule(el), 'manage'],
 		'entity-edit': (el) => (el.dataset.id ? [entityModule(el), 'manage'] : ['admin']),
 		'entity-save': (el) => (el.dataset.id ? [entityModule(el), 'manage'] : ['admin']),
@@ -178,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.45';
+	const VERSION = '0.5.46';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1778,6 +1781,9 @@
 		// public database to fill the entity's other fields (field_lookup)
 		C.fieldScan = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_scan'));
 		C.fieldLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_lookup'));
+		// Item labels for custom entities: each item's own code (a sticker or the entity's next number), printed
+		// on a label and scanned to find the item again
+		C.itemLabels = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('item_labels'));
 		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')

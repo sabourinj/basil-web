@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.46
+
+- Custom lists: item labels, on Basil Server 0.7.0 (hidden on grocy). Each item can have a code of its own, so two copies of the same book can be told apart.
+  - A list's settings have a code prefix and the next number: with prefix BK, new items are numbered BK-0001, BK-0002… An empty prefix turns numbering off.
+  - A field can be ticked "Print on label" (not pictures or files). The first ticked field with a value is the label's name; the rest print under it.
+  - An item shows its code in its sheet and in the list, grid and tiles. Its sheet can print its label (when the label printer is on; an item without a code gets the next number first), take a pre-printed sticker's code (scanned or typed; a code already in use says where), give it the next number, or remove its code.
+  - Adding an item offers Add & print label when the label printer is on.
+  - Scanning an item's code on the Scan screen, or entering it in Stock's or a list's search, opens that item in its list. Products are looked up first, so product scans are no slower.
+
 ## 0.5.45
 
 - Stock: leftovers have their own Leftovers group, first among the group cards with the takeout box icon, instead of falling under their product group or Ungrouped. Being a leftover wins over any product group, on Basil Server and on grocy. A leftover's card says Leftovers where it named the group, and the Shop list puts any leftover under a Leftovers heading at the top.

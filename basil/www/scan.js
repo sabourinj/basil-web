@@ -354,6 +354,8 @@
 		catch (e)
 		{
 			if (isServerError(e) && !e.status) return fail('Connection Error: Check your network.', code, { server: true });
+			// Not a product's: it may be a custom item's label, before it's looked up as a new product
+			if (await openItemByCode(code)) return;
 			if (m.id !== 'purchase') return fail('Product not found.', code, { unknown: true });
 			const made = await addUnknown(code);
 			if (!made) return;
@@ -374,6 +376,23 @@
 		const r = { mode: m.id, code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce };
 		if (m.id === 'purchase') return purchase(r, found.info);
 		return consumeOrOpen(r);
+	}
+
+	// A custom entity item's own code (Basil Server's item labels): opens that item in its list.
+	// Tried only after products, so a product's scan isn't slowed down.
+	async function openItemByCode(code)
+	{
+		if (!C.itemLabels || !B.findItem) return false;
+		let found = null;
+		try { found = await B.findItem(code); }
+		catch (e) { return false; }
+		if (!found) return false;
+		sound('printed');
+		buzz(120);
+		S.ui.result = null;
+		paintResult();
+		B.openFound(found);
+		return true;
 	}
 
 	// A barcode the server doesn't know: Basil Server looks it up in the public catalogs when its admin

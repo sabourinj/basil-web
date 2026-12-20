@@ -936,7 +936,8 @@
 	// ---------------------------------------------------------------- events
 
 	// Opens the product with this barcode or Grocycode
-	async function findByBarcode(code)
+	// quiet: a typed word that might be a code, where finding nothing just leaves the search as it is
+	async function findByBarcode(code, quiet)
 	{
 		code = String(code).trim();
 		if (!code) return;
@@ -947,7 +948,12 @@
 		}
 		catch (e)
 		{
-			toast(e.status === 400 || /not.*found|no product/i.test(e.message) ? `No product has barcode ${code}.` : e.message, { error: true });
+			const missing = e.status === 400 || /not.*found|no product/i.test(e.message);
+			// Not a product's: it may be a custom item's label (Basil Server)
+			const found = missing && C.itemLabels && B.findItem ? await B.findItem(code).catch(() => null) : null;
+			if (found) return B.openFound(found);
+			if (quiet && missing) return;
+			toast(missing ? `No product has barcode ${code}.` : e.message, { error: true });
 		}
 	}
 
@@ -1010,6 +1016,8 @@
 		{
 			const v = e.target.value.trim();
 			if (/^(\d{6,}|grcy:\S+)$/i.test(v)) findByBarcode(v);
+			// An item label's code, like BK-0001
+			else if (C.itemLabels && /^[^\s]*\d[^\s]*$/.test(v)) findByBarcode(v, true);
 		}
 		if (e.target.id === 'stock-q' && e.key === 'Escape') { e.target.blur(); }
 		// Enter or space on a product card opens it

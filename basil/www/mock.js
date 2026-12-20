@@ -171,12 +171,12 @@
 
 	// Custom entities: lists of the household's own, with their fields and items
 	const userentities = [
-		{ id: 1, name: 'warranties', caption: 'Warranties', description: 'What’s covered, and until when', show_in_sidebar_menu: 1, icon_css_class: '' },
-		{ id: 2, name: 'paint', caption: 'Paint colors', description: 'For touch-ups', show_in_sidebar_menu: 0, icon_css_class: '' }
+		{ id: 1, name: 'warranties', caption: 'Warranties', description: 'What’s covered, and until when', show_in_sidebar_menu: 1, icon_css_class: '', code_prefix: 'WR', code_next: 3 },
+		{ id: 2, name: 'paint', caption: 'Paint colors', description: 'For touch-ups', show_in_sidebar_menu: 0, icon_css_class: '', code_prefix: null, code_next: 1 }
 	];
-	const entityField = (entity, name, caption, type, sort, config, required) => userfields.push({ id: nextUserfield++, entity: 'userentity-' + entity, name, caption, type, sort_number: sort, config: config || null, input_required: required ? 1 : 0, show_as_column_in_tables: 1, default_value: null });
-	entityField('warranties', 'item', 'Item', 'text-single-line', 10, null, true);
-	entityField('warranties', 'store', 'Store', 'preset-list', 20, 'Costco\nTarget\nAmazon\nHome Depot');
+	const entityField = (entity, name, caption, type, sort, config, required, onLabel) => userfields.push({ id: nextUserfield++, entity: 'userentity-' + entity, name, caption, type, sort_number: sort, config: config || null, input_required: required ? 1 : 0, show_as_column_in_tables: 1, default_value: null, on_label: onLabel ? 1 : 0 });
+	entityField('warranties', 'item', 'Item', 'text-single-line', 10, null, true, true);
+	entityField('warranties', 'store', 'Store', 'preset-list', 20, 'Costco\nTarget\nAmazon\nHome Depot', false, true);
 	entityField('warranties', 'expires', 'Covered until', 'date', 30);
 	entityField('warranties', 'price', 'Price', 'number-currency', 40);
 	entityField('warranties', 'registered', 'Registered', 'checkbox', 50);
@@ -185,7 +185,9 @@
 	entityField('paint', 'color', 'Color', 'text-single-line', 20);
 	entityField('paint', 'finish', 'Finish', 'preset-list', 30, 'Flat\nEggshell\nSatin\nSemi-gloss');
 	entityField('paint', 'where', 'Where to buy', 'link-with-title', 40);
-	const userobjects = [{ id: 1, userentity_id: 1 }, { id: 2, userentity_id: 1 }, { id: 3, userentity_id: 1 }, { id: 4, userentity_id: 2 }, { id: 5, userentity_id: 2 }];
+	// basil_code: Basil Server's item labels (each item's own code, unique across every list)
+	const userobjects = [{ id: 1, userentity_id: 1, basil_code: 'WR-0001' }, { id: 2, userentity_id: 1, basil_code: 'WR-0002' }, { id: 3, userentity_id: 1, basil_code: null },
+		{ id: 4, userentity_id: 2, basil_code: 'PAINT-17' }, { id: 5, userentity_id: 2, basil_code: null }];
 	ufValues.set('userentity-warranties:1', { item: 'Dishwasher', store: 'Home Depot', expires: day(400), price: '649', registered: '1', notes: 'Model DW80R. Receipt in the kitchen drawer.' });
 	ufValues.set('userentity-warranties:2', { item: 'Stand mixer', store: 'Costco', expires: day(45), price: '299.99', registered: '0' });
 	ufValues.set('userentity-warranties:3', { item: 'Headphones', store: 'Amazon', expires: day(-20), price: '179', registered: '1' });
@@ -493,6 +495,59 @@
 		return { id, row };
 	}
 
+	// ------------------------------------------------------------ item labels (Basil Server)
+
+	const entityOfItem = (o) => userentities.find((e) => e.id == o.userentity_id);
+	function itemRow(id)
+	{
+		const o = userobjects.find((x) => x.id == id);
+		if (!o) throw err(404, 'Item not found');
+		return o;
+	}
+	function codeHolder(code, id)
+	{
+		const o = userobjects.find((x) => x.basil_code === code && x.id != id);
+		if (o) return 'an item in ' + entityOfItem(o).caption;
+		return product_barcodes.some((b) => b.barcode.toLowerCase() === code.toLowerCase()) ? 'a product’s barcode' : null;
+	}
+	function nextCode(o)
+	{
+		if (o.basil_code) return o.basil_code;
+		const e = entityOfItem(o);
+		if (!e.code_prefix) throw err(400, `${e.caption} has no code prefix, so its items aren't numbered. Set one in the list's settings, or scan a sticker.`);
+		let n = parseInt(e.code_next, 10) || 1;
+		const fmt = (k) => `${e.code_prefix}-${String(k).padStart(4, '0')}`;
+		while (codeHolder(fmt(n), o.id)) n++;
+		o.basil_code = fmt(n);
+		e.code_next = n + 1;
+		return o.basil_code;
+	}
+	function cleanEntity(body)
+	{
+		if ('code_prefix' in body)
+		{
+			const p = String(body.code_prefix || '').trim().replace(/-+$/, '').toUpperCase();
+			if (p && !/^[A-Z0-9]{1,8}$/.test(p)) throw err(400, 'A code prefix is 1 to 8 letters or digits, like BK');
+			body.code_prefix = p || null;
+		}
+		if ('code_next' in body)
+		{
+			const n = parseInt(body.code_next, 10);
+			if (!(n >= 1)) throw err(400, 'The next code number must be 1 or more');
+			body.code_next = n;
+		}
+	}
+	function itemLabel(o)
+	{
+		const e = entityOfItem(o);
+		const vals = ufValues.get('userentity-' + e.name + ':' + o.id) || {};
+		const fields = userfields.filter((u) => u.entity === 'userentity-' + e.name).sort((a, b) => a.sort_number - b.sort_number);
+		let ticked = fields.filter((u) => u.on_label && u.type !== 'image' && u.type !== 'file');
+		if (!ticked.length) ticked = fields.filter((u) => u.type === 'text-single-line').slice(0, 1);
+		const words = ticked.map((u) => String(vals[u.name] == null ? '' : vals[u.name]).trim()).filter(Boolean);
+		return { product: words[0] || e.caption, grocycode: o.basil_code, code_text: o.basil_code, lines: words.slice(1), entity: e.caption };
+	}
+
 	// ------------------------------------------------------------ router
 
 	const userSettings = {};
@@ -534,6 +589,20 @@
 			if (path.startsWith('/stock/barcodes/external-lookup/')) return null;
 			if (path === '/objects/stock_current_locations') return stockLocations();
 			if ((m = path.match(/^\/userfields\/([\w-]+)\/(\d+)$/))) return Object.assign({}, ufValues.get(m[1] + ':' + m[2]) || {});
+			if ((m = path.match(/^\/basil\/items\/by-code\/(.+)$/)))
+			{
+				const code = decodeURIComponent(m[1]).trim();
+				const o = userobjects.find((x) => x.basil_code === code);
+				if (!o) throw err(404, `No item has the code ${code}`);
+				const e = entityOfItem(o);
+				return { entity: { id: e.id, name: e.name, caption: e.caption }, object: Object.assign({}, o, { userfields: Object.assign({}, ufValues.get('userentity-' + e.name + ':' + o.id) || {}) }) };
+			}
+			if ((m = path.match(/^\/basil\/items\/(\d+)\/printlabel$/)))
+			{
+				const o = itemRow(m[1]);
+				nextCode(o);
+				return itemLabel(o);
+			}
 			if ((m = path.match(/^\/objects\/(\w+)\/(\d+)$/)) && tables[m[1]])
 			{
 				const row = tables[m[1]].find((r) => r.id == m[2]);
@@ -642,7 +711,11 @@
 					recipes: { type: 'normal', base_servings: 1, desired_servings: 1, description: '', picture_file_name: null },
 					recipes_pos: { note: null, ingredient_group: null, variable_amount: null, only_check_single_unit_in_stock: 0, not_check_stock_fulfillment: 0, price_factor: 1 }
 				}[t] || {};
+				if (t === 'userentities') cleanEntity(body);
+				if (t === 'userobjects') defaults.basil_code = null;
 				const row = Object.assign({}, defaults, body, { id: t === 'shopping_list' ? nextShop++ : t === 'meal_plan' ? nextMeal++ : nextId(t) });
+				// A new item in a list with a code prefix is numbered at once
+				if (t === 'userobjects' && entityOfItem(row) && entityOfItem(row).code_prefix) { tables[t].push(row); nextCode(row); return { created_object_id: row.id }; }
 				if (t === 'shopping_list') shopping_list.push(row);
 				else if (t === 'meal_plan') meal_plan.push(row);
 				else tables[t].push(row);
@@ -653,6 +726,19 @@
 		if (method === 'PUT')
 		{
 			if (path.startsWith('/files/')) return null;
+			if ((m = path.match(/^\/basil\/items\/(\d+)\/code$/)))
+			{
+				const o = itemRow(m[1]);
+				if ('code' in body && body.code === null) { o.basil_code = null; return { code: null }; }
+				const code = String(body.code || '').trim();
+				if (!code) return { code: nextCode(o) };
+				if (!/^[\x21-\x7e]{1,64}$/.test(code)) throw err(400, 'A code is 1 to 64 letters, digits or symbols, with no spaces');
+				if (/^grcy:/i.test(code)) throw err(400, 'Codes starting grcy: are grocy\'s own labels');
+				const holder = codeHolder(code, o.id);
+				if (holder) throw err(409, `${code} is already ${holder}`);
+				o.basil_code = code;
+				return { code };
+			}
 			if ((m = path.match(/^\/user\/settings\/(\w+)$/))) { userSettings[m[1]] = body.value; return null; }
 			if ((m = path.match(/^\/userfields\/([\w-]+)\/(\d+)$/)))
 			{
@@ -672,6 +758,7 @@
 			{
 				const row = tables[m[1]].find((r) => r.id == m[2]);
 				if (!row) throw err(400, 'Object not found');
+				if (m[1] === 'userentities') cleanEntity(body);
 				Object.assign(row, body);
 				return null;
 			}
