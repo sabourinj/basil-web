@@ -452,16 +452,16 @@
 	{
 		const CLASSIC = B.classic();
 		// What isn't in the tab bar, in the menu's order (tap and hold one to arrange), then the pages
-		// that aren't in the menu at all
-		const pages = B.moreItems().concat(B.pageList().filter((p) => p.menu === false));
+		// that aren't in the menu at all. Settings is the header's gear; custom entities are changed
+		// there, and Add a list starts a new one (on Basil Server, admins only), as in the Android app.
+		const pages = B.moreItems().concat(B.pageList().filter((p) => p.menu === false && p.id !== 'entities'));
+		const addList = !C.modules || C.isAdmin;
 		v.innerHTML = `
 			${topbar('More')}
-			${pages.length ? `<div class="more-grid more-items" style="margin-bottom:28px">
+			${pages.length || addList ? `<div class="more-grid more-items" style="margin-bottom:28px">
 				${pages.map((p) => `<a class="card clickable" href="#/${esc(p.id)}"><span class="ico">${icon(p.icon)}</span><span>${esc(p.label)}<small>${esc(typeof p.sub === 'function' ? p.sub() : p.sub || '')}</small></span></a>`).join('')}
+				${addList ? `<button class="card clickable" data-act="entity-edit" data-id=""><span class="ico">${icon('plus')}</span><span>Add a list<small>Your own list, like warranties or plants</small></span></button>` : ''}
 			</div>` : ''}
-			<div class="more-grid" style="margin-bottom:28px">
-				<button class="card clickable" data-act="settings"><span class="ico">${icon('settings')}</span><span>Settings<small>This device, meals, locations, Gemini</small></span></button>
-			</div>
 			${links() ? `<div class="section-label">In Grocy</div><div class="more-grid">
 				${CLASSIC.map((n) => `<a class="card clickable" href="${U(n.href)}"><span class="ico">${icon(n.icon)}</span><span>${esc(n.label)}<small>${esc(n.sub)}</small></span></a>`).join('')}
 			</div>` : C.basilServer ? '' : `<div class="card more-note">${icon('external')}<span>Recipes, chores, master data and Grocy's settings are in Grocy itself: open it from Home Assistant's sidebar.<small>To link to Grocy from here, give the Basil add-on Grocy's direct address (its "Link to Grocy" option).</small></span></div>`}

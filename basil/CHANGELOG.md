@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.29
+
+- **Add a list from More,** as in the Android app: it starts a new custom entity (on Basil Server, admins only).
+  Changing your lists and their fields is in Settings, under Custom entities.
+- **More has no Settings card,** since the gear at the top opens Settings from every page.
+
 ## 0.5.28
 
 - **One way to delete.** Every dialog that edits one thing (a barcode, field, ingredient, location, product group,
