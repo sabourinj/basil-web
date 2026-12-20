@@ -48,7 +48,9 @@ the features only Basil Server has (such as its shared Gemini key), and installs
   of stock), **Missing to list**, **Plan it**, and adding or editing recipes and their ingredients.
 * **Chores:** what's overdue, due today and due soon, ticked off with undo, skipped or done another day, and
   added or edited with their schedule, whose turn it is, and a product each one uses up.
-* **Custom entities:** a page for each of Grocy's custom entities (your own lists), with their items and fields.
+* **Custom entities:** a page for each of Grocy's custom entities (your own lists), with their items and fields. On
+  Basil Server, a field can take a scanned barcode and look it up (books, music, vehicles, products, papers) to fill
+  the other fields.
 * **Shop:** the shopping list grouped by product group: tick off, remove (with undo), **Add item** (a product,
   produce or a note), **Notes**, **Add low stock**, **Clear done**, plus **Low stock** and **Expiring soon**.
 * **Gemini (optional):** fills in new products (location, group, shelf life, price, a parent product), estimates

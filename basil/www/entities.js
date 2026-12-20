@@ -32,6 +32,63 @@
 	const typeLabel = (t) => (TYPES.find((x) => x.id === t) || { label: t }).label;
 	const presets = (f) => String(f.config || '').split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
 
+	// ---------------------------------------------------------------- codes (Basil Server)
+	// A field can take a scanned barcode (scan_barcode) and look its code up in a public database
+	// to fill the entity's other fields (lookup: {"source", "fill": {attribute id: field name}}).
+	// Basil Server only: features field_scan and field_lookup. Single-line text and numbers only.
+
+	const CODE_TYPES = ['text-single-line', 'number-integral', 'number-decimal', 'number-currency'];
+	const codeType = (t) => CODE_TYPES.includes(t);
+	const scans = (f) => !!C.fieldScan && codeType(f.type) && B.truthy(f.scan_barcode);
+	function lookupOf(f)
+	{
+		if (!C.fieldLookup || !codeType(f.type) || !f.lookup) return null;
+		try
+		{
+			const j = typeof f.lookup === 'string' ? JSON.parse(f.lookup) : f.lookup;
+			return j && j.source ? { source: j.source, fill: j.fill || {} } : null;
+		}
+		catch (err) { return null; }
+	}
+
+	// What the server can look codes up in, fetched once
+	let sourcesJob = null, sourcesList = null;
+	function loadSources()
+	{
+		if (!sourcesJob) sourcesJob = get('/basil/lookup').then((r) => (sourcesList = (r && r.sources) || [])).catch((err) => { sourcesJob = null; throw err; });
+		return sourcesJob;
+	}
+	const sourceOf = (id) => (sourcesList || []).find((s) => s.id === id);
+
+	// Whether a typed code is whole and right, so it's looked up without waiting for the field to be
+	// left: an ISBN with a right check digit, a 17-character VIN, a barcode with a right check digit.
+	// A DOI has no end to tell, so it waits.
+	function gtinOk(c)
+	{
+		const d = [...c].map(Number), check = d.pop();
+		const sum = d.reverse().reduce((s, x, i) => s + x * (i % 2 ? 1 : 3), 0);
+		return (10 - (sum % 10)) % 10 === check;
+	}
+	function isbnOk(c)
+	{
+		c = c.toUpperCase();
+		if (/^[0-9]{9}[0-9X]$/.test(c)) return [...c].reduce((s, ch, i) => s + (10 - i) * (ch === 'X' ? 10 : +ch), 0) % 11 === 0;
+		return /^97[89][0-9]{10}$/.test(c) && gtinOk(c);
+	}
+	const COMPLETE = {
+		books: (c) => isbnOk(c.replace(/[\s-]/g, '')),
+		vehicles: (c) => /^[A-HJ-NPR-Z0-9]{17}$/.test(c.replace(/[\s-]/g, '').toUpperCase()),
+		music: (c) => /^([0-9]{8}|[0-9]{12,14})$/.test(c.replace(/[\s-]/g, '')) && gtinOk(c.replace(/[\s-]/g, '')),
+		products: (c) => COMPLETE.music(c)
+	};
+	const codeComplete = (source, code) => !!(COMPLETE[source] && COMPLETE[source](String(code || '').trim()));
+
+	// "Author" matches an attribute called Authors, "cover_picture" doesn't match Cover
+	const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
+	// The fields an attribute can fill: pictures into picture or file fields, the rest into fields that take text
+	const fillable = (a, t) => (a.type === 'image' ? t.type === 'image' || t.type === 'file'
+		: ['text-single-line', 'text-multi-line', 'number-integral', 'number-decimal', 'number-currency', 'preset-list', 'link'].includes(t.type));
+
 	// ---------------------------------------------------------------- loading
 
 	const entityOf = (id) => S.data.entities.find((e) => e.id == id);
@@ -347,10 +404,26 @@
 
 	const localNow = () => { const d = new Date(); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
+	// A field a code is scanned or typed into: a scan button beside it, and a line under it that says
+	// what a lookup found
+	function codeInput(f, v, st, label, attrs)
+	{
+		const lk = lookupOf(f), src = lk && sourceOf(lk.source);
+		const msg = st.msg[f.name];
+		const fills = lk ? Object.values(lk.fill).map((n) => fieldsOf(entityOf(st.entity)).find((x) => x.name === n)).filter(Boolean).map((x) => x.caption || x.name) : [];
+		const hint = msg ? msg.text : lk ? `${src ? `Enter or scan the ${src.code}` : 'Enter or scan the code'}${fills.length ? ` to fill ${fills.slice(0, 3).join(', ')}${fills.length > 3 ? '…' : ''}` : ''}` : '';
+		const scan = scans(f) && !B.cameraUnavailable() ? `<button type="button" class="icon-btn" data-scan-into="${esc(f.name)}" title="Scan a barcode into ${esc(f.caption || f.name)}" aria-label="Scan a barcode">${icon('barcode')}</button>` : '';
+		const number = /^number/.test(f.type) ? `type="number" ${f.type === 'number-integral' ? 'step="1" inputmode="numeric"' : 'step="any" inputmode="decimal"'}` : 'maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false"';
+		return `<div class="field"><label>${label}${f.type === 'number-currency' ? ` (${esc(C.currency || 'USD')})` : ''}</label>
+			<div class="code-row"><input ${attrs} ${number} ${lk ? 'enterkeyhint="search"' : ''} value="${esc(v)}">${scan}</div>
+			${hint ? `<small class="${msg && msg.error ? 'bad' : 'faint'}" data-code-msg="${esc(f.name)}">${esc(hint)}</small>` : ''}</div>`;
+	}
+
 	function fieldInput(f, v, st)
 	{
 		const label = `${esc(f.caption || f.name)}${f.input_required == 1 ? ' *' : ''}`;
 		const attrs = `data-uf="${esc(f.name)}"`;
+		if (scans(f) || lookupOf(f)) return codeInput(f, v, st, label, attrs);
 		switch (f.type)
 		{
 			case 'text-multi-line':
@@ -387,7 +460,7 @@
 				const cur = pending === null ? '' : v;
 				return `<label class="dlg-label">${label}</label>
 					<div class="file-field">
-						${pending ? `<span class="faint">${esc(pending.name || 'New picture')} · saved with the item</span>`
+						${pending ? (f.type === 'image' ? `<span class="thumb lg"><img alt="" src="${preview(st, f.name, pending)}"></span><span class="faint">Saved with the item</span>` : `<span class="faint">${esc(pending.name || 'New picture')} · saved with the item</span>`)
 							: cur ? (f.type === 'image' ? `<span class="thumb lg" data-act="photo" data-path="${esc(picturePath(cur, 256))}">${imgTag(picturePath(cur, 256))}</span>` : `<button type="button" class="btn ghost" data-act="item-file-open" data-v="${esc(cur)}">${icon('external')}${esc(fileName(cur))}</button>`)
 							: '<span class="faint">None</span>'}
 						<span class="chips">
@@ -400,6 +473,16 @@
 			default:
 				return `<div class="field"><label>${label}</label><input ${attrs} value="${esc(v)}" maxlength="1000"></div>`;
 		}
+	}
+
+	// A picture picked but not saved yet, shown from this device
+	function preview(st, name, file)
+	{
+		const p = st.previews[name];
+		if (p && p.file === file) return p.url;
+		if (p) URL.revokeObjectURL(p.url);
+		st.previews[name] = { file, url: URL.createObjectURL(file) };
+		return st.previews[name].url;
 	}
 
 	function openItem(entityId, id)
@@ -415,13 +498,22 @@
 			if (!it && f.type === 'date' && v === 'now') v = B.iso(B.today());
 			values[f.name] = v == null ? '' : String(v);
 		}
-		const st = { values, files: {} };
+		// msg: a lookup's line under its field. auto: values a lookup (or a new item's defaults) put
+		// in, which another lookup may replace without asking. looked: the code each field last looked up.
+		const st = { entity: e.id, values, files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0 };
 		const sheet = openSheet('');
 		sheet.classList.add('item-edit');
 		sheet._st = st;
+		const hasLookup = fieldsOf(e).some(lookupOf);
+		if (hasLookup && !sourcesList) loadSources().then(() => { if (sheet.isConnected) draw(); }).catch(() => {});
 		const draw = () =>
 		{
 			const keep = sheet.scrollTop;
+			// A redraw (a lookup filling fields) keeps the field being typed in focused
+			const a = document.activeElement;
+			const focused = a && sheet.contains(a) && a.dataset.uf;
+			let caret = null;
+			try { caret = focused ? a.selectionStart : null; } catch (err) { /* a number field */ }
 			sheet.innerHTML = `
 				<div class="grab"></div>
 				<div class="edit-head">
@@ -432,9 +524,162 @@
 				${fieldsOf(e).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
 			sheet.scrollTop = keep;
+			const el = focused && sheet.querySelector(`[data-uf="${CSS.escape(focused)}"]`);
+			if (el)
+			{
+				el.focus({ preventScroll: true });
+				try { if (caret != null) el.setSelectionRange(caret, caret); } catch (err) { /* a number field */ }
+			}
 		};
 		sheet._draw = draw;
 		draw();
+
+		const setMsg = (name, text, error) =>
+		{
+			st.msg[name] = text ? { text, error: !!error } : null;
+			const el = sheet.querySelector(`[data-code-msg="${CSS.escape(name)}"]`);
+			if (el && text) { el.textContent = text; el.className = error ? 'bad' : 'faint'; }
+			else draw();
+		};
+
+		// Looks a field's code up and fills the fields its lookup names
+		const runLookup = async (f, code) =>
+		{
+			const lk = lookupOf(f);
+			code = String(code || '').trim();
+			if (!lk || !code || st.looked[f.name] === code) return;
+			st.looked[f.name] = code;
+			const seq = ++st.seq;
+			setMsg(f.name, 'Looking it up…');
+			let r;
+			try { r = await get(`/basil/lookup/${encodeURIComponent(lk.source)}/${encodeURIComponent(code).replace(/%2F/gi, '/')}`); }
+			catch (err)
+			{
+				// Unreachable: leaving the field again tries again
+				if (err.status !== 400 && err.status !== 404) delete st.looked[f.name];
+				if (seq === st.seq && sheet.isConnected) setMsg(f.name, err.message, true);
+				return;
+			}
+			if (seq !== st.seq || !sheet.isConnected) return;
+			await fillFrom(f, lk, r);
+		};
+
+		const fillFrom = async (f, lk, r) =>
+		{
+			const byName = new Map(fieldsOf(e).map((x) => [x.name, x]));
+			const changes = [];
+			for (const [attr, target] of Object.entries(lk.fill))
+			{
+				const t = byName.get(target);
+				let v = String((r.values || {})[attr] || '').trim();
+				if (!t || t === f || !v) continue;
+				if (t.type === 'image' || t.type === 'file')
+				{
+					const mine = st.files[t.name] ? st.autoFiles[t.name] !== st.files[t.name] : st.files[t.name] !== null && !!st.values[t.name];
+					changes.push({ f: t, url: v, mine });
+					continue;
+				}
+				if (/^number/.test(t.type))
+				{
+					const n = parseFloat(v.replace(/[^0-9.-]/g, ''));
+					if (isNaN(n)) continue;
+					v = String(t.type === 'number-integral' ? Math.round(n) : n);
+				}
+				if (t.type === 'preset-list')
+				{
+					v = presets(t).find((o) => o.toLowerCase() === v.toLowerCase());
+					if (!v) continue;
+				}
+				const cur = st.values[t.name] || '';
+				if (cur === v) continue;
+				changes.push({ f: t, value: v, mine: cur !== '' && cur !== st.auto[t.name] });
+			}
+			// The empty fields fill at once
+			const fetching = apply(changes.filter((c) => !c.mine));
+			setMsg(f.name, `Found in ${r.found_in}`);
+			draw();
+			// What the user filled in is theirs: offer to replace it rather than doing it
+			const theirs = changes.filter((c) => c.mine);
+			let replace = new Set();
+			if (theirs.length)
+			{
+				let box = null;
+				const ok = await dialog(`
+					<h3>Replace what you filled in?</h3>
+					<p>${esc(r.found_in || 'The lookup')} has something else for ${theirs.length === 1 ? 'this field' : 'these fields'}.</p>
+					${theirs.map((c, i) => `<label class="switch"><input type="checkbox" data-i="${i}" checked><span>${esc(c.f.caption || c.f.name)}<small class="faint" style="display:block;font-weight:400">${c.url ? 'A new picture' : esc(c.value)}${c.url || !st.values[c.f.name] ? '' : ` instead of ${esc(st.values[c.f.name])}`}</small></span></label>`).join('')}
+					<div class="dlg-btns"><button class="btn" data-dlg="cancel">Keep mine</button><button class="btn primary" data-dlg="ok">Replace</button></div>`, (b) => { box = b; });
+				if (ok === 'ok' && box) replace = new Set(theirs.filter((c, i) => box.querySelector(`[data-i="${i}"]`).checked));
+				if (!sheet.isConnected) return;
+				if (replace.size) { const more = apply([...replace]); draw(); await more; }
+			}
+			await fetching;
+			if (sheet.isConnected) draw();
+		};
+
+		// Puts values in at once; pictures are addresses, downloaded here and saved with the item like
+		// a chosen one. A site that doesn't let the browser fetch it (CORS) is skipped quietly.
+		const apply = (changes) =>
+		{
+			for (const c of changes) if (!c.url) { st.values[c.f.name] = c.value; st.auto[c.f.name] = c.value; }
+			return Promise.all(changes.filter((c) => c.url).map(async (c) =>
+			{
+				try
+				{
+					const res = await fetch(c.url, { credentials: 'omit' });
+					const blob = res.ok ? await res.blob() : null;
+					if (!blob || !blob.size || (c.f.type === 'image' && !/^image\//.test(blob.type))) return;
+					const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+					const file = new File([blob], `${(c.f.caption || c.f.name).replace(/[^\w .-]/g, '').trim() || 'picture'}.${ext}`, { type: blob.type });
+					st.files[c.f.name] = file;
+					st.autoFiles[c.f.name] = file;
+				}
+				catch (err) { /* not fetchable from the browser */ }
+			}));
+		};
+
+		// A typed code is looked up as soon as it's whole and right (a USB scanner types it in a
+		// burst), or when the field is left or Enter is pressed
+		let typing = 0;
+		const fieldOf = (el) => (el.dataset && el.dataset.uf ? fieldsOf(e).find((x) => x.name === el.dataset.uf) : null);
+		sheet.addEventListener('input', (ev) =>
+		{
+			const f = fieldOf(ev.target);
+			if (!f || !lookupOf(f)) return;
+			clearTimeout(typing);
+			const code = ev.target.value;
+			// Kept before a redraw below can put the old value back
+			st.values[f.name] = code;
+			if (st.msg[f.name] && st.looked[f.name] !== code.trim()) setMsg(f.name, '');
+			if (codeComplete(lookupOf(f).source, code)) typing = setTimeout(() => runLookup(f, code), 450);
+		});
+		sheet.addEventListener('change', (ev) =>
+		{
+			const f = fieldOf(ev.target);
+			if (f && lookupOf(f)) { clearTimeout(typing); runLookup(f, ev.target.value); }
+		});
+		sheet.addEventListener('keydown', (ev) =>
+		{
+			const f = ev.key === 'Enter' && fieldOf(ev.target);
+			if (!f || !lookupOf(f)) return;
+			ev.preventDefault();
+			clearTimeout(typing);
+			runLookup(f, ev.target.value);
+		});
+		sheet.addEventListener('click', async (ev) =>
+		{
+			const b = ev.target.closest('[data-scan-into]');
+			if (!b) return;
+			const f = fieldsOf(e).find((x) => x.name === b.dataset.scanInto);
+			const src = lookupOf(f) && sourceOf(lookupOf(f).source);
+			const code = await B.scanDialog({ title: `Scan ${f.caption || f.name}`, hint: src ? src.hint : '' });
+			if (!code || !sheet.isConnected) return;
+			st.values[f.name] = code;
+			const input = sheet.querySelector(`[data-uf="${CSS.escape(f.name)}"]`);
+			if (input) input.value = code;
+			if (lookupOf(f)) { delete st.looked[f.name]; runLookup(f, code); }
+		});
+
 		sheet.addEventListener('input', (ev) =>
 		{
 			const t = ev.target;
@@ -616,7 +861,7 @@
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
 						${fields.length > 1 ? `<span class="drag-handle" tabindex="0" role="button" aria-label="Move ${esc(f.caption || f.name)}: drag, or use the arrow keys" title="Drag to reorder">${icon('grip')}</span>` : ''}
-						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc(typeLabel(f.type))}${presets(f).length ? ': ' + esc(presets(f).join(', ')) : ''}</small></button>
+						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type) + (presets(f).length ? ': ' + presets(f).join(', ') : ''), scans(f) && 'Scanned', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
 					</div>`).join('') || '<p class="faint" style="margin:4px">None yet: add the first</p>'}</div>
 				<button type="button" class="btn block" data-act="field-edit" data-entity="${e.id}" data-id="" style="margin:8px 0 14px">${icon('plus')}Add field</button>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="entity-save" data-id="${e ? e.id : ''}">${e ? 'Save changes' : 'Next: fields'}</button></div>`;
@@ -692,6 +937,39 @@
 		if (!e) return;
 		const f = fieldId ? fieldsOf(e).find((x) => x.id == fieldId) : null;
 		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false };
+		// Scanning a barcode in, and looking the code up (Basil Server)
+		const saved = f ? lookupOf(f) : null;
+		Object.assign(st, { scan: f ? scans(f) : false, source: saved ? saved.source : '', fill: {} });
+		let sources = [];
+		if (C.fieldLookup) sources = (await loadSources().catch(() => [])).slice();
+		if (saved && !sources.some((s) => s.id === saved.source)) sources.push({ id: saved.source, name: saved.source, code: 'code', hint: 'Not offered by the server now', attributes: [] });
+		const others = fieldsOf(e).filter((x) => !f || x.id != f.id);
+		// The attributes of the picked source, each with the field it fills: what was saved for this
+		// source, else a field whose name matches
+		const fillRows = () =>
+		{
+			const src = sources.find((s) => s.id === st.source);
+			if (!src) return '';
+			const savedFill = saved && saved.source === src.id ? saved.fill : null;
+			return `<div class="fill-map">${src.attributes.map((a) =>
+			{
+				const can = others.filter((t) => fillable(a, t));
+				const pick = savedFill ? savedFill[a.id] : (can.find((t) => norm(t.name) === norm(a.name) || norm(t.caption) === norm(a.name) || norm(t.name) === norm(a.id)) || {}).name;
+				return `<label class="fill-row"><span>${esc(a.name)}</span><select data-attr="${esc(a.id)}">
+					<option value="">Don’t fill</option>
+					${can.map((t) => `<option value="${esc(t.name)}" ${t.name === pick ? 'selected' : ''}>${esc(t.caption || t.name)}</option>`).join('')}
+				</select></label>`;
+			}).join('') || '<p class="faint">Nothing to fill</p>'}</div>`;
+		};
+		const codeOpts = C.fieldScan || C.fieldLookup ? `
+			<div data-code-opts ${codeType(st.type) ? '' : 'hidden'}>
+				${C.fieldScan ? `<label class="switch"><input type="checkbox" data-scan ${st.scan ? 'checked' : ''}><span>Scan a barcode into this field</span></label>` : ''}
+				${C.fieldLookup ? `<div class="field"><label>Look up</label>
+					<select data-source><option value="">None</option>${sources.map((s) => `<option value="${esc(s.id)}" ${s.id === st.source ? 'selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('')}</select>
+					<small class="faint" data-source-hint></small></div>
+					<div data-fill>${fillRows()}</div>` : ''}
+				<p class="faint" data-num-hint hidden>For codes, a Text field is better: a number drops a leading 0, can’t hold an ISBN’s X and shows commas.</p>
+			</div>` : '';
 		const r = await dialog(`
 			${B.dlgTitle(f ? 'Change field' : 'Add field', f && 'Delete field')}
 			<div class="field"><label>Name</label><input data-caption maxlength="100" value="${esc(st.caption)}" placeholder="Expires"></div>
@@ -699,8 +977,20 @@
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
+			${codeOpts}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
+			const sync = () =>
+			{
+				const opts = box.querySelector('[data-code-opts]');
+				if (!opts) return;
+				opts.hidden = !codeType(st.type);
+				const scan = box.querySelector('[data-scan]'), sel = box.querySelector('[data-source]');
+				const src = sources.find((s) => s.id === (sel ? sel.value : ''));
+				const hint = box.querySelector('[data-source-hint]');
+				if (hint) { hint.textContent = src ? `${src.hint}. Fills the fields below when one is entered or scanned.` : ''; hint.hidden = !src; }
+				box.querySelector('[data-num-hint]').hidden = !(/^number/.test(st.type) && ((scan && scan.checked) || src));
+			};
 			box.addEventListener('click', (ev) =>
 			{
 				const t = ev.target.closest('[data-t]');
@@ -708,12 +998,28 @@
 				st.type = t.dataset.t;
 				box.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === t));
 				box.querySelector('[data-opts]').hidden = !/^preset/.test(st.type);
+				sync();
 			});
+			box.addEventListener('change', (ev) =>
+			{
+				if (ev.target.matches('[data-source]'))
+				{
+					st.source = ev.target.value;
+					box.querySelector('[data-fill]').innerHTML = fillRows();
+				}
+				sync();
+			});
+			sync();
 			box._read = () =>
 			{
 				st.caption = box.querySelector('[data-caption]').value.trim();
 				st.options = box.querySelector('[data-options]').value;
 				st.required = box.querySelector('[data-required]').checked;
+				const scan = box.querySelector('[data-scan]'), sel = box.querySelector('[data-source]');
+				if (scan) st.scan = scan.checked;
+				if (sel) st.source = sel.value;
+				st.fill = {};
+				box.querySelectorAll('[data-attr]').forEach((s) => { if (s.value) st.fill[s.dataset.attr] = s.value; });
 			};
 			if (!f) setTimeout(() => box.querySelector('[data-caption]').focus(), 50);
 			S.ui.dlgBox = box;
@@ -733,6 +1039,8 @@
 				const options = st.options.split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
 				if (/^preset/.test(st.type) && !options.length) return toast('Add at least one choice.', { error: true });
 				const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
+				if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
+				if (C.fieldLookup) body.lookup = codeType(st.type) && st.source ? { source: st.source, fill: st.fill } : null;
 				if (f) await put(`/objects/userfields/${f.id}`, body);
 				else
 				{

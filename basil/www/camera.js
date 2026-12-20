@@ -305,8 +305,34 @@
 		if (slot) slot.replaceWith(cam.el);
 	}
 
+	// A pop-up camera that reads one code over an open sheet (a sheet would close it): resolves
+	// the code, or null when it's closed or times out
+	function scanDialog(o)
+	{
+		o = o || {};
+		let cam = null;
+		return B.dialog(`
+			<h3>${esc(o.title || 'Scan a barcode')}</h3>
+			<div data-cam-slot></div>
+			<p class="muted" style="text-align:center;margin:4px 0 0">${esc(o.hint || 'Point the camera at the barcode')}</p>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button></div>`, (box, done) =>
+		{
+			cam = startCamera((code) =>
+			{
+				B.buzz(30);
+				done({ code });
+				return Promise.resolve();
+			}, { timeout: POPUP_TIMEOUT_MS, onStop: (why) => { if (why === 'user' || why === 'timeout') done(null); } });
+			box.querySelector('[data-cam-slot]').replaceWith(cam.el);
+		}).then((r) =>
+		{
+			if (cam) cam.stop('closed');
+			return r ? r.code : null;
+		});
+	}
+
 	B.on('sheet-close', () => { if (popupCam) popupCam.stop('closed'); });
 	B.on('hidden', () => { if (popupCam) closeSheet(true); });
 
-	Object.assign(B, { cameraUnavailable, getDetector, loadScript, startCamera, openCameraSheet });
+	Object.assign(B, { cameraUnavailable, getDetector, loadScript, startCamera, openCameraSheet, scanDialog });
 })(window.Basil);

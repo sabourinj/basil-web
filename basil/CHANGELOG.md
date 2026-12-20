@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.37
+
+- **Scan barcodes into custom fields, and fill the rest from them** (Basil Server 0.6.6). A Text or Number field can have **Scan a barcode into this field**, which puts a scan button beside it. Its **Look up** setting picks a public database (Books by ISBN, Music by barcode, Vehicles by VIN, Products by UPC or EAN, Papers by DOI) and which of the entity's fields each thing it finds goes into; fields named like them are picked for you.
+- When you add or change an item, a scanned code is looked up at once, and a typed one as soon as it's complete (a right ISBN check digit, a 17-character VIN) or when you leave the field or press Enter, so a USB scanner just works. The empty fields fill in, and a cover is downloaded into a Picture field. Anything you filled in yourself stays unless you choose to replace it. The line under the field says where it was found, or what went wrong.
+- Hidden on Grocy, which has neither setting.
+
 ## 0.5.36
 
 - **Plan keeps the meal under way.** Today's meal whose time has just passed, and the one before it, no longer turn grey: they stay at full strength and still take a dragged meal or a leftovers card. Older meals still fade.

@@ -2059,6 +2059,54 @@ textarea.notes:focus {
 	font-size: 13px;
 }
 
+.field small.bad {
+	color: var(--danger);
+}
+
+/* A custom field a code is scanned or typed into, with its scan button */
+.code-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.code-row input {
+	flex: 1;
+	min-width: 0;
+}
+
+/* Which field each of a lookup's attributes fills */
+.fill-map {
+	display: grid;
+	gap: 8px;
+	margin: -4px 0 14px;
+}
+
+.fill-row {
+	display: grid;
+	grid-template-columns: minmax(80px, 1fr) 1.6fr;
+	align-items: center;
+	gap: 10px;
+	font-weight: 600;
+	font-size: 14px;
+	color: var(--text-2);
+}
+
+.fill-row select {
+	height: 44px;
+	padding: 0 12px;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	background: var(--sunken);
+	outline: none;
+	min-width: 0;
+}
+
+.dlg .cam {
+	border-radius: 18px;
+	margin: 6px 0 8px;
+}
+
 .field input[type="range"] {
 	height: 32px;
 	padding: 0;
