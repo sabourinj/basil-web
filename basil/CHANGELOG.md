@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.24
+
+- **Edit a product's barcodes.** Edit product has a Barcodes section under More settings, one row per barcode.
+  Tap a row to change the barcode, how much one scan counts as, its unit and note (and Auto print label on Basil
+  Server), or to delete it; Add barcode adds another. A barcode that's already on a product is caught before it's
+  saved.
+
 ## 0.5.23
 
 - **Arrange the menu.** Tap and hold a menu item (in the sidebar, the tab bar or on More) and drag the list into

@@ -640,7 +640,112 @@
 				${flag('LABEL_PRINTER') && has('default_stock_label_type') ? `<label class="dlg-label">Labels</label>
 				<div class="field"><label>When it’s bought</label><select data-x="default_stock_label_type" data-kind="int">${Object.entries(LABEL_TYPES).map(([k, v]) => `<option value="${k}" ${k == p.default_stock_label_type ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
 				${sw(['auto_reprint_stock_label', 'Reprint when it changes', 'A new label when it’s opened, frozen or thawed'])}` : ''}
+			</details>
+			<details class="more-fields" data-barcodes>
+				<summary>${icon('chevD')}Barcodes<span class="faint" data-barcode-count>${barcodeCount(p.id)}</span></summary>
+				<div data-barcode-rows>${barcodeRows(p.id)}</div>
+				<button type="button" class="chip" data-act="edit-barcode" data-product="${p.id}">${icon('plus')}Add barcode</button>
 			</details>`;
+	}
+
+	// A product's barcodes, one row each: a single can and its 6-pack can both scan to it. Each row
+	// opens to edit or delete; changes are saved at once, apart from the product's Save changes.
+	const barcodesOf = (productId) => S.data.barcodes.filter((b) => b.product_id == productId);
+	const barcodeCount = (productId) => (barcodesOf(productId).length ? ' · ' + barcodesOf(productId).length : '');
+
+	function barcodeSub(b)
+	{
+		const p = S.data.productsById.get(String(b.product_id));
+		const amount = parseFloat(b.amount);
+		const parts = [];
+		if (amount > 0) parts.push(`Scans as ${nf.format(amount)} ${B.quName(b.qu_id || (p && p.qu_id_stock), amount)}`);
+		if (b.note) parts.push(b.note);
+		if (C.productFields && b.auto_print_label == 1) parts.push('Prints a label');
+		return parts.join(' · ');
+	}
+
+	function barcodeRows(productId)
+	{
+		return barcodesOf(productId).map((b) => `<button type="button" class="set-row" data-act="edit-barcode" data-id="${b.id}"><span class="ico">${icon('barcode')}</span><span><b>${esc(b.barcode)}</b>${barcodeSub(b) ? `<small>${esc(barcodeSub(b))}</small>` : ''}</span></button>`).join('')
+			|| '<p class="faint" style="margin:2px 4px 8px">No barcodes yet. Add one to scan it straight to this product.</p>';
+	}
+
+	async function editBarcode(el)
+	{
+		const sheet = $('.sheet.open');
+		const b = el.dataset.id ? S.data.barcodes.find((x) => x.id == el.dataset.id) : null;
+		const pid = b ? b.product_id : el.dataset.product;
+		const p = S.data.productsById.get(String(pid));
+		if (!p) return;
+		const units = S.data.qus.slice().sort(byName);
+		const unitId = b && b.qu_id ? b.qu_id : p.qu_id_stock;
+		let box;
+		const r = await dialog(`
+			<h3>${b ? 'Edit barcode' : 'Add barcode'}</h3>
+			<p class="faint" style="margin-top:-4px">For ${esc(p.name)}</p>
+			<div class="field"><label>Barcode</label><input data-code value="${esc(b ? b.barcode : '')}" maxlength="100" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="0123456789012"></div>
+			<div class="field-grid">
+				<div class="field"><label>One scan is</label><input data-amount type="number" min="0" step="any" inputmode="decimal" value="${b && b.amount != null ? esc(b.amount) : ''}" placeholder="1"></div>
+				<div class="field"><label>Unit</label><select data-unit>${units.map((q) => `<option value="${q.id}" ${q.id == unitId ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
+			</div>
+			<div class="field"><label>Note</label><input data-note value="${esc(b ? b.note || '' : '')}" maxlength="200" placeholder="6-pack"></div>
+			${C.productFields ? `<label class="switch"><input type="checkbox" data-print ${b && b.auto_print_label == 1 ? 'checked' : ''}><span>Auto print label<small>Scanning it prints the product’s label</small></span></label>` : ''}
+			<p class="faint" data-err role="alert" style="color:var(--danger);margin:0 4px 8px" hidden></p>
+			${b ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete barcode</button>` : ''}
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" type="button" data-save>Save</button></div>`, (d, done) =>
+		{
+			box = d;
+			const err = d.querySelector('[data-err]');
+			const save = () =>
+			{
+				const code = d.querySelector('[data-code]').value.trim();
+				const clash = code && S.data.barcodes.find((x) => x.barcode === code && (!b || x.id != b.id));
+				const other = clash && S.data.productsById.get(String(clash.product_id));
+				const msg = !code ? 'Give the barcode.'
+					: clash ? `That barcode is already ${other && other.id != p.id ? 'on ' + other.name : 'on this product'}.` : '';
+				err.textContent = msg;
+				err.hidden = !msg;
+				if (msg) return d.querySelector('[data-code]').focus();
+				done('ok');
+			};
+			d.querySelector('[data-save]').addEventListener('click', save);
+			d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); save(); } });
+			setTimeout(() => d.querySelector('[data-code]').focus(), 50);
+		});
+		if (r !== 'ok' && r !== 'delete') return;
+		try
+		{
+			if (r === 'delete')
+			{
+				if (!await confirmDialog({ title: `Delete barcode ${b.barcode}?`, body: 'Scanning it won’t find this product any more.', ok: 'Delete', danger: true })) return;
+				await del(`/objects/product_barcodes/${b.id}`);
+				toast(`Deleted barcode ${b.barcode}`);
+			}
+			else
+			{
+				const code = box.querySelector('[data-code]').value.trim();
+				const amount = parseFloat(box.querySelector('[data-amount]').value);
+				const body = { product_id: parseInt(p.id, 10), barcode: code, amount: amount > 0 ? amount : null,
+					qu_id: parseInt(box.querySelector('[data-unit]').value, 10) || null, note: box.querySelector('[data-note]').value.trim() };
+				const print = box.querySelector('[data-print]');
+				if (print) body.auto_print_label = print.checked ? 1 : 0;
+				if (b) await put(`/objects/product_barcodes/${b.id}`, body);
+				else await post('/objects/product_barcodes', body);
+				toast(b ? `Saved barcode ${code}` : `Added barcode ${code}`);
+			}
+		}
+		catch (e)
+		{
+			toast(e.message || 'The server refused the change', { error: true });
+			return;
+		}
+		await loadStock().catch(() => {});
+		if (sheet && sheet.isConnected)
+		{
+			const rows = sheet.querySelector('[data-barcode-rows]'), count = sheet.querySelector('[data-barcode-count]');
+			if (rows) rows.innerHTML = barcodeRows(p.id);
+			if (count) count.textContent = barcodeCount(p.id);
+		}
 	}
 
 	function convRows(productId)
@@ -874,6 +979,7 @@
 		'edit-save': (el) => saveEdit(el.dataset.id),
 		'edit-delete': (el) => deleteProduct(el.dataset.id),
 		'edit-conv': (el) => editConv(el),
+		'edit-barcode': (el) => editBarcode(el),
 		'edit-photo': (el) => editPhoto(el.dataset.id, !!el.dataset.capture),
 		'close-sheet': () => closeSheet()
 	});
