@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.34
+
+- **No false low stock without Stock access.** A user with Stock set to None no longer sees every product with a
+  minimum amount listed under Shop's Low stock, as if they were all empty.
+
 ## 0.5.33
 
 - **A user without Stock access sees the rest of Basil.** On Basil Server, a user with Stock set to None got only

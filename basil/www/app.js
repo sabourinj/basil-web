@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.33';
+	const VERSION = '0.5.34';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1044,7 +1044,8 @@
 		}
 		d.rows = d.products.filter((p) => !isParent(p)).map(makeRow);
 		d.rowsById = new Map(d.rows.map((r) => [String(r.p.id), r]));
-		d.missing = d.rows.filter((r) => r.low);
+		// Without Stock, nothing counts as low: every product would read as empty otherwise
+		d.missing = stockOk ? d.rows.filter((r) => r.low) : [];
 		d.missingById = new Map(d.missing.map((r) => [String(r.p.id), r]));
 		cleanLeftovers();
 	}
