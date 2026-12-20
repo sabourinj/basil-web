@@ -2291,14 +2291,32 @@ textarea.notes:focus {
 	padding: 0 14px;
 }
 
-/* Save and Cancel float at the bottom of a dialog or sheet: what's above scrolls behind them */
+/* Save and Cancel float at the bottom of a dialog or sheet: what's above scrolls behind them. Only the buttons
+   cover it; the bar between them is see-through and lets clicks through. */
 .dlg .dlg-btns,
 .sheet .dlg-btns {
 	position: sticky;
 	z-index: 2;
-	background: var(--surface-solid);
+	background: transparent;
+	pointer-events: none;
 	padding-top: 12px;
 	margin-top: 4px;
+}
+
+.dlg .dlg-btns > *,
+.sheet .dlg-btns > * {
+	pointer-events: auto;
+}
+
+.dlg .dlg-btns .btn:not(.primary):not(.danger),
+.sheet .dlg-btns .btn:not(.primary):not(.danger) {
+	background: var(--surface-solid);
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
+.dlg .dlg-btns .btn.primary,
+.sheet .dlg-btns .btn.primary {
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
 }
 
 .dlg .dlg-btns {

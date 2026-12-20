@@ -1,23 +1,31 @@
 # Basil
 
-Basil is a friendlier front end for Grocy. It adds a **Basil** entry to Home Assistant's
-sidebar, uses Home Assistant's login, and talks to your existing Grocy add-on. Nothing in Grocy
-changes.
+Basil adds a **Basil** entry to Home Assistant's sidebar for your pantry, uses Home Assistant's login,
+and talks to your **Basil Server** add-on, or to an existing **Grocy** add-on (nothing in Grocy changes).
+The add-on calls whichever it uses *the server*.
 
 ## How it works
 
 Basil runs a small web server. Home Assistant shows it in the sidebar (ingress), so only people
 signed in to Home Assistant can open it. That's every Home Assistant user, not only admins, so a
 kiosk signed in as a non-admin user (Kiosk Satellite, for one) finds it too. When Basil needs
-data, its server asks Grocy over Home Assistant's internal network and adds a Grocy API key on
+data, the add-on asks the server over Home Assistant's internal network and adds the server's API key on
 the way. The key stays in the add-on's configuration and never reaches the browser.
 
-Everyone using Basil acts as the Grocy user who owns that API key. That's the same as the Grocy
-add-on's `grocy_ingress_user` option.
+Everyone using Basil from the sidebar acts as the user who owns that API key (with Grocy, that's the same
+as the Grocy add-on's `grocy_ingress_user` option).
 
-## Setup
+## Setup with Basil Server
 
 Home Assistant calls add-ons *Apps* in newer versions; the steps are the same.
+
+1. On Basil Server's admin page, under **Users**, pick the user Basil acts as (or add one, such as *Basil*),
+   open its **API keys** and create a key.
+2. In **Settings › Add-ons › Basil › Configuration**, set **Server URL** to the address under *From another
+   app* on Basil Server's **Status** card (`http://<hostname>:9283`), and **Server API key** to that key.
+3. Save, start the add-on, and turn on **Show in sidebar**. Open **Basil** from the sidebar.
+
+## Setup with Grocy
 
 ### 1. Give the Grocy add-on a port
 
@@ -44,8 +52,8 @@ In **Settings › Add-ons › Basil › Configuration**:
 
 | Option | Set it to |
 |---|---|
-| Grocy URL | `http://a0d7b954-grocy` (`https://a0d7b954-grocy:80` if Grocy's `ssl` is on) |
-| Grocy API key | The key from step 3 |
+| Server URL | `http://a0d7b954-grocy` (`https://a0d7b954-grocy:80` if Grocy's `ssl` is on) |
+| Server API key | The key from step 3 |
 | Link to Grocy | Optional, under *Show unused optional configuration options*: see below |
 | Gemini API key | Optional, likewise: see [Gemini](#gemini-optional) |
 
@@ -71,7 +79,7 @@ example on a kitchen tablet that isn't signed in to Home Assistant, set a port (
 `http://homeassistant.local:8098`.
 
 Home Assistant's login isn't in front of that address, so it never uses the add-on's keys. Instead, people
-sign in with their own username and password on the server Basil's **Grocy URL** points at, and act there as
+sign in with their own username and password on the server Basil's **Server URL** points at, and act there as
 themselves:
 
 * With **Basil Server**, that's a user from its admin page. Basil signs in the way that page does.
@@ -79,7 +87,7 @@ themselves:
   per port: a browser signed in to grocy's own page on the same host (such as `http://homeassistant.local:9192`)
   is signed in to Basil's port as the same user, and signing out of one signs out of both.
 * **Stay signed in** keeps a device signed in after the browser closes. **Sign out** is in Basil's settings.
-* Basil passes the sign-in and its requests on through the add-on's **Grocy URL**, so the server needs no port
+* Basil passes the sign-in and its requests on through the add-on's **Server URL**, so the server needs no port
   of its own for this.
 * Gemini works only with a key added in that browser's settings, not the add-on's **Gemini API key**.
 * It's plain `http`, so the camera can't scan there (see below); a scanner or typing works. Passwords
@@ -133,8 +141,8 @@ ideas, what's in stock.
 
 ## Troubleshooting
 
-* **"Basil can't reach its server"**: check the Grocy URL option, and that the server's add-on is running and
-  has a port set (step 1). The add-on's **Log** tab shows the address it's using.
+* **"Basil can't reach its server"**: check the Server URL option, and that the server's add-on is running (for
+  Grocy, with a port set: step 1). The add-on's **Log** tab shows the address it's using.
 * **"The server refused the API key"**: create a new key (step 3) and paste it again.
 * **Signing in on the direct port fails**: Basil says whether the server refused the username and password or
   something after it. The users are the server's own (Basil Server's admin page, or grocy's), not Home

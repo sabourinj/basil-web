@@ -1,15 +1,16 @@
 configuration:
   grocy_url:
-    name: Grocy URL
+    name: Server URL
     description: >-
-      How Basil reaches Grocy inside Home Assistant. For the Grocy community add-on this is
-      http://a0d7b954-grocy (or https://a0d7b954-grocy:80 if Grocy's ssl option is on).
-      The Grocy add-on must have a port set under Network.
+      How Basil reaches its server inside Home Assistant. For Basil Server, it's the address under
+      "From another app" on its admin page, such as http://<hostname>:9283. For the Grocy community
+      add-on it's http://a0d7b954-grocy (https://a0d7b954-grocy:80 if Grocy's ssl option is on), and
+      that add-on needs a port set under Network.
   grocy_api_key:
-    name: Grocy API key
+    name: Server API key
     description: >-
-      An API key from Grocy (wrench menu › Manage API keys). Basil acts as the Grocy user
-      who created it.
+      An API key from the server: on Basil Server's admin page, a user's API keys under Users; in
+      Grocy, the wrench menu › Manage API keys. Basil acts as the user the key belongs to.
   grocy_link:
     name: Link to Grocy
     description: >-
@@ -24,5 +25,5 @@ configuration:
 network:
   80/tcp: >-
     Optional. A port to open Basil directly, such as 8098, without going through Home Assistant.
-    People sign in there with their Grocy username and password; the add-on's Grocy and Gemini
-    keys are never used there. Leave it empty to use Basil only from the sidebar.
+    People sign in there with their own username and password on the server; the add-on's server
+    and Gemini keys are never used there. Leave it empty to use Basil only from the sidebar.

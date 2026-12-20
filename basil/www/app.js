@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.34';
+	const VERSION = '0.5.35';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1756,8 +1756,8 @@
 					<div class="brand" style="margin-bottom:10px;--logo-h:36px">${brandMark()}</div>
 					<p style="color:var(--danger);font-weight:700;margin:0 0 8px">${refused ? 'The server refused the API key.' : "Basil can't reach its server."}</p>
 					<p class="muted" style="margin:0 0 16px">${refused
-						? 'Check <b>Grocy API key</b> in the Basil add-on’s Configuration tab.'
-						: 'Check <b>Grocy URL</b> in the Basil add-on’s Configuration tab. For the Grocy add-on, also check that it has a port set under <b>Network</b>.'}</p>
+						? 'Check <b>Server API key</b> in the Basil add-on’s Configuration tab.'
+						: 'Check <b>Server URL</b> in the Basil add-on’s Configuration tab. For the Grocy add-on, also check that it has a port set under <b>Network</b>.'}</p>
 					<p class="faint" style="margin:0 0 16px;font-size:13px">${esc(e.message)}</p>
 					<button class="btn primary block" data-act="retry">Try again</button>
 				</div>
@@ -1835,7 +1835,7 @@
 		}
 		catch (e)
 		{
-			return renderSignIn(e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Grocy URL option."
+			return renderSignIn(e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Server URL option."
 				: e.message, username);
 		}
 		try { await loadRemoteConfig(); }
@@ -2029,7 +2029,7 @@
 			{
 				if (e.status === 401) forgetSession();
 				renderSignIn(e.status === 401 ? ''
-					: e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Grocy URL option." : `The server refused: ${e.message}`);
+					: e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Server URL option." : `The server refused: ${e.message}`);
 			});
 		}
 		else if (STANDALONE && !((C.serverUrl || C.apiBase) && C.apiKey))

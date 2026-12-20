@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.35
+
+- The add-on's **Grocy URL** and **Grocy API key** settings are now called **Server URL** and **Server API key**, since they point at Basil Server or Grocy. Your saved values carry over; the docs now start with setting it up on Basil Server.
+- In dialogs, only the floating Save and Cancel buttons cover what scrolls behind them: the bar between them is see-through.
+
 ## 0.5.34
 
 - **No false low stock without Stock access.** A user with Stock set to None no longer sees every product with a

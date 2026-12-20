@@ -52,7 +52,7 @@ fi
 GROCY_URL=${GROCY_URL%/}
 
 if [ -n "$GROCY_URL" ] && ! valid_url "$GROCY_URL"; then
-	log "Grocy URL '$GROCY_URL' isn't a plain http(s)://host[:port] address; not passing /api to Grocy."
+	log "Server URL '$GROCY_URL' isn't a plain http(s)://host[:port] address; not passing /api to the server."
 	GROCY_URL=
 fi
 # Links to Grocy's pages need its full address: Home Assistant has no address for a page
@@ -62,7 +62,7 @@ case "$GROCY_LINK" in
 	*) GROCY_LINK= ;;
 esac
 if [ -n "$API_KEY" ] && ! valid_key "$API_KEY"; then
-	log "The Grocy API key has characters an API key can't have; ignoring it."
+	log "The server API key has characters an API key can't have; ignoring it."
 	API_KEY=
 fi
 if [ -n "$GEMINI_KEY" ] && ! valid_key "$GEMINI_KEY"; then
@@ -93,8 +93,8 @@ write_config() { printf '// Written by basil-start (%s)\nwindow.BasilConfig = %s
 
 mkdir -p "$CONF_DIR"
 if [ "$MODE" = addon ]; then
-	[ -n "$GROCY_URL" ] || log "Set 'Grocy URL' in the add-on's Configuration tab."
-	[ -n "$API_KEY" ] || log "Set 'Grocy API key' in the add-on's Configuration tab."
+	[ -n "$GROCY_URL" ] || log "Set 'Server URL' in the add-on's Configuration tab."
+	[ -n "$API_KEY" ] || log "Set 'Server API key' in the add-on's Configuration tab."
 	write_config "add-on, ingress" "$(jq -nc --arg link "$GROCY_LINK" --argjson gemini "$GEMINI" '{proxied: true, grocyUrl: $link, gemini: $gemini}')" "$WWW/config.js"
 	write_config "add-on, direct port" "$(direct_config)" "$DIRECT_CONFIG"
 else
@@ -270,7 +270,7 @@ NGINX
 if [ -n "$GROCY_URL" ]; then
 	log "Serving on port $LISTEN ($MODE mode), passing /api to $GROCY_URL"
 elif [ "$MODE" = addon ]; then
-	log "Serving on port $LISTEN ($MODE mode), but without a Grocy URL Basil can't load anything"
+	log "Serving on port $LISTEN ($MODE mode), but without a Server URL Basil can't load anything"
 else
 	log "Serving on port $LISTEN ($MODE mode); browsers connect to Grocy directly"
 fi

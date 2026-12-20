@@ -1,5 +1,5 @@
 name: Basil Web
-version: "0.5.34"
+version: "0.5.35"
 slug: basil
 description: Your pantry on Basil Server or Grocy - scan, check stock, plan meals and shop
 url: https://github.com/sabourinj/basil-web
@@ -11,7 +11,7 @@ ingress_port: 8099
 ports:
   80/tcp: null
 ports_description:
-  80/tcp: Direct access, signing in with Grocy's users (off unless you set a port)
+  80/tcp: Direct access, signing in with the server's users (off unless you set a port)
 panel_icon: mdi:sprout
 panel_title: Basil
 panel_admin: false
