@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.32
+
+- **Choose where Basil opens.** Tap and hold a menu item to arrange the menu: each row now has a small home
+  button. Tap one to make Basil open on that page; tap it again to go back to Stock. On Basil Server the choice
+  follows you to every device; on grocy, this browser keeps it. A link to a page still opens that page, Scan only
+  always opens on Scan, and a page you can no longer open (a deleted list, or no access) falls back to Stock.
+
 ## 0.5.31
 
 - **A new list's fields can be added right away.** On Basil Server, the Fields button of a list you'd just made

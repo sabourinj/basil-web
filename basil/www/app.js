@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.31';
+	const VERSION = '0.5.32';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -313,6 +313,7 @@
 		external: '<path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>',
 		book: '<g></g><g><g/><g><path d="M21,5c-1.11-0.35-2.33-0.5-3.5-0.5c-1.95,0-4.05,0.4-5.5,1.5c-1.45-1.1-3.55-1.5-5.5-1.5S2.45,4.9,1,6v14.65 c0,0.25,0.25,0.5,0.5,0.5c0.1,0,0.15-0.05,0.25-0.05C3.1,20.45,5.05,20,6.5,20c1.95,0,4.05,0.4,5.5,1.5c1.35-0.85,3.8-1.5,5.5-1.5 c1.65,0,3.35,0.3,4.75,1.05c0.1,0.05,0.15,0.05,0.25,0.05c0.25,0,0.5-0.25,0.5-0.5V6C22.4,5.55,21.75,5.25,21,5z M21,18.5 c-1.1-0.35-2.3-0.5-3.5-0.5c-1.7,0-4.15,0.65-5.5,1.5V8c1.35-0.85,3.8-1.5,5.5-1.5c1.2,0,2.4,0.15,3.5,0.5V18.5z"/><g><path d="M17.5,10.5c0.88,0,1.73,0.09,2.5,0.26V9.24C19.21,9.09,18.36,9,17.5,9c-1.7,0-3.24,0.29-4.5,0.83v1.66 C14.13,10.85,15.7,10.5,17.5,10.5z"/><path d="M13,12.49v1.66c1.13-0.64,2.7-0.99,4.5-0.99c0.88,0,1.73,0.09,2.5,0.26V11.9c-0.79-0.15-1.64-0.24-2.5-0.24 C15.8,11.66,14.26,11.96,13,12.49z"/><path d="M17.5,14.33c-1.7,0-3.24,0.29-4.5,0.83v1.66c1.13-0.64,2.7-0.99,4.5-0.99c0.88,0,1.73,0.09,2.5,0.26v-1.52 C19.21,14.41,18.36,14.33,17.5,14.33z"/></g></g></g>',
 		home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
+		homeO: '<path d="M12 5.69l5 4.5V18h-2v-6H9v6H7v-7.81l5-4.5M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/>',
 		tasks: '<path d="M22,5.18L10.59,16.6l-4.24-4.24l1.41-1.41l2.83,2.83l10-10L22,5.18z M19.79,10.22C19.92,10.79,20,11.39,20,12 c0,4.42-3.58,8-8,8s-8-3.58-8-8c0-4.42,3.58-8,8-8c1.58,0,3.04,0.46,4.28,1.25l1.44-1.44C16.1,2.67,14.13,2,12,2C6.48,2,2,6.48,2,12 c0,5.52,4.48,10,10,10s10-4.48,10-10c0-1.19-0.22-2.33-0.6-3.39L19.79,10.22z"/>',
 		battery: '<path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/>',
 		calendar: '<path d="M16.53 11.06L15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17l5.94-5.94zM19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/>',
@@ -1245,6 +1246,19 @@
 		return all.map((n, i) => [rank(n, i), n]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 	}
 	const barItems = () => menuItems().slice(0, BAR);
+
+	// The menu item Basil opens to when the address names none: this user's start screen, kept like the
+	// menu's order (Basil Server's start_screen, or this browser). It's ignored when the user can't open
+	// it (no access, the module off, a deleted list) and in Scan only, which always opens on Scan.
+	const START_KEY = 'basil.startScreen';
+	function startScreen()
+	{
+		const id = C.startScreen;
+		if (!id || scanOnly()) return null;
+		const m = /^entity\/(\d+)$/.exec(id);
+		if (m && !can('entity:' + m[1], 'view')) return null;
+		return menuItems().some((n) => n.id === id) ? id : null;
+	}
 	const moreItems = () => menuItems().slice(BAR);
 
 	function shopBadge()
@@ -1410,14 +1424,30 @@
 	async function arrangeMenu()
 	{
 		const items = menuItems();
-		const row = (n) => `<div class="arr-row" data-nav="${esc(n.id)}"><span class="drag-handle" tabindex="0" aria-label="Move ${esc(n.label)}">${icon('grip')}</span>${icon(n.icon)}<span>${esc(n.label)}</span></div>`;
+		let start = startScreen();
+		const homeBtn = (n) => `<button type="button" class="arr-home${n.id === start ? ' on' : ''}" aria-pressed="${n.id === start}" title="${n.id === start ? 'Opens here. Tap to stop' : 'Open Basil here'}" aria-label="Open Basil on ${esc(n.label)}">${icon(n.id === start ? 'home' : 'homeO')}</button>`;
+		const row = (n) => `<div class="arr-row" data-nav="${esc(n.id)}"><span class="drag-handle" tabindex="0" aria-label="Move ${esc(n.label)}">${icon('grip')}</span>${icon(n.icon)}<span class="arr-label">${esc(n.label)}</span>${homeBtn(n)}</div>`;
 		const result = await dialog(`
 			<h3>Arrange the menu</h3>
-			<p class="faint">Drag to reorder. The first ${BAR} are in the tab bar and above the divider; the rest are on More.${C.navSync ? ' This order follows you to every device.' : ''}</p>
+			<p class="faint">Drag to reorder. The first ${BAR} are in the tab bar and above the divider; the rest are on More. Tap ${icon('homeO')} to open Basil there.${C.navSync ? ' This menu follows you to every device.' : ''}</p>
 			<div class="nav-arrange">${items.map(row).join('')}</div>
 			<div class="dlg-btns"><button class="btn" data-dlg="reset">Default</button><span style="flex:1"></span><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="save">Save</button></div>`, (box) =>
 		{
 			const list = box.querySelector('.nav-arrange');
+			// One start screen or none: tap another row's home to move it, the chosen one's to clear it
+			box.addEventListener('click', (ev) =>
+			{
+				const b = ev.target.closest('.arr-home');
+				if (!b) return;
+				const id = b.closest('.arr-row').dataset.nav;
+				start = start === id ? null : id;
+				for (const r of list.children)
+				{
+					const n = items.find((x) => x.id === r.dataset.nav);
+					r.querySelector('.arr-home').outerHTML = homeBtn(n);
+				}
+				list.querySelector(`.arr-row[data-nav="${CSS.escape(id)}"] .arr-home`).focus();
+			});
 			box.addEventListener('pointerdown', (ev) =>
 			{
 				const handle = ev.target.closest('.drag-handle');
@@ -1472,7 +1502,17 @@
 		const box = arrangeBox;
 		arrangeBox = null;
 		if (result !== 'save' && result !== 'reset') return;
+		if (start !== startScreen()) saveStartScreen(start);
 		await saveNavOrder(result === 'reset' ? [] : box._order());
+	}
+
+	async function saveStartScreen(id)
+	{
+		const before = C.startScreen;
+		C.startScreen = id;
+		if (!C.startSync) { if (id) localStorage.setItem(START_KEY, id); else localStorage.removeItem(START_KEY); return; }
+		try { await put('/basil/me/start', { screen: id }); }
+		catch (e) { C.startScreen = before; toast('Couldn’t save the start screen: ' + e.message); }
 	}
 	let arrangeBox = null;
 
@@ -1602,7 +1642,7 @@
 	function route()
 	{
 		if (!NAV.length) return;  // not started yet
-		const r = (location.hash.replace(/^#\/?/, '') || 'stock').split('?')[0];
+		const r = (location.hash.replace(/^#\/?/, '') || startScreen() || 'stock').split('?')[0];
 		const prev = S.route;
 		S.route = NAV.some((n) => n.id === r) || pageOf(r) ? r : NAV.some((n) => n.id === 'stock') ? 'stock' : NAV[0].id;
 		emit('leave', prev, S.route);
@@ -1671,6 +1711,10 @@
 		C.navSync = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('nav_order'));
 		C.navOrder = C.navSync ? ((await get('/basil/me/nav').catch(() => null)) || {}).items || []
 			: readJson(NAV_KEY) || [];
+		// ...and the menu item it opens on (start_screen), kept the same way
+		C.startSync = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('start_screen'));
+		C.startScreen = C.startSync ? ((await get('/basil/me/start').catch(() => null)) || {}).screen || null
+			: localStorage.getItem(START_KEY) || null;
 		C.aiAllowed = mine ? mine.ai_allowed !== false : true;
 		// Who is signed in, whether they're an admin, and the address phones reach the server at
 		const me = C.basilServer ? await get('/admin/me').catch(() => null) : null;
