@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.22
+
+- **Basil is in every Home Assistant user's sidebar,** not only admins'. So kiosk apps such as Kiosk Satellite,
+  signed in as a non-admin user, list Basil among their ingress pages. Everyone signed in to Home Assistant can
+  open it, as with Music Assistant.
+
 ## 0.5.21
 
 - **Attributions start with where Basil came from:** Basil v1, a 2010 hobby project, and grocy, which revitalized

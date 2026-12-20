@@ -7,9 +7,10 @@ changes.
 ## How it works
 
 Basil runs a small web server. Home Assistant shows it in the sidebar (ingress), so only people
-signed in to Home Assistant can open it. When Basil needs data, its server asks Grocy over Home
-Assistant's internal network and adds a Grocy API key on the way. The key stays in the add-on's
-configuration and never reaches the browser.
+signed in to Home Assistant can open it. That's every Home Assistant user, not only admins, so a
+kiosk signed in as a non-admin user (Kiosk Satellite, for one) finds it too. When Basil needs
+data, its server asks Grocy over Home Assistant's internal network and adds a Grocy API key on
+the way. The key stays in the add-on's configuration and never reaches the browser.
 
 Everyone using Basil acts as the Grocy user who owns that API key. That's the same as the Grocy
 add-on's `grocy_ingress_user` option.
