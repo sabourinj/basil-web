@@ -121,7 +121,7 @@
 		const open = B.openMeals(50).find((o) => o.section && o.section.id == sec.id);
 		if (open) return open;
 		const t = iso(today());
-		return { day: B.sectionPassed(t, sec) ? iso(addDays(today(), 1)) : t, section: sec };
+		return { day: B.sectionOver(t, sec) ? iso(addDays(today(), 1)) : t, section: sec };
 	}
 
 	async function suggest()

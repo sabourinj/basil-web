@@ -58,6 +58,22 @@
 		return t != null && t <= nowMinutes();
 	}
 
+	// Today's two latest meals whose time has passed: the one under way and the one before it
+	function recentSections()
+	{
+		const now = nowMinutes();
+		return named().map((s) => ({ id: s.id, t: parseMealTime(s.time_info) })).filter((x) => x.t != null && x.t <= now)
+			.sort((a, b) => b.t - a.t).slice(0, 2).map((x) => x.id);
+	}
+
+	// A meal that's over: passed, and not one of today's two latest. Those stay at full strength
+	// and still take meals.
+	function sectionOver(day, section)
+	{
+		if (!sectionPassed(day, section)) return false;
+		return !(section && daysUntil(day) === 0 && recentSections().some((id) => id == section.id));
+	}
+
 	const entriesOn = (day) => S.data.mealplan.filter((m) => m.day.slice(0, 10) === day);
 	const inSection = (m, sec) => (sec ? m.section_id == sec.id : !m.section_id || !sectionOf(m.section_id) || !(sectionOf(m.section_id).name || '').trim());
 
@@ -79,7 +95,7 @@
 			for (const sec of named())
 			{
 				if (out.length >= limit) break;
-				if (!es.some((m) => m.section_id == sec.id) && !sectionPassed(day, sec)) out.push({ day, section: sec });
+				if (!es.some((m) => m.section_id == sec.id) && !sectionOver(day, sec)) out.push({ day, section: sec });
 			}
 		}
 		return out;
@@ -142,8 +158,8 @@
 	let press = null; // a finger held on a meal, not yet long enough to pick it up
 	let swipeBlocked = false; // a drag isn't a swipe to the next days
 
-	// A meal still to come: a later day, or today's whose time hasn't passed
-	const upcoming = (day, sec) => daysUntil(day) >= 0 && !(sec && sectionPassed(day, sec));
+	// A meal still to come: a later day, today's whose time hasn't passed, or today's current or previous meal
+	const upcoming = (day, sec) => daysUntil(day) >= 0 && !(sec && sectionOver(day, sec));
 	const unsortedId = () => (S.data.sections.some((x) => x.id == -1) ? -1 : null);
 
 	const dropZone = (day, sec, label) => `
@@ -342,7 +358,7 @@
 					if (drag && upcoming(day, sec)) body += dropZone(day, sec, label(sec));
 					continue;
 				}
-				const faded = sectionPassed(day, sec);
+				const faded = sectionOver(day, sec);
 				body += `<div class="period" ${drop(sec)}><div class="section-time ${faded ? 'faded' : ''}">${label(sec)}</div>${mine.map((m) => mealCard(m, faded, k)).join('')}${place.get(k) || ''}</div>`;
 			}
 			return `
@@ -567,7 +583,7 @@
 		renderView();
 	}
 
-	// For the leftovers sheet: the meal that just passed (today's latest, else yesterday's last)
+	// For the leftovers sheet: the two meals that just passed (today's latest two, reaching back to yesterday's last)
 	async function lastMealTitles()
 	{
 		const t = iso(today()), y = iso(addDays(today(), -1));
@@ -581,17 +597,19 @@
 		try
 		{
 			const order = [null].concat(named());
+			// The meals of a day with something planned, latest first
 			const pick = (day, test) =>
 			{
+				const out = [];
 				for (let i = order.length - 1; i >= 0; i--)
 				{
 					const es = entriesOn(day).filter((m) => inSection(m, order[i]));
-					if (es.length && test(order[i], es)) return es;
+					if (es.length && test(order[i], es)) out.push(es);
 				}
-				return null;
+				return out;
 			};
 			const es = pick(t, (sec, list) => (sec && sectionPassed(t, sec)) || (!(sec && parseMealTime(sec.time_info) != null) && list.some((m) => m.done == 1)))
-				|| pick(y, () => true) || [];
+				.concat(pick(y, () => true)).slice(0, 2).flat();
 			return [...new Set(es.map((m) => (entryInfo(m) || {}).title).filter(Boolean))];
 		}
 		finally { Object.assign(S.data, old); }
@@ -616,5 +634,5 @@
 		loadPlan().then(renderView).catch((e) => toast(e.message, { error: true }));
 	});
 
-	Object.assign(B, { loadPlan, parseMealTime, openMeals, named, sectionOf, sectionPassed, entryInfo, addPlanNote, slotPicker, when, lastMealTitles, planStart: start });
+	Object.assign(B, { loadPlan, parseMealTime, openMeals, named, sectionOf, sectionPassed, sectionOver, entryInfo, addPlanNote, slotPicker, when, lastMealTitles, planStart: start });
 })(window.Basil);

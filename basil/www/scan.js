@@ -893,8 +893,8 @@
 		const sheet = openSheet(`
 			<div class="grab"></div>
 			<h2>Leftovers</h2>
-			<div class="field"><label for="lo-name">What is it?</label><input id="lo-name" maxlength="100" placeholder="Chicken curry" autocomplete="off"></div>
 			<div id="lo-recent"></div>
+			<div class="field" id="lo-name-field"><label for="lo-name">What is it?</label><input id="lo-name" maxlength="100" placeholder="Chicken curry" autocomplete="off"></div>
 			<div class="field"><label for="lo-days">Good for <b id="lo-days-n">3 days</b></label><input id="lo-days" type="range" min="1" max="7" value="3"></div>
 			<div class="faint" id="lo-due"></div>
 			<div class="dlg-btns"><button class="btn" data-act="close-sheet">Cancel</button><button class="btn primary" data-act="lo-add">${icon('printer')}Add${labels() ? ' &amp; print label' : ''}</button></div>`);
@@ -908,21 +908,35 @@
 		range.addEventListener('input', show);
 		show();
 		setTimeout(() => $('#lo-name', sheet).focus(), 50);
-		// "From the last meal": what was planned for the meal that just passed
+		// What was planned for the two meals that just passed, then Custom for the text field
 		try
 		{
 			const titles = await B.lastMealTitles();
 			const box = $('#lo-recent', sheet);
-			if (box && titles.length) box.innerHTML = `<label class="dlg-label">From the last meal</label><div class="chips">${titles.map((t) => `<button class="chip" data-act="lo-pick" data-name="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+			const field = $('#lo-name-field', sheet);
+			if (box && field && titles.length && !$('#lo-name', sheet).value.trim())
+			{
+				box.innerHTML = `<label class="dlg-label">What is it?</label><div class="chips">${titles.map((t) => `<button type="button" class="chip" data-act="lo-pick" data-name="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip" data-act="lo-custom">${icon('pencil', 'tiny')}Custom</button></div>`;
+				field.hidden = true;
+				$('label', field).textContent = 'Your own';
+				$('#lo-name', sheet).blur();
+			}
 		}
 		catch (e) { /* no plan */ }
+	}
+
+	// The chip picked on the leftovers sheet; a suggestion hides the text field again
+	function loChip(el)
+	{
+		el.parentNode.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === el));
+		if (el.dataset.act === 'lo-pick') $('#lo-name-field').hidden = true;
 	}
 
 	async function addLeftover()
 	{
 		const name0 = ($('#lo-name').value || '').trim();
 		const days = parseInt($('#lo-days').value, 10);
-		if (!name0) return toast('What is it?', { error: true });
+		if (!name0) return toast($('#lo-name-field').hidden ? 'Pick what it is, or Custom' : 'What is it?', { error: true });
 		closeSheet();
 		const due = iso(addDays(today(), days));
 		const dueText = fmtDay(addDays(today(), days), { weekday: 'short', month: 'short', day: 'numeric' });
@@ -990,7 +1004,16 @@
 		transfer: () => startTransfer(),
 		'transfer-end': () => endTransfer(),
 		leftovers: () => openLeftovers(),
-		'lo-pick': (el) => { const i = $('#lo-name'); i.value = el.dataset.name; i.focus(); },
+		'lo-pick': (el) => { $('#lo-name').value = el.dataset.name; loChip(el); },
+		'lo-custom': (el) =>
+		{
+			const i = $('#lo-name');
+			if (!$('#lo-name-field').hidden && el.classList.contains('on')) return i.focus();
+			i.value = '';
+			$('#lo-name-field').hidden = false;
+			loChip(el);
+			i.focus();
+		},
 		'lo-add': () => addLeftover(),
 		produce: () => B.openProduce({ mode: S.ui.transfer ? 'transfer' : mode().id })
 	});

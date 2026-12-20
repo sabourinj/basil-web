@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.36
+
+- **Plan keeps the meal under way.** Today's meal whose time has just passed, and the one before it, no longer turn grey: they stay at full strength and still take a dragged meal or a leftovers card. Older meals still fade.
+- **Leftovers suggests two meals.** The Leftovers sheet offers what was planned for the last two meals (reaching back to yesterday's last), plus a **Custom** chip that opens the text field. With nothing to suggest, the field shows straight away.
+
 ## 0.5.35
 
 - The add-on's **Grocy URL** and **Grocy API key** settings are now called **Server URL** and **Server API key**, since they point at Basil Server or Grocy. Your saved values carry over; the docs now start with setting it up on Basil Server.
