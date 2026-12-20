@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.40
+
+- **Your list views follow you.** On Basil Server 0.6.7 or later, Stock's sort order, how Chores shows (By when or By person), Chores' **My turn** filter and each custom list's view (list, grid or tiles) are kept with your user, so every browser and device you sign in on shows them your way. The first time, a browser hands over what it had saved itself, so nothing resets. On Grocy they stay in this browser as before.
+- **Chores' two toggles sit side by side:** [By when | By person] and [Everyone's | My turn], on one row even on a phone. My turn now works in By person too, showing just your own card.
+
 ## 0.5.39
 
 - **Add a product or a note to the meal plan**, as Grocy could, as well as a recipe. Plan has a round **+** button, and each empty meal still to come has a **+ Breakfast** (or Lunch, Dinner…) chip that adds straight to it. Pick **Recipe**, **Product** or **Note**: recipes and products have a quick search with their pictures, products in stock first, and you set the servings or the amount.

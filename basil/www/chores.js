@@ -144,17 +144,17 @@
 		const all = S.data.chores.filter((c) => { const d = defOf(c.chore_id); return !d || d.active != 0; });
 		const assigned = all.some((c) => c.next_execution_assigned_to_user_id);
 		const byPerson = assigned && prefs.choresView === 'person';
-		const onlyMine = S.ui.choresMine && assigned && !byPerson;
+		const onlyMine = !!S.ui.choresMine && assigned;
 		const shown = (onlyMine ? all.filter(mine) : all).map((c) => ({ c, due: dueOf(c) }))
 			.sort((a, b) => a.due.rank - b.due.rank || String(a.c.next_estimated_execution_time).localeCompare(String(b.c.next_estimated_execution_time)) || a.c.chore_name.localeCompare(b.c.chore_name));
 		v.innerHTML = `
 			${topbar('Chores', links() ? `<a class="icon-btn" href="${U('/choresoverview')}" title="Chores in Grocy">${icon('external')}</a>` : '')}
-			${assigned ? `<div class="scroller" style="margin-bottom:12px">
-				<div class="seg chore-views" role="group" aria-label="Show chores"><button type="button" class="${byPerson ? '' : 'on'}" data-act="chores-view" data-v="due" aria-pressed="${!byPerson}">By when</button><button type="button" class="${byPerson ? 'on' : ''}" data-act="chores-view" data-v="person" aria-pressed="${byPerson}">By person</button></div>
-				${!byPerson ? `<button class="chip ${onlyMine ? '' : 'on'}" data-act="chores-mine" data-id="">Everyone’s</button><button class="chip ${onlyMine ? 'on' : ''}" data-act="chores-mine" data-id="1">My turn</button>` : ''}
+			${assigned ? `<div class="chore-filters">
+				<div class="seg chore-views" role="group" aria-label="Show chores"><button type="button" class="${byPerson ? '' : 'on'}" data-act="chores-view" data-v="when" aria-pressed="${!byPerson}">By when</button><button type="button" class="${byPerson ? 'on' : ''}" data-act="chores-view" data-v="person" aria-pressed="${byPerson}">By person</button></div>
+				<div class="seg chore-views" role="group" aria-label="Whose chores"><button type="button" class="${onlyMine ? '' : 'on'}" data-act="chores-mine" data-id="" aria-pressed="${!onlyMine}">Everyone’s</button><button type="button" class="${onlyMine ? 'on' : ''}" data-act="chores-mine" data-id="1" aria-pressed="${onlyMine}">My turn</button></div>
 			</div>` : ''}
 			<button class="fab" data-act="chore-edit" data-id="" title="Add chore" aria-label="Add chore">${icon('plus')}</button>
-			${byPerson ? renderByPerson(all) : shown.length ? GROUPS.map((g) =>
+			${byPerson ? renderByPerson(all, onlyMine) : shown.length ? GROUPS.map((g) =>
 			{
 				const rows = shown.filter((x) => x.due.rank === g.rank);
 				if (!rows.length) return '';
@@ -167,7 +167,7 @@
 	// By person: everyone who takes turns at something, each with what's late, due today and coming up
 	// (within the due-soon days). Chores nobody is assigned to come last, below their own divider and in a
 	// tinted card with a group icon, so they read as a shared pool rather than as one more person
-	function renderByPerson(all)
+	function renderByPerson(all, onlyMine)
 	{
 		const ids = new Set(all.filter((c) => c.next_execution_assigned_to_user_id).map((c) => String(c.next_execution_assigned_to_user_id)));
 		for (const d of S.data.choreDefs)
@@ -178,6 +178,13 @@
 		for (const c of all)
 			if (c.next_execution_assigned_user && !people.some((u) => u.id == c.next_execution_assigned_to_user_id)) people.push(c.next_execution_assigned_user);
 		const cols = people.map((u) => ({ id: u.id, name: userName(u), me: C.userId != null && u.id == C.userId, chores: all.filter((c) => c.next_execution_assigned_to_user_id == u.id) }));
+		// My turn: just your own card
+		if (onlyMine)
+		{
+			const me = cols.find((x) => x.me);
+			return me ? `<div class="grid chore-people">${personCard(me)}</div>`
+				: `<div class="empty">${icon('checkCircle')}<b>Nothing is your turn</b><div>Everyone’s chores are under Everyone’s.</div></div>`;
+		}
 		const anyone = all.filter((c) => !c.next_execution_assigned_to_user_id);
 		const shared = anyone.length ? `${cols.length ? '<div class="section-label chore-shared">Shared · anyone can do these</div>' : ''}${personCard({ id: null, name: 'Anyone', chores: anyone })}` : '';
 		return `<div class="grid chore-people">${cols.map(personCard).join('')}${shared}</div>`;
@@ -200,7 +207,7 @@
 				</header>
 				${now ? '' : `<div class="chore-row all-done"><span class="mark">${icon('check', 'tiny')}</span><span class="what"><b>All done!</b></span></div>`}
 				${rows.map(choreRow).join('')}
-				${more ? `<button class="chore-more" data-act="chores-view" data-v="due">+${more} more not due yet</button>` : ''}
+				${more ? `<button class="chore-more" data-act="chores-view" data-v="when">+${more} more not due yet</button>` : ''}
 			</section>`;
 	}
 
@@ -534,7 +541,7 @@
 		'chore-edit': (el) => { closeSheet(true); openEditor(el.dataset.id); },
 		'chore-save': (el) => saveChore(el.dataset.id),
 		'chore-delete': (el) => deleteChore(el.dataset.id),
-		'chores-mine': (el) => { S.ui.choresMine = !!el.dataset.id; renderView(); },
+		'chores-mine': (el) => { B.setChoresMine(!!el.dataset.id); renderView(); },
 		'chores-view': (el) => { setPref('choresView', el.dataset.v); renderView(); }
 	});
 

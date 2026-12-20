@@ -178,11 +178,12 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.39';
+	const VERSION = '0.5.40';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
 	const PREFS_KEY = 'basil.prefs';
+	const VIEWS_SYNCED_KEY = 'basil.viewsSynced';
 	const PREF_DEFAULTS = {
 		deviceLocation: '', resultSeconds: 8, sounds: true, vibration: true,
 		sort: 'smart', planDays: 3, produce: true, scanOnly: false, ai: false, geminiKey: '', geminiModel: 'gemini-flash-latest'
@@ -191,9 +192,48 @@
 	const prefs = Object.assign({}, PREF_DEFAULTS, readJson(PREFS_KEY) || {});
 	function setPref(key, value)
 	{
+		if (key === 'choresView' && value !== 'person') value = 'when';
 		prefs[key] = value;
 		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+		if (VIEW_KEYS[key] && C.viewSync) saveViews({ [VIEW_KEYS[key]]: value });
 		emit('prefs', key, value);
+	}
+
+	// How this user likes lists shown: Stock's sort, Chores' view and My turn filter, and each custom list's
+	// view. Basil Server keeps them (view_prefs) so they follow the person; this browser keeps a copy. On
+	// grocy they stay in this browser, and My turn isn't kept at all
+	const VIEW_KEYS = { sort: 'stock_sort', choresView: 'chores_view', entityViews: 'entities' };
+	function saveViews(body)
+	{
+		put('/basil/me/views', body).catch(() => toast('Couldn’t save that on the server'));
+	}
+	function setChoresMine(on)
+	{
+		S.ui.choresMine = !!on;
+		if (C.viewSync) saveViews({ chores_mine: !!on });
+	}
+	async function loadViews()
+	{
+		let v = await get('/basil/me/views').catch(() => null);
+		if (!v) return;
+		const empty = !v.stock_sort && !v.chores_view && !v.chores_mine && !Object.keys(v.entities || {}).length;
+		// The first time this browser meets a user with nothing set, it hands over what it kept itself
+		const mark = C.serverUrl + '|' + C.userId;
+		const synced = readJson(VIEWS_SYNCED_KEY) || [];
+		if (empty && !ACT_AS && !synced.includes(mark))
+		{
+			const local = {};
+			if (prefs.sort && prefs.sort !== 'smart') local.stock_sort = prefs.sort;
+			if (prefs.choresView === 'person') local.chores_view = 'person';
+			if (prefs.entityViews && Object.keys(prefs.entityViews).length) local.entities = prefs.entityViews;
+			if (Object.keys(local).length) v = (await put('/basil/me/views', local).catch(() => null)) || v;
+		}
+		if (!ACT_AS && !synced.includes(mark)) localStorage.setItem(VIEWS_SYNCED_KEY, JSON.stringify(synced.concat(mark).slice(-20)));
+		prefs.sort = v.stock_sort || 'smart';
+		prefs.choresView = v.chores_view === 'person' ? 'person' : 'when';
+		prefs.entityViews = Object.assign({}, v.entities || {});
+		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+		S.ui.choresMine = !!v.chores_mine;
 	}
 	// Gemini runs with a key saved in this browser, or through Basil Server or the add-on, which add their own
 	// An admin can turn AI off for a user on Basil Server: then not even a key of their own works
@@ -1676,7 +1716,7 @@
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
-		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
+		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
@@ -1747,6 +1787,9 @@
 		C.userLogin = u ? u.username : '';
 		C.userId = u ? u.id : null;
 		C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
+		// How this user likes lists shown (view_prefs), kept on Basil Server like the menu
+		C.viewSync = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('view_prefs'));
+		if (C.viewSync) await loadViews();
 	}
 
 	// The add-on can't fix its own settings from here, so say what to change in Home Assistant

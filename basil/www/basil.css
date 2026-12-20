@@ -3920,10 +3920,19 @@ button.set-row:hover {
 	margin-top: 4px;
 }
 
-/* Chores: By when / By person, and a card per person with a row per chore */
+/* Chores: [By when | By person] and [Everyone's | My turn] side by side on one row, even on a phone,
+   and a card per person with a row per chore */
+.chore-filters {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
 .seg.chore-views {
 	display: inline-grid;
-	flex: none;
+	flex: 0 1 auto;
+	min-width: 0;
 	margin: 0;
 	padding: 3px;
 	border-radius: 14px;
@@ -3934,6 +3943,25 @@ button.set-row:hover {
 	padding: 0 14px;
 	border-radius: 11px;
 	white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+	.chore-filters {
+		gap: 6px;
+	}
+
+	.chore-filters .seg.chore-views {
+		flex: 1 1 auto;
+		grid-auto-columns: minmax(0, auto);
+		gap: 2px;
+	}
+
+	.chore-filters .seg.chore-views button {
+		padding: 0 3px;
+		font-size: 12.5px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }
 
 .chore-person {
