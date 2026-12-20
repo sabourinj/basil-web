@@ -457,10 +457,12 @@
 	function renderMore(v)
 	{
 		const CLASSIC = B.classic();
-		const pages = B.pageList();
+		// What isn't in the tab bar, in the menu's order (tap and hold one to arrange), then the pages
+		// that aren't in the menu at all
+		const pages = B.moreItems().concat(B.pageList().filter((p) => p.menu === false));
 		v.innerHTML = `
 			${topbar('More')}
-			${pages.length ? `<div class="more-grid" style="margin-bottom:28px">
+			${pages.length ? `<div class="more-grid more-items" style="margin-bottom:28px">
 				${pages.map((p) => `<a class="card clickable" href="#/${esc(p.id)}"><span class="ico">${icon(p.icon)}</span><span>${esc(p.label)}<small>${esc(typeof p.sub === 'function' ? p.sub() : p.sub || '')}</small></span></a>`).join('')}
 			</div>` : ''}
 			<div class="more-grid" style="margin-bottom:28px">

@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.21';
+	const VERSION = '0.5.23';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1192,10 +1192,10 @@
 	// Scanning adds and consumes, so it needs Edit on Stock; the Plan tab is the meal plan
 	const scanOn = flag('STOCK') && can('stock', 'edit');
 	NAV = scanOnly() && scanOn ? [{ id: 'scan', label: 'Scan', icon: 'scan', on: true }] : [
-		{ id: 'scan', label: 'Scan', icon: 'scan', on: scanOn },
-		{ id: 'stock', label: 'Stock', icon: 'stock', on: flag('STOCK') },
-		{ id: 'plan', label: 'Plan', icon: 'utensils', on: serverFlag('RECIPES') && can('meal_plan', 'view') },
-		{ id: 'shop', label: 'Shop', icon: 'cart', on: flag('SHOPPINGLIST') },
+		{ id: 'scan', label: 'Scan', icon: 'scan', sub: 'Add and use up by barcode', on: scanOn },
+		{ id: 'stock', label: 'Stock', icon: 'stock', sub: 'What you have', on: flag('STOCK') },
+		{ id: 'plan', label: 'Plan', icon: 'utensils', sub: 'The meal plan', on: serverFlag('RECIPES') && can('meal_plan', 'view') },
+		{ id: 'shop', label: 'Shop', icon: 'cart', sub: 'The shopping list', on: flag('SHOPPINGLIST') },
 		{ id: 'more', label: 'More', icon: 'grid', on: true }
 	].filter((n) => n.on);
 
@@ -1214,7 +1214,22 @@
 	// The pages this device shows: none in Scan only
 	const pageList = () => (scanOnly() ? [] : B.pages.filter((p) => !p.on || p.on()));
 	const pageOf = (id) => pageList().find((p) => p.id === id);
-	const onTab = (id) => S.route === id || (id === 'more' && !!pageOf(S.route));
+	const onTab = (id) => S.route === id || (id === 'more' && S.route !== 'more' && !barItems().some((n) => n.id === S.route));
+
+	// The menu: Scan, Stock, Plan, Shop and Basil's pages, in this user's order. Basil Server keeps the
+	// order, so it follows them to every device (nav_order); on grocy, this browser does. The first four
+	// are the tab bar's and sit above the sidebar's divider; the rest are on More and below it. Ids the
+	// order doesn't name (a new custom entity, say) come last, in the default order.
+	const NAV_KEY = 'basil.navOrder', BAR = 4;
+	function menuItems()
+	{
+		const all = NAV.filter((n) => n.id !== 'more').concat(pageList().filter((p) => p.menu !== false));
+		const order = C.navOrder || [];
+		const rank = (n, i) => (order.indexOf(n.id) >= 0 ? order.indexOf(n.id) : order.length + i);
+		return all.map((n, i) => [rank(n, i), n]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+	}
+	const barItems = () => menuItems().slice(0, BAR);
+	const moreItems = () => menuItems().slice(BAR);
 
 	function shopBadge()
 	{
@@ -1326,20 +1341,133 @@
 		if (!side) return;
 		side.innerHTML = `
 			<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
-			${NAV.filter((n) => n.id !== 'more').map((n) => `<a class="nav-item ${S.route === n.id ? 'active' : ''}" href="#/${n.id}">${navIcon(n.icon, S.route === n.id)}<span>${n.label}</span>${n.id === 'shop' && badge ? `<span class="count">${badge}</span>` : ''}${n.id === 'plan' && S.ui.planNews ? NEWS : ''}</a>`).join('')}
-			${pageList().filter((p) => p.menu !== false).length ? `<div class="nav-sep"></div>
-			${pageList().filter((p) => p.menu !== false).map((p) => `<a class="nav-item ${S.route === p.id ? 'active' : ''}" href="#/${esc(p.id)}">${navIcon(p.icon, S.route === p.id)}<span>${esc(p.label)}</span>${p.count && p.count() ? `<span class="count">${p.count()}</span>` : ''}</a>`).join('')}` : ''}
+			${barItems().map(sideItem).join('')}
+			${moreItems().length ? `<div class="nav-sep"></div>${moreItems().map(sideItem).join('')}` : ''}
 			${links() ? `<div class="nav-label">In Grocy</div>
 			${CLASSIC.slice(0, -1).map((n) => `<a class="nav-item" href="${U(n.href)}">${icon(n.icon)}<span>${n.label}</span></a>`).join('')}` : ''}
 			<div class="spacer"></div>
 			${links() ? `<a class="nav-item" href="${U(CLASSIC[CLASSIC.length - 1].href)}">${icon('external')}<span>Open Grocy</span></a>` : ''}
 			${STANDALONE ? `<button class="nav-item" data-act="set-disconnect">${icon('logout')}<span>Disconnect</span></button>` : ''}
 			${LOGIN ? `<button class="nav-item" data-act="signout">${icon('logout')}<span>Sign out</span></button>` : ''}`;
-		bar.style.gridTemplateColumns = `repeat(${NAV.length}, 1fr)`;
-		bar.innerHTML = NAV.map((n) => `
+		const tabs = NAV.length === 1 ? NAV : barItems().concat(NAV.filter((n) => n.id === 'more'));
+		bar.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
+		bar.innerHTML = tabs.map((n) => `
 			<a class="tab ${onTab(n.id) ? 'active' : ''}" href="#/${n.id}">
-				<span class="pill ${n.id === 'plan' && S.ui.planNews ? 'news' : ''}">${navIcon(n.icon, onTab(n.id))}${n.id === 'shop' && badge ? `<span class="badge">${badge}</span>` : ''}${n.id === 'plan' && S.ui.planNews ? NEWS : ''}</span>${n.label}
+				<span class="pill ${n.id === 'plan' && S.ui.planNews ? 'news' : ''}">${navIcon(n.icon, onTab(n.id))}${n.id === 'shop' && badge ? `<span class="badge">${badge}</span>` : ''}${n.id === 'plan' && S.ui.planNews ? NEWS : ''}${n.count && n.count() ? `<span class="badge">${n.count()}</span>` : ''}</span>${esc(n.label)}
 			</a>`).join('');
+	}
+
+	function sideItem(n)
+	{
+		const on = S.route === n.id, badge = n.id === 'shop' ? shopBadge() : n.count ? n.count() : 0;
+		return `<a class="nav-item ${on ? 'active' : ''}" href="#/${esc(n.id)}">${navIcon(n.icon, on)}<span>${esc(n.label)}</span>${badge ? `<span class="count">${badge}</span>` : ''}${n.id === 'plan' && S.ui.planNews ? NEWS : ''}</a>`;
+	}
+
+	// Tap and hold a menu item (the sidebar's, the tab bar's, or one on More) to arrange the menu
+	let holdTimer = null, holdAt = null;
+	document.addEventListener('pointerdown', (e) =>
+	{
+		const item = e.target.closest('.sidenav a.nav-item, .tabbar a.tab, .more-items a.card');
+		if (!item || e.button > 0 || NAV.length === 1) return;
+		holdAt = [e.clientX, e.clientY];
+		clearTimeout(holdTimer);
+		holdTimer = setTimeout(() =>
+		{
+			holdTimer = null;
+			// The click that ends the hold isn't a tap on the item
+			const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+			window.addEventListener('click', eat, true);
+			setTimeout(() => window.removeEventListener('click', eat, true), 600);
+			if (navigator.vibrate) navigator.vibrate(15);
+			arrangeMenu();
+		}, 550);
+	});
+	document.addEventListener('pointermove', (e) =>
+	{
+		if (holdTimer && holdAt && Math.hypot(e.clientX - holdAt[0], e.clientY - holdAt[1]) > 10) { clearTimeout(holdTimer); holdTimer = null; }
+	});
+	for (const ev of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(ev, () => { clearTimeout(holdTimer); holdTimer = null; }, true);
+	// A long press on a phone also asks for the link's menu
+	document.addEventListener('contextmenu', (e) => { if (e.target.closest('.sidenav a.nav-item, .tabbar a.tab, .more-items a.card')) e.preventDefault(); });
+
+	async function arrangeMenu()
+	{
+		const items = menuItems();
+		const row = (n) => `<div class="arr-row" data-nav="${esc(n.id)}"><span class="drag-handle" tabindex="0" aria-label="Move ${esc(n.label)}">${icon('grip')}</span>${icon(n.icon)}<span>${esc(n.label)}</span></div>`;
+		const result = await dialog(`
+			<h3>Arrange the menu</h3>
+			<p class="faint">Drag to reorder. The first ${BAR} are in the tab bar and above the divider; the rest are on More.${C.navSync ? ' This order follows you to every device.' : ''}</p>
+			<div class="nav-arrange">${items.map(row).join('')}</div>
+			<div class="dlg-btns"><button class="btn" data-dlg="reset">Default</button><span style="flex:1"></span><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="save">Save</button></div>`, (box) =>
+		{
+			const list = box.querySelector('.nav-arrange');
+			box.addEventListener('pointerdown', (ev) =>
+			{
+				const handle = ev.target.closest('.drag-handle');
+				if (!handle || ev.button > 0) return;
+				ev.preventDefault();
+				const r = handle.closest('.arr-row');
+				let lastY = ev.clientY, shift = 0;
+				r.classList.add('dragging');
+				const move = (m) =>
+				{
+					if (m.pointerId !== ev.pointerId) return;
+					shift += m.clientY - lastY;
+					lastY = m.clientY;
+					// Past a neighbour's middle, swap with it; a quick drag can pass several at once
+					for (;;)
+					{
+						const prev = r.previousElementSibling, next = r.nextElementSibling;
+						if (shift < 0 && prev && shift < -prev.offsetHeight / 2) { shift += prev.offsetHeight; list.insertBefore(r, prev); }
+						else if (shift > 0 && next && shift > next.offsetHeight / 2) { shift -= next.offsetHeight; list.insertBefore(next, r); }
+						else break;
+					}
+					r.style.transform = `translateY(${shift}px)`;
+				};
+				const end = (u) =>
+				{
+					if (u.pointerId !== ev.pointerId) return;
+					document.removeEventListener('pointermove', move);
+					document.removeEventListener('pointerup', end);
+					document.removeEventListener('pointercancel', end);
+					r.classList.remove('dragging');
+					r.style.transform = '';
+				};
+				document.addEventListener('pointermove', move);
+				document.addEventListener('pointerup', end);
+				document.addEventListener('pointercancel', end);
+			});
+			// The arrow keys move a row whose handle has focus
+			box.addEventListener('keydown', (ev) =>
+			{
+				const handle = ev.target.closest('.drag-handle');
+				if (!handle || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+				ev.preventDefault();
+				const r = handle.closest('.arr-row');
+				if (ev.key === 'ArrowUp' && r.previousElementSibling) list.insertBefore(r, r.previousElementSibling);
+				if (ev.key === 'ArrowDown' && r.nextElementSibling) list.insertBefore(r.nextElementSibling, r);
+				handle.focus();
+			});
+			box._order = () => [...list.children].map((r) => r.dataset.nav);
+			box.dataset.arrange = '1';
+			arrangeBox = box;
+		});
+		const box = arrangeBox;
+		arrangeBox = null;
+		if (result !== 'save' && result !== 'reset') return;
+		await saveNavOrder(result === 'reset' ? [] : box._order());
+	}
+	let arrangeBox = null;
+
+	async function saveNavOrder(ids)
+	{
+		const before = C.navOrder;
+		C.navOrder = ids;
+		renderNav();
+		if (S.route === 'more') renderView();
+		if (!C.navSync) { localStorage.setItem(NAV_KEY, JSON.stringify(ids)); return; }
+		try { await put('/basil/me/nav', { items: ids }); }
+		catch (e) { C.navOrder = before; renderNav(); toast('Couldn’t save the menu: ' + e.message); }
 	}
 
 	function topbar(title, extra)
@@ -1489,7 +1617,7 @@
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, confirmDialog, pickDialog, numberDialog, dateDialog,
-		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs
+		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu
 	});
 
 	// ---------------------------------------------------------------- boot
@@ -1522,6 +1650,10 @@
 		const mine = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('user_options')
 			? await get('/basil/me').catch(() => null) : null;
 		C.userScanOnly = !!(mine && mine.scan_only);
+		// This user's menu order: Basil Server keeps it so it follows them; on grocy, this browser does
+		C.navSync = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('nav_order'));
+		C.navOrder = C.navSync ? ((await get('/basil/me/nav').catch(() => null)) || {}).items || []
+			: readJson(NAV_KEY) || [];
 		C.aiAllowed = mine ? mine.ai_allowed !== false : true;
 		// Who is signed in, whether they're an admin, and the address phones reach the server at
 		const me = C.basilServer ? await get('/admin/me').catch(() => null) : null;

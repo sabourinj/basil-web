@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.23
+
+- **Arrange the menu.** Tap and hold a menu item (in the sidebar, the tab bar or on More) and drag the list into
+  the order you want. The first four sit above the sidebar's divider and in a phone's tab bar; the rest go below
+  the divider and on More. With Basil Server 0.6.0 the order is yours and follows you to every device; on grocy
+  it's kept in this browser.
+
 ## 0.5.22
 
 - **Basil is in every Home Assistant user's sidebar,** not only admins'. So kiosk apps such as Kiosk Satellite,

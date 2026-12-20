@@ -4229,3 +4229,28 @@ a.dlg-item {
 	color: inherit;
 	text-decoration: none;
 }
+
+/* Arranging the menu: tap and hold a menu item (app.js, arrangeMenu) */
+.nav-arrange {
+	display: flex;
+	flex-direction: column;
+	margin: 12px 0 4px;
+	max-height: 55vh;
+	overflow-y: auto;
+}
+.nav-arrange .arr-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 4px;
+	border-radius: 10px;
+	background: transparent;
+	touch-action: none;
+}
+.nav-arrange .arr-row svg { width: 22px; height: 22px; flex: none; fill: currentColor; }
+.nav-arrange .drag-handle { display: flex; cursor: grab; color: var(--text-3); padding: 4px; margin: -4px 0; }
+.nav-arrange .arr-row.dragging { position: relative; z-index: 1; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); background: var(--surface-solid); }
+/* The tab bar holds the first four: a line, and where the rest go */
+.nav-arrange .arr-row:nth-child(4) { border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0; margin-bottom: 26px; position: relative; }
+.nav-arrange .arr-row:nth-child(4)::after { content: "On More"; position: absolute; left: 4px; bottom: -22px; font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.nav-arrange .arr-row.dragging:nth-child(4) { margin-bottom: 26px; }
