@@ -122,6 +122,7 @@
 			${row({ icon: 'db', label: C.basilServer ? 'Basil Server' : STANDALONE ? (C.serverUrl || 'This server’s Grocy') : PROXIED || LOGIN ? 'Grocy add-on' : 'This Grocy', sub: `User: ${C.userName || '?'}${STANDALONE && C.apiKey ? ' | API key: ••••' + C.apiKey.slice(-4) : ''}` })}
 			${row({ act: 'set-sync', icon: 'refresh', label: 'Sync now' })}
 			${C.basilServer && !C.actingBy ? row({ act: 'connect-phone', icon: 'qr', label: 'Connect a phone', sub: 'A QR code that signs the Basil app in as you' }) : ''}
+			${C.basilServer && !C.actingBy ? row({ act: 'my-keys', icon: 'key', label: 'Your API keys', sub: 'The phones and apps signed in as you' }) : ''}
 			${canActAs() ? row({ act: C.actingBy ? 'act-stop' : 'act-as', icon: 'swap', label: C.actingBy ? 'Stop acting as ' + (C.userName || 'this user') : 'Act as…', sub: C.actingBy ? 'Back to ' + (C.actingBy.display_name || C.actingBy.username) : 'Use Basil as another user, with their access, until you stop' }) : ''}
 			${STANDALONE ? row({ act: 'set-disconnect', icon: 'logout', label: 'Disconnect' }) : ''}
 			${LOGIN ? row({ act: 'signout', icon: 'logout', label: 'Sign out' }) : ''}
@@ -471,6 +472,7 @@
 					? `<a class="card clickable" href="${U('/usersettings')}"><span class="ico">${icon('user')}</span><span>${esc(C.userName || 'User')}<small>User settings</small></span></a>`
 					: `<div class="card more-user"><span class="ico">${icon('user')}</span><span>${esc(C.userName || 'User')}<small>${C.actingBy ? 'You are ' + esc(C.actingBy.display_name || C.actingBy.username) + ', acting as them' : 'Signed in to ' + (C.basilServer ? 'Basil Server' : 'Grocy')}</small></span></div>`}
 				${C.basilServer && !C.actingBy ? `<button class="card clickable" data-act="connect-phone"><span class="ico">${icon('qr')}</span><span>Connect a phone<small>Sign the Basil app in as you</small></span></button>` : ''}
+				${C.basilServer && !C.actingBy ? `<button class="card clickable" data-act="my-keys"><span class="ico">${icon('key')}</span><span>Your API keys<small>See and revoke them</small></span></button>` : ''}
 				${canActAs() ? (C.actingBy
 					? `<button class="card clickable" data-act="act-stop"><span class="ico">${icon('swap')}</span><span>Stop acting as ${esc(C.userName || 'this user')}<small>Back to ${esc(C.actingBy.display_name || C.actingBy.username)}</small></span></button>`
 					: `<button class="card clickable" data-act="act-as"><span class="ico">${icon('swap')}</span><span>Act as…<small>Use Basil as another user</small></span></button>`) : ''}
@@ -504,6 +506,50 @@
 			return t(u.href);
 		}
 		catch (e) { return ''; }
+	}
+
+	// The caller's API keys on Basil Server, by name and their last four characters (as the Android app
+	// and the server's admin page show a key), with Revoke. An admin's list is every key: only theirs here.
+	async function myKeys()
+	{
+		const day = (ts) => (ts ? new Date(String(ts).replace(' ', 'T')).toLocaleDateString() : 'never');
+		const load = async () => (await get('/admin/api-keys')).filter((k) => k.user_id === C.userId && k.key_type === 'default');
+		let keys;
+		try { keys = await load(); }
+		catch (e) { toast('Couldn’t list your keys: ' + e.message); return; }
+		// The key this browser itself uses, when Basil Web connected with one
+		const mine = STANDALONE && C.apiKey ? C.apiKey.slice(-4) : '';
+		const list = () => (keys.length ? keys.map((k) => {
+			const here = mine && k.api_key_preview === '****' + mine;
+			return `<div class="dlg-item"><span><b>${esc(k.description || 'Untitled key')}</b><small>${esc(k.api_key_preview)} · last used ${esc(day(k.last_used))}${here ? ' · this browser' : ''}</small></span>`
+				+ `<button class="btn ghost danger" data-revoke="${k.id}">Revoke</button></div>`;
+		}).join('') : '<p class="faint">No keys. Connect a phone makes one.</p>');
+		await dialog(`
+			<h3>Your API keys</h3>
+			<p class="faint">Each phone or app signed in as you has its own key. Revoke one and it’s signed out at once.</p>
+			<div class="dlg-list" data-keys>${list()}</div>
+			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, (box) =>
+		{
+			box.addEventListener('click', async (e) =>
+			{
+				const b = e.target.closest('[data-revoke]');
+				if (!b) return;
+				const k = keys.find((x) => String(x.id) === b.dataset.revoke);
+				if (!k) return;
+				const here = mine && k.api_key_preview === '****' + mine;
+				if (!await confirmDialog({ title: `Revoke ${k.description || 'this key'}?`, danger: true, ok: 'Revoke',
+					body: here ? 'This browser uses this key: Basil Web signs out here too.' : 'Whatever uses it is signed out at once. This can’t be undone.' })) return;
+				try
+				{
+					await del(`/admin/api-keys/${k.id}`);
+					toast('Key revoked');
+					if (here) { location.reload(); return; }
+					keys = await load();
+					box.querySelector('[data-keys]').innerHTML = list();
+				}
+				catch (ex) { toast('Couldn’t revoke it: ' + ex.message); }
+			});
+		});
 	}
 
 	async function connectPhone()
@@ -586,6 +632,7 @@
 			</div>
 			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`),
 		'connect-phone': () => connectPhone(),
+		'my-keys': () => myKeys(),
 		'act-as': () => actAs(),
 		'act-stop': () => B.setActAs(''),
 		'set-all': () => { S.ui.settingsAll = true; draw(); },

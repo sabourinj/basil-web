@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.19
+
+- **Your API keys, in Settings.** See the keys you've made (phones you connected, for one) by name and last four
+  characters, when each was last used, and which one this browser uses. Revoke any of them. Needs Basil Server
+  0.5.2.
+
 ## 0.5.18
 
 - **Connect a phone asks for your password** before it shows the code, since the code signs a phone in as you.
