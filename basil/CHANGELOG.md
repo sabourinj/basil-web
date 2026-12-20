@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.44
+
+- Custom lists: adding or changing an item puts the fields a barcode is scanned into at the top of the form, so you can scan straight away. The rest follow in the list's own order.
+- Custom fields: Save with no name, a name another field has, or a refusal from the server keeps the field dialog open with everything typed, and says what's wrong there (on the name box for the name) instead of closing it.
+
 ## 0.5.43
 
 - Custom fields: the Look up settings show only while "Scan a barcode into this field" is ticked, and unticking it drops the lookup. A field saved with a lookup but no scan opens with scan ticked. Typing a code still runs the lookup.

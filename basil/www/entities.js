@@ -95,6 +95,9 @@
 	const key = (e) => 'userentity-' + e.name;
 	const fieldsOf = (e) => S.data.entityFields.get(key(e)) || [];
 	const pageId = (e) => 'entity/' + e.id;
+	// The add and edit form's order: fields a barcode is scanned into first, to scan straight away,
+	// then the rest, each in the entity's own order
+	const formFields = (e) => fieldsOf(e).filter(scans).concat(fieldsOf(e).filter((f) => !scans(f)));
 
 	async function loadEntities()
 	{
@@ -521,7 +524,7 @@
 					<div><h2 style="margin:0">${it ? esc(titleOf(e, it)) : 'Add to ' + esc(e.caption || e.name)}</h2><div class="muted">${esc(e.caption || e.name)}</div></div>
 					${it ? `<button class="icon-btn danger" data-act="item-delete" data-entity="${e.id}" data-id="${it.id}" title="Delete">${icon('trash')}</button>` : ''}
 				</div>
-				${fieldsOf(e).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
+				${formFields(e).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
 			sheet.scrollTop = keep;
 			const el = focused && sheet.querySelector(`[data-uf="${CSS.escape(focused)}"]`);
@@ -974,13 +977,14 @@
 			</div>` : '';
 		const r = await dialog(`
 			${B.dlgTitle(f ? 'Change field' : 'Add field', f && 'Delete field')}
-			<div class="field"><label>Name</label><input data-caption maxlength="100" value="${esc(st.caption)}" placeholder="Expires"></div>
+			<div class="field"><label>Name</label><input data-caption maxlength="100" value="${esc(st.caption)}" placeholder="Expires" aria-describedby="field-name-err"><small class="bad" id="field-name-err" data-name-err hidden></small></div>
 			<label class="dlg-label">Kind</label>
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
 			${codeOpts}
-			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
+			<p class="bad" data-save-err role="alert" hidden style="color:var(--danger);margin:0"></p>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-save>Save</button></div>`, (box, done) =>
 		{
 			const sync = () =>
 			{
@@ -1026,39 +1030,68 @@
 				st.fill = {};
 				box.querySelectorAll('[data-attr]').forEach((s) => { if (s.value) st.fill[s.dataset.attr] = s.value; });
 			};
-			if (!f) setTimeout(() => box.querySelector('[data-caption]').focus(), 50);
+			// Save keeps the dialog open until the field is saved: a problem shows here, on the name
+			// box when it's the name's, and everything typed stays
+			const nameErr = box.querySelector('[data-name-err]'), saveErr = box.querySelector('[data-save-err]'), nameBox = box.querySelector('[data-caption]');
+			const showErr = (text, onName) =>
+			{
+				nameErr.textContent = onName ? text : ''; nameErr.hidden = !onName;
+				nameBox.toggleAttribute('aria-invalid', !!onName);
+				saveErr.textContent = onName ? '' : text || ''; saveErr.hidden = onName || !text;
+				if (onName) nameBox.focus();
+			};
+			nameBox.addEventListener('input', () => { if (!nameErr.hidden) showErr('', false); });
+			const saveBtn = box.querySelector('[data-save]');
+			saveBtn.addEventListener('click', async (ev) =>
+			{
+				ev.preventDefault();
+				box._read();
+				showErr('', false);
+				saveBtn.disabled = true;
+				try
+				{
+					const problem = await saveField();
+					if (problem) showErr(problem.text, problem.onName);
+					else done('saved');
+				}
+				catch (err) { showErr(err.message || 'Couldn’t save the field.', false); }
+				finally { saveBtn.disabled = false; }
+			});
+			if (!f) setTimeout(() => nameBox.focus(), 50);
 			S.ui.dlgBox = box;
 		});
-		if (r !== 'ok' && r !== 'delete') return;
-		S.ui.dlgBox._read();
-		try
+		// The field as typed, saved; a problem with it comes back as { text, onName } and nothing is sent
+		async function saveField()
 		{
-			if (r === 'delete')
+			if (!st.caption) return { text: 'Give it a name.', onName: true };
+			if (fieldsOf(e).some((x) => (!f || x.id != f.id) && String(x.caption || x.name).trim().toLowerCase() === st.caption.toLowerCase())) return { text: `${e.caption || e.name} already has a field called ${st.caption}.`, onName: true };
+			const options = st.options.split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
+			if (/^preset/.test(st.type) && !options.length) return { text: 'Add at least one choice.' };
+			const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
+			if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
+			// No lookup on a field that isn't scanned
+			if (C.fieldLookup) body.lookup = codeType(st.type) && (!C.fieldScan || st.scan) && st.source ? { source: st.source, fill: st.fill } : null;
+			if (f) await put(`/objects/userfields/${f.id}`, body);
+			else
+			{
+				let name = slug(st.caption) || 'field';
+				if (/^\d/.test(name)) name = 'f_' + name;
+				for (let i = 2; fieldsOf(e).some((x) => x.name === name); i++) name = (slug(st.caption) || 'field') + '_' + i;
+				const last = fieldsOf(e).reduce((m, x) => Math.max(m, parseInt(x.sort_number, 10) || 0), 0);
+				await post('/objects/userfields', Object.assign({ entity: key(e), name, sort_number: last + 10, show_as_column_in_tables: 1 }, body));
+			}
+			return null;
+		}
+		if (r === 'delete')
+		{
+			try
 			{
 				if (!await confirmDialog({ title: `Delete ${f.caption || f.name}?`, danger: true, ok: 'Delete', body: 'Each item’s value for this field is deleted too. This can’t be undone.' })) return;
 				await del(`/objects/userfields/${f.id}`);
 			}
-			else
-			{
-				if (!st.caption) return toast('Give it a name.', { error: true });
-				const options = st.options.split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
-				if (/^preset/.test(st.type) && !options.length) return toast('Add at least one choice.', { error: true });
-				const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
-				if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
-				// No lookup on a field that isn't scanned
-				if (C.fieldLookup) body.lookup = codeType(st.type) && (!C.fieldScan || st.scan) && st.source ? { source: st.source, fill: st.fill } : null;
-				if (f) await put(`/objects/userfields/${f.id}`, body);
-				else
-				{
-					let name = slug(st.caption) || 'field';
-					if (/^\d/.test(name)) name = 'f_' + name;
-					for (let i = 2; fieldsOf(e).some((x) => x.name === name); i++) name = (slug(st.caption) || 'field') + '_' + i;
-					const last = fieldsOf(e).reduce((m, x) => Math.max(m, parseInt(x.sort_number, 10) || 0), 0);
-					await post('/objects/userfields', Object.assign({ entity: key(e), name, sort_number: last + 10, show_as_column_in_tables: 1 }, body));
-				}
-			}
+			catch (err) { return toast(err.message, { error: true }); }
 		}
-		catch (err) { return toast(err.message, { error: true }); }
+		else if (r !== 'saved') return;
 		await loadEntities().catch(() => {});
 		const sheet = $('.sheet.open.entity-edit');
 		if (sheet) sheet._draw();
