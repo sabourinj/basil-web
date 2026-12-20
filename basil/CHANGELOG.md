@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.38
+
+- **Add is a floating + button.** Chores, Recipes, Shop, each custom entity (like Paint colors or Warranties) and the Custom entities page add with a round + in the bottom-right corner, like Stock's, instead of an Add chip among the filters. It's hidden when you can't add there.
+- The shopping list's header wraps on a narrow phone instead of pushing the page wider than the screen.
+
 ## 0.5.37
 
 - **Scan barcodes into custom fields, and fill the rest from them** (Basil Server 0.6.6). A Text or Number field can have **Scan a barcode into this field**, which puts a scan button beside it. Its **Look up** setting picks a public database (Books by ISBN, Music by barcode, Vehicles by VIN, Products by UPC or EAN, Papers by DOI) and which of the entity's fields each thing it finds goes into; fields named like them are picked for you.

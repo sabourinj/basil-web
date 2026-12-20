@@ -303,12 +303,12 @@
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span></label>` : ''}
 			<div class="entity-bar">
 				<div class="scroller">
-					<button class="chip" data-act="item-edit" data-entity="${e.id}" data-id="" ${fields.length ? '' : 'disabled'}>${icon('plus')}Add</button>
 					<button class="chip" data-act="entity-edit" data-id="${e.id}">${icon('pencil')}Fields</button>
 				</div>
 				${fields.length ? `<div class="seg views" role="group" aria-label="View">${VIEWS.map((x) => `<button type="button" class="${x.id === view ? 'on' : ''}" data-act="entity-view" data-entity="${e.id}" data-v="${x.id}" title="${x.label}" aria-label="${x.label}" aria-pressed="${x.id === view}">${icon(x.icon)}</button>`).join('')}</div>` : ''}
 			</div>
-			<div id="entity-list">${items ? '' : `<div class="faint" id="entity-progress" style="margin:4px 2px 10px">${progressText(S.ui.entityProgress && S.ui.entityProgress.id == e.id ? S.ui.entityProgress : null)}</div><div class="stack"><div class="skeleton"></div><div class="skeleton"></div></div>`}</div>`;
+			<div id="entity-list">${items ? '' : `<div class="faint" id="entity-progress" style="margin:4px 2px 10px">${progressText(S.ui.entityProgress && S.ui.entityProgress.id == e.id ? S.ui.entityProgress : null)}</div><div class="stack"><div class="skeleton"></div><div class="skeleton"></div></div>`}</div>
+			${fields.length ? `<button class="fab" data-act="item-edit" data-entity="${e.id}" data-id="" title="Add to ${esc(e.caption || e.name)}" aria-label="Add to ${esc(e.caption || e.name)}">${icon('plus')}</button>` : ''}`;
 		if (typing != null && $('#entity-q')) { $('#entity-q').focus(); $('#entity-q').setSelectionRange(typing, typing); }
 		if (items || partial.has(String(e.id))) drawItems();
 		if (!items || stale(e)) loadItems(e).then(() => { if (sameEntity(e)) drawItems(); }).catch((err) => toast(err.message, { error: true }));
@@ -821,7 +821,7 @@
 		v.innerHTML = `
 			${topbar('Custom entities', links() ? `<a class="icon-btn" href="${U('/userentities')}" title="Custom entities in Grocy">${icon('external')}</a>` : '')}
 			<p class="muted" style="margin:-6px 0 12px">Lists of your own, like warranties, paint colors or plants, each with the fields you choose.</p>
-			<div class="scroller" style="margin-bottom:12px"><button class="chip" data-act="entity-edit" data-id="">${icon('plus')}Add custom entity</button></div>
+			<button class="fab" data-act="entity-edit" data-id="" title="Add custom entity" aria-label="Add custom entity">${icon('plus')}</button>
 			${S.data.entities.length ? `<div class="grid">${S.data.entities.map((e) =>
 			{
 				const n = fieldsOf(e).length;

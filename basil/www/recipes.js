@@ -74,10 +74,10 @@
 			${topbar('Recipes', links() ? `<a class="icon-btn" href="${U('/recipes')}" title="Recipes in Grocy">${icon('external')}</a>` : '')}
 			<label class="search" style="margin-bottom:10px">${icon('search')}<input id="recipe-q" autocomplete="off" placeholder="Search recipes or ingredients" value="${esc(S.ui.recipeQ || '')}"></label>
 			<div class="scroller" style="margin-bottom:12px">
-				<button class="chip" data-act="recipe-add">${icon('plus')}Add recipe</button>
 				${Object.entries(FILTERS).map(([k, l]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="recipe-filter" data-id="${k}">${esc(l)} (${k === 'all' ? all.length : k === 'ready' ? ready : all.length - ready})</button>`).join('')}
 			</div>
-			<div id="recipe-list"></div>`;
+			<div id="recipe-list"></div>
+			<button class="fab" data-act="recipe-add" title="Add recipe" aria-label="Add recipe">${icon('plus')}</button>`;
 		drawList();
 	}
 

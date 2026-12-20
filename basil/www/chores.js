@@ -149,11 +149,11 @@
 			.sort((a, b) => a.due.rank - b.due.rank || String(a.c.next_estimated_execution_time).localeCompare(String(b.c.next_estimated_execution_time)) || a.c.chore_name.localeCompare(b.c.chore_name));
 		v.innerHTML = `
 			${topbar('Chores', links() ? `<a class="icon-btn" href="${U('/choresoverview')}" title="Chores in Grocy">${icon('external')}</a>` : '')}
-			<div class="scroller" style="margin-bottom:12px">
-				<button class="chip" data-act="chore-edit" data-id="">${icon('plus')}Add chore</button>
-				${assigned ? `<div class="seg chore-views" role="group" aria-label="Show chores"><button type="button" class="${byPerson ? '' : 'on'}" data-act="chores-view" data-v="due" aria-pressed="${!byPerson}">By when</button><button type="button" class="${byPerson ? 'on' : ''}" data-act="chores-view" data-v="person" aria-pressed="${byPerson}">By person</button></div>` : ''}
-				${assigned && !byPerson ? `<button class="chip ${onlyMine ? '' : 'on'}" data-act="chores-mine" data-id="">Everyone’s</button><button class="chip ${onlyMine ? 'on' : ''}" data-act="chores-mine" data-id="1">My turn</button>` : ''}
-			</div>
+			${assigned ? `<div class="scroller" style="margin-bottom:12px">
+				<div class="seg chore-views" role="group" aria-label="Show chores"><button type="button" class="${byPerson ? '' : 'on'}" data-act="chores-view" data-v="due" aria-pressed="${!byPerson}">By when</button><button type="button" class="${byPerson ? 'on' : ''}" data-act="chores-view" data-v="person" aria-pressed="${byPerson}">By person</button></div>
+				${!byPerson ? `<button class="chip ${onlyMine ? '' : 'on'}" data-act="chores-mine" data-id="">Everyone’s</button><button class="chip ${onlyMine ? 'on' : ''}" data-act="chores-mine" data-id="1">My turn</button>` : ''}
+			</div>` : ''}
+			<button class="fab" data-act="chore-edit" data-id="" title="Add chore" aria-label="Add chore">${icon('plus')}</button>
 			${byPerson ? renderByPerson(all) : shown.length ? GROUPS.map((g) =>
 			{
 				const rows = shown.filter((x) => x.due.rank === g.rank);

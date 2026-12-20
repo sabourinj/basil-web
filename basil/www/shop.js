@@ -53,7 +53,6 @@
 			</div>
 			${listOpen ? `
 			<div class="scroller" style="margin-bottom:6px">
-				<button class="chip" data-act="shop-add">${icon('plus')}Add item</button>
 				<button class="chip" data-act="shop-notes">${icon('editNote')}Notes${hasNotes ? '<span class="dot"></span>' : ''}</button>
 				<button class="chip" data-act="shop-clear" ${done.length ? '' : 'disabled'}>${icon('checks')}Clear done (${done.length})</button>
 				${lowRows.length ? `<button class="chip" data-act="shop-low">${icon('listPlus')}Add low stock</button>` : ''}
@@ -83,7 +82,8 @@
 					<div class="body"><div class="title">${esc(r.p.name)}</div><div class="meta">${esc([r.locSummary, amountText(r.amount, r.p.qu_id_stock), r.dueDate.slice(0, 10)].filter(Boolean).join(' • '))}</div>
 						<span class="tag ${r.due.level === 'red' ? 'red' : 'amber'}">${esc(r.due.label)}</span></div>
 					${listed.has(String(r.p.id)) ? `<span class="tag green">${icon('check', 'tiny')}On list</span>` : `<button class="btn" data-act="shop-add-product" data-id="${r.p.id}" data-amount="1" title="An expiring product goes on the list to be replaced">${icon('plus')}Add to list</button>`}
-				</div>`).join('')}</div>` : ''}` : ''}`;
+				</div>`).join('')}</div>` : ''}` : ''}
+			${listOpen ? `<button class="fab" data-act="shop-add" title="Add item" aria-label="Add item">${icon('plus')}</button>` : ''}`;
 	}
 
 	const byName = (a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: 'base' });

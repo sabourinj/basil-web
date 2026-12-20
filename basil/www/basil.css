@@ -1207,6 +1207,7 @@ button.card:active {
 
 .list-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
 	margin: 2px 0 14px;
