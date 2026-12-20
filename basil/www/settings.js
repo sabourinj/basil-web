@@ -193,10 +193,9 @@
 		const l = id ? loc(id) : null;
 		let freezer = l ? l.is_freezer == 1 : false;
 		const r = await dialog(`
-			<h3>${l ? 'Edit location' : 'Add location'}</h3>
+			${B.dlgTitle(l ? 'Edit location' : 'Add location', l && 'Delete location')}
 			<div class="field"><label>Name</label><input data-name value="${esc(l ? l.name : '')}" maxlength="100"></div>
 			<label class="switch"><input type="checkbox" data-freezer ${freezer ? 'checked' : ''}><span>Freezer<small>Stock put here uses the product's frozen shelf life</small></span></label>
-			${l ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete location</button><p class="faint">The server won't delete a location that still holds stock or is a product's default.</p>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
 			box.querySelector('[data-freezer]').addEventListener('change', (e) => { freezer = e.target.checked; });
@@ -205,7 +204,7 @@
 			S.ui.dlgBox = box;
 		});
 		const name = S.ui.dlgBox._name();
-		await saveRow(r, 'locations', id, { name, is_freezer: freezer ? 1 : 0 }, name || (l && l.name));
+		await saveRow(r, 'locations', id, { name, is_freezer: freezer ? 1 : 0 }, name || (l && l.name), "The server won't delete a location that still holds stock or is a product's default.");
 	}
 
 	async function editGroup(id)
@@ -216,12 +215,11 @@
 		const native = B.nativeField('product_groups', 'expiration_strategy');
 		const hasStrategy = native || S.userfields.has('product_groups.expiration_strategy');
 		const r = await dialog(`
-			<h3>${g ? 'Edit product group' : 'Add product group'}</h3>
+			${B.dlgTitle(g ? 'Edit product group' : 'Add product group', g && 'Delete group')}
 			<div class="field"><label>Name</label><input data-name value="${esc(g ? g.name : '')}" maxlength="100"></div>
 			${hasStrategy ? `<label class="dlg-label">Due dates when scanned in</label>
 			<div class="chips">${Object.entries(STRATEGIES).map(([k, v]) => `<button class="chip ${k === strategy ? 'on' : ''}" data-s="${k}">${v}</button>`).join('')}</div>
 			<p class="faint">AI Estimate uses the product's shelf life (or Gemini's guess); User Entry asks each time; Not Required books without a date.</p>` : ''}
-			${g ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete group</button><p class="faint">Its products are left without a group.</p>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
 			box.addEventListener('click', (e) =>
@@ -236,7 +234,7 @@
 			S.ui.dlgBox = box;
 		});
 		const name = S.ui.dlgBox._name();
-		const newId = await saveRow(r, 'product_groups', id, native ? { name, expiration_strategy: strategy } : { name }, name || (g && g.name));
+		const newId = await saveRow(r, 'product_groups', id, native ? { name, expiration_strategy: strategy } : { name }, name || (g && g.name), 'Its products are left without a group.');
 		if (r === 'ok' && newId && !native && hasStrategy)
 		{
 			await put(`/userfields/product_groups/${newId}`, { expiration_strategy: strategy }).catch(() => {});
@@ -249,10 +247,9 @@
 	{
 		const s = id ? S.data.sections.find((x) => x.id == id) : null;
 		const r = await dialog(`
-			<h3>${s ? 'Edit meal' : 'Add meal'}</h3>
+			${B.dlgTitle(s ? 'Edit meal' : 'Add meal', s && 'Delete meal')}
 			<div class="field"><label>Name</label><input data-name value="${esc(s ? s.name : '')}" maxlength="100" placeholder="Dinner"></div>
 			<div class="field"><label>Time</label><input data-time value="${esc(s ? s.time_info || '' : '')}" placeholder="e.g. 18:00"><small class="faint">Meal ideas and leftovers use it to know when a meal has passed</small></div>
-			${s ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete meal</button><p class="faint">Meals planned in it lose their section.</p>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
 			box._vals = () => ({ name: box.querySelector('[data-name]').value.trim(), time: box.querySelector('[data-time]').value.trim() });
@@ -262,7 +259,7 @@
 		const v = S.ui.dlgBox._vals();
 		const body = { name: v.name, time_info: v.time || null };
 		if (!s) body.sort_number = (S.data.sections.filter((x) => x.id != -1).length + 1) * 10;
-		await saveRow(r, 'meal_plan_sections', id, body, v.name || (s && s.name));
+		await saveRow(r, 'meal_plan_sections', id, body, v.name || (s && s.name), 'Meals planned in it lose their section.');
 	}
 
 	async function moveSection(id, n)
@@ -294,11 +291,10 @@
 	{
 		const q = id ? S.data.qus.find((x) => x.id == id) : null;
 		const r = await dialog(`
-			<h3>${q ? 'Edit unit' : 'Add unit'}</h3>
+			${B.dlgTitle(q ? 'Edit unit' : 'Add unit', q && 'Delete unit')}
 			<div class="field"><label>Name</label><input data-name value="${esc(q ? q.name : '')}" maxlength="100" placeholder="Can"></div>
 			<div class="field"><label>Plural</label><input data-plural value="${esc(q ? q.name_plural || '' : '')}" maxlength="100" placeholder="Cans"></div>
 			<div class="field"><label>Description</label><input data-desc value="${esc(q ? B.stripHtml(q.description || '').trim() : '')}" maxlength="200"></div>
-			${q ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete unit</button><p class="faint">The server won't delete a unit a product still uses.</p>` : ''}
 			${dlgButtons}`, (box) =>
 		{
 			box._vals = () => ({ name: box.querySelector('[data-name]').value.trim(), plural: box.querySelector('[data-plural]').value.trim(), desc: box.querySelector('[data-desc]').value.trim() });
@@ -308,7 +304,7 @@
 		const v = S.ui.dlgBox._vals();
 		const body = { name: v.name, name_plural: v.plural || v.name };
 		if (v.desc !== (q ? B.stripHtml(q.description || '').trim() : '')) body.description = v.desc;
-		await saveRow(r, 'quantity_units', id, body, v.name || (q && q.name));
+		await saveRow(r, 'quantity_units', id, body, v.name || (q && q.name), "The server won't delete a unit a product still uses.");
 	}
 
 	// A conversion for every product, or for one (productId) when opened from its Edit product
@@ -319,12 +315,11 @@
 		const p = pid ? S.data.productsById.get(String(pid)) : null;
 		if (!units().length) return toast('Add a quantity unit first.', { error: true });
 		const r = await dialog(`
-			<h3>${c ? 'Edit conversion' : 'Add conversion'}</h3>
+			${B.dlgTitle(c ? 'Edit conversion' : 'Add conversion', c && 'Delete conversion')}
 			<p class="faint" style="margin-top:-4px">${p ? 'Only for ' + esc(p.name) : 'For every product that uses these units'}</p>
 			<div class="field"><label>1 of this unit</label>${unitSelect('data-from', c ? c.from_qu_id : p ? p.qu_id_purchase || p.qu_id_stock : '')}</div>
 			<div class="field"><label>is this many</label><input data-factor type="number" min="0" step="any" inputmode="decimal" value="${c ? esc(c.factor) : ''}" placeholder="6"></div>
 			<div class="field"><label>of this unit</label>${unitSelect('data-to', c ? c.to_qu_id : p ? p.qu_id_stock : '')}</div>
-			${c ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete conversion</button>` : ''}
 			${dlgButtons}`, (box) =>
 		{
 			box._vals = () => ({ from: box.querySelector('[data-from]').value, to: box.querySelector('[data-to]').value, factor: parseFloat(box.querySelector('[data-factor]').value) });
@@ -340,9 +335,8 @@
 	{
 		const l = id ? S.data.lists.find((x) => x.id == id) : null;
 		const r = await dialog(`
-			<h3>${l ? 'Rename shopping list' : 'Add shopping list'}</h3>
+			${B.dlgTitle(l ? 'Rename shopping list' : 'Add shopping list', l && l.id != 1 && 'Delete list')}
 			<div class="field"><label>Name</label><input data-name value="${esc(l ? l.name : '')}" maxlength="100" placeholder="Costco run"></div>
-			${l && l.id != 1 ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete list</button><p class="faint">Its items are deleted with it.</p>` : ''}
 			${dlgButtons}`, (box) =>
 		{
 			box._name = () => box.querySelector('[data-name]').value.trim();
@@ -350,7 +344,7 @@
 			S.ui.dlgBox = box;
 		});
 		const name = S.ui.dlgBox._name();
-		const newId = await saveRow(r, 'shopping_lists', id, { name }, name || (l && l.name));
+		const newId = await saveRow(r, 'shopping_lists', id, { name }, name || (l && l.name), 'Its items are deleted with it.');
 		if (r === 'delete' && newId && S.ui.listId == id) S.ui.listId = 1;
 	}
 
@@ -358,10 +352,9 @@
 	{
 		const x = id ? S.data.stores.find((s) => s.id == id) : null;
 		const r = await dialog(`
-			<h3>${x ? 'Edit store' : 'Add store'}</h3>
+			${B.dlgTitle(x ? 'Edit store' : 'Add store', x && 'Delete store')}
 			<div class="field"><label>Name</label><input data-name value="${esc(x ? x.name : '')}" maxlength="100" placeholder="Costco"></div>
 			<div class="field"><label>Description</label><input data-desc value="${esc(x ? B.stripHtml(x.description || '').trim() : '')}" maxlength="200"></div>
-			${x ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete store</button><p class="faint">Products that name it as their store are left without one.</p>` : ''}
 			${dlgButtons}`, (box) =>
 		{
 			box._vals = () => ({ name: box.querySelector('[data-name]').value.trim(), desc: box.querySelector('[data-desc]').value.trim() });
@@ -371,11 +364,12 @@
 		const v = S.ui.dlgBox._vals();
 		const body = { name: v.name };
 		if (v.desc !== (x ? B.stripHtml(x.description || '').trim() : '')) body.description = v.desc;
-		await saveRow(r, 'shopping_locations', id, body, v.name || (x && x.name));
+		await saveRow(r, 'shopping_locations', id, body, v.name || (x && x.name), 'Products that name it as their store are left without one.');
 	}
 
 	// Saves, adds or deletes a row of one of Grocy's lists; resolves the row's id
-	async function saveRow(r, entity, id, body, name)
+	// [note] says what deleting it does, on the confirmation
+	async function saveRow(r, entity, id, body, name, note)
 	{
 		if (r !== 'ok' && r !== 'delete') return null;
 		if (r === 'ok' && 'name' in body && !body.name) { toast('Give it a name.', { error: true }); return null; }
@@ -384,7 +378,7 @@
 		{
 			if (r === 'delete')
 			{
-				if (!await confirmDialog({ title: `Delete ${name}?`, ok: 'Delete', danger: true })) return null;
+				if (!await confirmDialog({ title: `Delete ${name}?`, body: note, ok: 'Delete', danger: true })) return null;
 				await del(`/objects/${entity}/${id}`);
 				toast(`Deleted ${name}`);
 				out = id;

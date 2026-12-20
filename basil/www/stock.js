@@ -681,7 +681,7 @@
 		const unitId = b && b.qu_id ? b.qu_id : p.qu_id_stock;
 		let box;
 		const r = await dialog(`
-			<h3>${b ? 'Edit barcode' : 'Add barcode'}</h3>
+			${B.dlgTitle(b ? 'Edit barcode' : 'Add barcode', b && 'Delete barcode')}
 			<p class="faint" style="margin-top:-4px">For ${esc(p.name)}</p>
 			<div class="field"><label>Barcode</label><input data-code value="${esc(b ? b.barcode : '')}" maxlength="100" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="0123456789012"></div>
 			<div class="field-grid">
@@ -691,7 +691,6 @@
 			<div class="field"><label>Note</label><input data-note value="${esc(b ? b.note || '' : '')}" maxlength="200" placeholder="6-pack"></div>
 			${C.productFields ? `<label class="switch"><input type="checkbox" data-print ${b && b.auto_print_label == 1 ? 'checked' : ''}><span>Auto print label<small>Scanning it prints the product’s label</small></span></label>` : ''}
 			<p class="faint" data-err role="alert" style="color:var(--danger);margin:0 4px 8px" hidden></p>
-			${b ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete barcode</button>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" type="button" data-save>Save</button></div>`, (d, done) =>
 		{
 			box = d;

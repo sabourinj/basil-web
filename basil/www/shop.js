@@ -240,10 +240,9 @@
 		const original = B.htmlToText(list.description);
 		let text = original;
 		const r = await dialog(`
-			<h3>${original ? 'Edit notes' : 'Add notes'}</h3>
+			${B.dlgTitle(original ? 'Edit notes' : 'Add notes', original && 'Clear notes', 'clear')}
 			<p class="faint">Saved to ${esc(listName())}</p>
 			<textarea class="notes" rows="7" maxlength="5000" placeholder="Store hours, coupons, who's buying what…">${esc(original)}</textarea>
-			${original ? `<button class="btn ghost danger" data-dlg="clear">${icon('trash')}Clear notes</button>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok" disabled>Save</button></div>`, (box) =>
 		{
 			const ta = box.querySelector('textarea');

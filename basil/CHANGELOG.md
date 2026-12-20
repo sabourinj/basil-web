@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.28
+
+- **One way to delete.** Every dialog that edits one thing (a barcode, field, ingredient, location, product group,
+  meal, unit, conversion, shopping list or store) has the same small trash icon in its top right, like Edit
+  product, in place of a "Delete …" button. What deleting it does is said on the confirmation. Shopping list notes
+  clear the same way.
+- **Save and Cancel float.** In every pop-up dialog and sheet they stay at the bottom while the rest scrolls behind
+  them, so there's no scrolling down to save.
+
 ## 0.5.27
 
 - **Every custom entity is in the menu.** Adding or changing one no longer asks "In the side menu": a new list joins

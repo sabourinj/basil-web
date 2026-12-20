@@ -690,13 +690,12 @@
 		const f = fieldId ? fieldsOf(e).find((x) => x.id == fieldId) : null;
 		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false };
 		const r = await dialog(`
-			<h3>${f ? 'Change field' : 'Add field'}</h3>
+			${B.dlgTitle(f ? 'Change field' : 'Add field', f && 'Delete field')}
 			<div class="field"><label>Name</label><input data-caption maxlength="100" value="${esc(st.caption)}" placeholder="Expires"></div>
 			<label class="dlg-label">Kind</label>
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
-			${f ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Delete field</button>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
 			box.addEventListener('click', (ev) =>

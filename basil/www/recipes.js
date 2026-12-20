@@ -447,7 +447,7 @@
 		};
 		const product = () => S.data.productsById.get(st.productId);
 		const r = await dialog(`
-			<h3>${x ? 'Edit ingredient' : 'Add ingredient'}</h3>
+			${B.dlgTitle(x ? 'Edit ingredient' : 'Add ingredient', x && 'Remove ingredient')}
 			<div class="field"><label>Product</label><input data-q autocomplete="off" placeholder="Search products" value="${esc(product() ? product().name : '')}"></div>
 			<div class="suggest static" data-sugg></div>
 			<div class="field-grid">
@@ -457,7 +457,6 @@
 			<label class="dlg-label">Unit</label>
 			<div class="chips" data-units></div>
 			<div class="field"><label>Note</label><input data-note value="${esc(st.note)}" maxlength="200" placeholder="e.g. finely chopped"></div>
-			${x ? `<button class="btn ghost danger" data-dlg="delete">${icon('trash')}Remove ingredient</button>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
 			const q = box.querySelector('[data-q]');

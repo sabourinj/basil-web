@@ -2220,6 +2220,21 @@ textarea.notes:focus {
 	text-align: center;
 }
 
+/* A title with the trash icon in its top right: the title stays centred, the icon sits at the edge */
+.dlg-head {
+	position: relative;
+}
+
+.dlg-head h3 {
+	padding: 0 40px;
+}
+
+.dlg-head .icon-btn {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+}
+
 .dlg p {
 	margin: 0 0 12px;
 	text-align: center;
@@ -2274,6 +2289,28 @@ textarea.notes:focus {
 .dlg-btns .btn {
 	flex: 1;
 	padding: 0 14px;
+}
+
+/* Save and Cancel float at the bottom of a dialog or sheet: what's above scrolls behind them */
+.dlg .dlg-btns,
+.sheet .dlg-btns {
+	position: sticky;
+	z-index: 2;
+	background: var(--surface-solid);
+	padding-top: 12px;
+	margin-top: 4px;
+}
+
+.dlg .dlg-btns {
+	bottom: -18px;
+	margin-bottom: -18px;
+	padding-bottom: 18px;
+}
+
+.sheet .dlg-btns {
+	bottom: calc(-24px - env(safe-area-inset-bottom));
+	margin-bottom: calc(-24px - env(safe-area-inset-bottom));
+	padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
 .dlg-label {

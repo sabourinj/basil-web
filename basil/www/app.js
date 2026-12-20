@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.27';
+	const VERSION = '0.5.28';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -709,6 +709,13 @@
 			requestAnimationFrame(() => scrim.classList.add('open'));
 			if (onOpen) onOpen(box, done);
 		});
+	}
+
+	// A dialog's title; [del] ("Delete barcode") adds the trash icon in its top right, as Edit product
+	// has it: subtle, no words, and the dialog resolves to [act] for it (then confirm before deleting)
+	function dlgTitle(title, del, act = 'delete')
+	{
+		return `<div class="dlg-head"><h3>${title}</h3>${del ? `<button type="button" class="icon-btn danger" data-dlg="${act}" title="${esc(del)}" aria-label="${esc(del)}">${icon('trash')}</button>` : ''}</div>`;
 	}
 
 	// Yes/no. Resolves true for the OK button.
@@ -1618,7 +1625,7 @@
 		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, uploadUserfile, choosePhoto, viewPhoto,
-		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, confirmDialog, pickDialog, numberDialog, dateDialog,
+		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu
 	});
 
