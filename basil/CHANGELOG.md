@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.45
+
+- Stock: leftovers have their own Leftovers group, first among the group cards with the takeout box icon, instead of falling under their product group or Ungrouped. Being a leftover wins over any product group, on Basil Server and on grocy. A leftover's card says Leftovers where it named the group, and the Shop list puts any leftover under a Leftovers heading at the top.
+
 ## 0.5.44
 
 - Custom lists: adding or changing an item puts the fields a barcode is scanned into at the top of the form, so you can scan straight away. The rest follow in the list's own order.

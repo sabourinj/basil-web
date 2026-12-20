@@ -22,16 +22,17 @@
 		const hasNotes = list && B.htmlToText(list.description);
 
 		const groups = new Map();
+		const LEFT = '\u0000';
 		for (const it of open.concat(done))
 		{
 			const p = it.product_id ? d.productsById.get(String(it.product_id)) : null;
-			const g = p && grp(p.product_group_id);
-			const key = g ? g.name : '';
+			// A leftover is listed under Leftovers, ahead of the product groups
+			const key = !p ? '' : B.flagged(p, 'leftover') ? LEFT : (grp(p.product_group_id) || {}).name || '';
 			if (!groups.has(key)) groups.set(key, []);
 			groups.get(key).push(it);
 		}
 		const anyGroup = [...groups.keys()].some(Boolean);
-		const sortedGroups = [...groups.entries()].sort((a, b) => (!a[0] ? 1 : !b[0] ? -1 : a[0].localeCompare(b[0])));
+		const sortedGroups = [...groups.entries()].sort((a, b) => (a[0] === LEFT ? -1 : b[0] === LEFT ? 1 : !a[0] ? 1 : !b[0] ? -1 : a[0].localeCompare(b[0])));
 
 		const listPicker = d.lists.length > 1
 			? `<select class="chip" data-act-change="list" aria-label="Shopping list">${d.lists.map((l) => `<option value="${l.id}" ${l.id == S.ui.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`
@@ -59,7 +60,7 @@
 				${links() ? `<a class="chip" href="${U('/shoppinglist?list=' + S.ui.listId)}">${icon('external')}Open in Grocy</a>` : ''}
 			</div>
 			${items.length ? sortedGroups.map(([name, its]) => `
-				${anyGroup ? `<div class="section-label">${esc(name || 'Other')}</div>` : ''}
+				${anyGroup ? `<div class="section-label">${esc(name === LEFT ? 'Leftovers' : name || 'Other')}</div>` : ''}
 				<div class="grid">${its.map(shopItem).join('')}</div>`).join('')
 				: `<div class="empty">${icon('cart')}<b>Your shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}` : ''}
 

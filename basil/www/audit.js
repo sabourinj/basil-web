@@ -33,7 +33,7 @@
 				cards.push({ r, p: r.p, locId: String(l.id), amount: l.amount, due: first && B.realDate(first.best_before_date) ? first.best_before_date : null, bought, whole: r.locs.length === 1 });
 			}
 		}
-		const scope = [S.ui.loc !== 'all' && (loc(S.ui.loc) || {}).name, S.ui.group !== 'all' && (S.ui.group === 'none' ? 'Ungrouped' : (grp(S.ui.group) || {}).name),
+		const scope = [S.ui.loc !== 'all' && (loc(S.ui.loc) || {}).name, S.ui.group !== 'all' && B.groupLabel(String(S.ui.group)),
 			S.ui.q.trim() && `“${S.ui.q.trim()}”`, S.ui.onlyLow && 'Low stock'].filter(Boolean).join(' · ');
 		A = { cards: shuffle(cards), pos: 0, gone: [], keep: new Set(), scope, stage: 'swipe', applied: false };
 		const el = document.createElement('div');

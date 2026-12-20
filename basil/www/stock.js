@@ -5,7 +5,7 @@
 	const { C, S, links, U, NEVER, get, post, put, del, esc, $, nf, byName, debounce, icon, groupIcon, thumb, iso, parseDay, today, addDays, daysUntil, fmtDay,
 		loc, grp, qu, amountText, loadStock, refresh, dueInfo, productRows, matchesQuery, realDate, stripHtml, putEntry, topbar, renderView,
 		openSheet, closeSheet, toast, actions, prefs, setPref, labels, printEntry, printProduct, confirmDialog, pickDialog, dialog, dateDialog,
-		productPictureUrl, viewPhoto, choosePhoto, setProductPicture, qrSvg, buzz, flag } = B;
+		productPictureUrl, viewPhoto, choosePhoto, setProductPicture, qrSvg, buzz, flag, LEFTOVERS, UNGROUPED, groupKey, groupLabel } = B;
 
 	const SORTS = [
 		{ id: 'smart', label: 'Needs attention' },
@@ -15,7 +15,6 @@
 	];
 	const isFreezer = (l) => l && l.is_freezer == 1;
 	const locIcon = (l) => icon(isFreezer(l) ? 'snow' : 'pin');
-	const UNGROUPED = 'none';
 
 	// ---------------------------------------------------------------- Stock view
 
@@ -46,7 +45,7 @@
 		return rows.filter((r) =>
 		{
 			if (skip !== 'loc' && S.ui.loc !== 'all' && !rowLocs(r).includes(S.ui.loc)) return false;
-			if (skip !== 'group' && S.ui.group !== 'all' && (S.ui.group === UNGROUPED ? !!r.p.product_group_id : r.p.product_group_id != S.ui.group)) return false;
+			if (skip !== 'group' && S.ui.group !== 'all' && groupKey(r.p) !== String(S.ui.group)) return false;
 			if (S.ui.onlyLow && !r.low) return false;
 			if (S.ui.onlyDue && !(r.amount > 0 && r.due && r.due.level !== 'ok')) return false;
 			return S.ui.showAll || S.ui.onlyLow || r.amount > 0;
@@ -91,12 +90,15 @@
 		const forLocs = scoped(matching, 'loc');
 		const locs = S.data.locations.filter((l) => S.ui.loc === String(l.id) || forLocs.some((r) => rowLocs(r).includes(String(l.id))));
 		const forGroups = scoped(matching, 'group');
-		const groups = S.data.groups.filter((g) => S.ui.group == g.id || forGroups.some((r) => r.p.product_group_id == g.id));
-		const ungrouped = forGroups.some((r) => !r.p.product_group_id);
+		// A leftover counts under Leftovers, first since it needs eating soon, whatever its product group
+		const inGroup = (key) => forGroups.filter((r) => groupKey(r.p) === key);
+		const shown = (key) => String(S.ui.group) === key || forGroups.some((r) => groupKey(r.p) === key);
+		const groups = S.data.groups.filter((g) => shown(String(g.id)));
 		// Each group's icon is guessed from its name, as on Android
 		const groupTiles = [{ id: 'all', name: 'All groups', ic: icon('archive'), rows: forGroups }]
-			.concat(groups.map((g) => ({ id: String(g.id), name: g.name, ic: groupIcon(g.name), rows: forGroups.filter((r) => r.p.product_group_id == g.id) })))
-			.concat(ungrouped || S.ui.group === UNGROUPED ? [{ id: UNGROUPED, name: 'Ungrouped', ic: groupIcon(''), rows: forGroups.filter((r) => !r.p.product_group_id) }] : []);
+			.concat(shown(LEFTOVERS) ? [{ id: LEFTOVERS, name: 'Leftovers', ic: icon('takeout'), rows: inGroup(LEFTOVERS) }] : [])
+			.concat(groups.map((g) => ({ id: String(g.id), name: g.name, ic: groupIcon(g.name), rows: inGroup(String(g.id)) })))
+			.concat(shown(UNGROUPED) ? [{ id: UNGROUPED, name: 'Ungrouped', ic: groupIcon(''), rows: inGroup(UNGROUPED) }] : []);
 		const tile = (t) =>
 		{
 			const low = t.rows.filter((r) => r.low).length;
@@ -151,7 +153,7 @@
 	function productCard(r)
 	{
 		const p = r.p;
-		const meta = [r.amount > 0 ? r.locSummary : (loc(p.location_id) || {}).name, (grp(p.product_group_id) || {}).name || 'Ungrouped'].filter(Boolean).join(' • ');
+		const meta = [r.amount > 0 ? r.locSummary : (loc(p.location_id) || {}).name, groupLabel(groupKey(p))].filter(Boolean).join(' • ');
 		const cls = r.dnb || r.amount <= 0 ? 'bad' : r.low ? 'warn' : '';
 		const bar = r.amount > 0 && r.due && r.due.frac != null;
 		return `

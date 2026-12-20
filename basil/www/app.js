@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.44';
+	const VERSION = '0.5.45';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1012,6 +1012,11 @@
 	const FLAG_COLUMNS = ['leftover', 'do_not_buy'];
 	const FIELD_COLUMNS = ['parent_product', 'bulk'];
 	const flagged = (row, name) => (row && (FLAG_COLUMNS.includes(name) || FIELD_COLUMNS.includes(name)) && name in row ? truthy(row[name]) : truthy(ufv(row, name)));
+	// Where a product is grouped in lists: a leftover goes under Leftovers whatever its product group says,
+	// then its product group, else Ungrouped. Keys are a group's id as a string, LEFTOVERS or UNGROUPED
+	const LEFTOVERS = 'leftovers', UNGROUPED = 'none';
+	const groupKey = (p) => (flagged(p, 'leftover') ? LEFTOVERS : p && p.product_group_id ? String(p.product_group_id) : UNGROUPED);
+	const groupLabel = (key) => (key === LEFTOVERS ? 'Leftovers' : key === UNGROUPED ? 'Ungrouped' : (grp(key) || {}).name || 'Ungrouped');
 	// A product group's due date rule, the same way: a column on Basil Server, a userfield on grocy
 	const groupStrategy = (group) => (group && 'expiration_strategy' in group ? group.expiration_strategy : ufv(group, 'expiration_strategy')) || 'ai_estimate';
 	// Basil Server's columns for what the apps kept in userfields: entity.name
@@ -1740,7 +1745,7 @@
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
-		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, setProductFlag, ensureUserfields,
+		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, choosePhoto, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,

@@ -65,7 +65,9 @@
 		[24, 'Paper Towels', '🧻', 7, 4, 2, 2, 0, 1, '0037000889871'],
 		[25, 'Dish Soap', '🧴', 7, 4, 3, 1, 0, 1, '0037000974195'],
 		[26, 'Cheddar Cheese, Sharp', '🧀', 1, 1, 2, 1, 45, 1, '0021000604739'],
-		[27, 'Lasagna, 4 Cheese', '🍲', 2, 1, 2, 0, 9, 2, '0013800139491']
+		[27, 'Lasagna, 4 Cheese', '🍲', 2, 1, 2, 0, 9, 2, '0013800139491'],
+		// A leftover, as the Scan screen's Leftovers sheet makes them: no product group, no barcode
+		[28, 'Leftover Chili', '🥘', null, 1, 6, 0, 4, 2, null]
 	];
 	const products = P.map(([id, name, emoji, g, l, q, min, due, dueType]) => ({
 		id, name, _emoji: emoji, product_group_id: g, location_id: l, qu_id_stock: q, qu_id_purchase: q,
@@ -85,7 +87,7 @@
 		[14, 2, 1, 3, 0], [15, 1, -2, 1, 1], [16, 3, 4, 1, 0], [17, 1, 2, 1, 0],
 		[18, 2, 400, 3, 1], [19, 3, 380, 3, 0], [20, 1, 500, 3, 0], [21, 1, 200, 3, 1],
 		[22, 2, 1, 1, 0], [23, 1, null, 4, 0], [24, 4, null, 4, 0], [25, 1, null, 4, 1],
-		[26, 1, 25, 1, 0], [27, 1, 9, 1, 0]
+		[26, 1, 25, 1, 0], [27, 1, 9, 1, 0], [28, 1, 3, 1, 0]
 	].map(([product_id, amount, dueIn, location_id, open]) => ({
 		id: nextEntry++, stock_id: 'demo' + nextEntry, product_id, amount, location_id, open,
 		best_before_date: dueIn === null ? NEVER : day(dueIn), purchased_date: day(-10 - (product_id % 7)), price: null
@@ -155,7 +157,7 @@
 
 	// Barcodes, as Grocy keeps them
 	let nextBarcode = 1;
-	const product_barcodes = P.map((p) => ({ id: nextBarcode++, product_id: p[0], barcode: p[9], amount: null, qu_id: null, note: '' }));
+	const product_barcodes = P.filter((p) => p[9]).map((p) => ({ id: nextBarcode++, product_id: p[0], barcode: p[9], amount: null, qu_id: null, note: '' }));
 	// A multipack: 6 cans of crushed tomatoes
 	product_barcodes.push({ id: nextBarcode++, product_id: 20, barcode: '0024000163046', amount: 6, qu_id: null, note: '6-pack' });
 
@@ -164,6 +166,7 @@
 	const userfields = [];
 	const ufValues = new Map();
 	ufValues.set('products:25', { do_not_buy: '1' });
+	ufValues.set('products:28', { leftover: '1' });
 	ufValues.set('product_groups:5', { expiration_strategy: 'ai_estimate' });
 
 	// Custom entities: lists of the household's own, with their fields and items
