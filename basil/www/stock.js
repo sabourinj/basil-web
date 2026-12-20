@@ -369,7 +369,7 @@
 			if (kind === 'p-add')
 			{
 				if (row && row.dnb && !await confirmDialog({ icon: 'alert', title: 'Do Not Buy', danger: true, ok: 'Purchase anyway',
-					body: `${p.name} is marked Do Not Buy in Grocy. Purchase 1 ${B.quName(p.qu_id_stock, 1)} anyway?` })) return;
+					body: `${p.name} is marked Do Not Buy. Purchase 1 ${B.quName(p.qu_id_stock, 1)} anyway?` })) return;
 				const due = dueFor(p, lid || p.location_id);
 				const base = { amount: 1, best_before_date: due, transaction_type: 'purchase', location_id: lid };
 				const strip = (o, ...k) => { const x = Object.assign({}, o); k.forEach((n) => delete x[n]); return x; };
@@ -602,7 +602,7 @@
 		['not_check_stock_fulfillment_for_recipes', 'Don’t check stock for recipes', 'Recipes treat it as always there, like salt'],
 		['disable_open', 'Can’t be opened', 'Hides Open for it'],
 		['no_own_stock', 'No stock of its own', 'A parent that only gathers its sub-products'],
-		['hide_on_stock_overview', 'Hide on Stock', 'Grocy’s stock overview leaves it out'],
+		['hide_on_stock_overview', 'Hide on Stock', 'Left out of the stock overview'],
 		['active', 'Active', 'Inactive products are hidden everywhere'],
 		// Basil Server's own column (product_fields); grocy keeps it in a custom field
 		['bulk', 'Bulk', 'Shows on Basil Bulk’s touch panel']
@@ -897,7 +897,7 @@
 	async function deleteProduct(id)
 	{
 		const p = S.data.productsById.get(String(id));
-		if (!await confirmDialog({ icon: 'trash', danger: true, title: `Delete ${p.name}?`, ok: 'Delete', body: "This removes the product and all its stock from Grocy. It can't be undone." })) return;
+		if (!await confirmDialog({ icon: 'trash', danger: true, title: `Delete ${p.name}?`, ok: 'Delete', body: "This removes the product and all its stock. It can't be undone." })) return;
 		try
 		{
 			await del(`/objects/products/${id}`);
@@ -946,7 +946,7 @@
 		}
 		catch (e)
 		{
-			toast(e.status === 400 || /not.*found|no product/i.test(e.message) ? `Nothing in Grocy has barcode ${code}.` : e.message, { error: true });
+			toast(e.status === 400 || /not.*found|no product/i.test(e.message) ? `No product has barcode ${code}.` : e.message, { error: true });
 		}
 	}
 

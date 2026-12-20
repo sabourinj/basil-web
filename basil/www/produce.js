@@ -177,7 +177,7 @@
 				if (h && (!consume || h.amount > 0)) mine.push(rowHtml(it, organic, h));
 			}
 		}
-		if (mine.length) parts.push(`<div class="sugg-h">In Grocy</div>` + mine.slice(0, 60).join(''));
+		if (mine.length) parts.push(`<div class="sugg-h">Yours</div>` + mine.slice(0, 60).join(''));
 		if (!consume) parts.push(`<div class="sugg-h">Everything</div>` + hits.slice(0, 150).map((it) => rowHtml(it, organicQ, null)).join(''));
 		if (!mine.length && (consume || !hits.length))
 		{
@@ -215,7 +215,7 @@
 				<button class="round" data-act="pr-step" data-n="1" ${st.count >= max ? 'disabled' : ''}>${icon('plus')}</button></div>
 			<div class="chips center">${[1, 2, 3, 4, 5, 6, 8, 10, 12].filter((n) => n <= max).map((n) => `<button class="chip ${n === st.count ? 'on' : ''}" data-act="pr-set" data-n="${n}">${n}</button>`).join('')}</div>` : ''}
 			<button class="btn primary block" data-act="pr-go" style="margin-top:14px">${esc(label)}</button>
-			${st.mode === 'purchase' && !h ? '<p class="faint" style="text-align:center">New Grocy product will be added.</p>' : ''}`;
+			${st.mode === 'purchase' && !h ? '<p class="faint" style="text-align:center">A new product will be added.</p>' : ''}`;
 	}
 
 	// The emoji, drawn on a white square, as a new product's picture
@@ -282,13 +282,13 @@
 		const h = inGrocy().get(code);
 		if (!h && st.mode !== 'purchase')
 		{
-			toast(`${name} isn't in Grocy yet. Buy it first, in Purchase.`, { error: true });
+			toast(`${name} isn't a product yet. Buy it first, in Purchase.`, { error: true });
 			return;
 		}
 		let newly = false;
 		if (!h)
 		{
-			toast(`Adding ${name} to Grocy…`);
+			toast(`Adding ${name} as a product…`);
 			try
 			{
 				const made = await ensureProduct(it, st.organic);

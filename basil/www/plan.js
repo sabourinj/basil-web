@@ -364,7 +364,7 @@
 				<b>Yesterday · not marked done</b>
 				${yesterday.map((m) => `<div class="row"><span>${esc(entryInfo(m).title)}</span><button class="btn" data-act="meal-done" data-id="${m.id}">${icon('check')}Done</button></div>`).join('')}
 			</div>` : ''}
-			${!any && !place.size ? `<div class="empty">${icon('utensils')}<div>Nothing planned for ${n === 1 ? 'this day' : `these ${nDays}`}. Plan meals here or in Grocy's meal planner.</div></div>` : ''}
+			${!any && !place.size ? `<div class="empty">${icon('utensils')}<div>Nothing planned for ${n === 1 ? 'this day' : `these ${nDays}`}. Plan meals here.</div></div>` : ''}
 			<div class="week-grid days-${n}" id="week-grid" style="--days:${n}">${days}</div>
 			${S.ui.makeOpen ? '' : ''}`;
 		attachSwipe($('#week-grid'));
@@ -493,7 +493,7 @@
 		}
 		if (r === 'delete')
 		{
-			if (!await confirmDialog({ title: `Delete ${info.title}?`, body: 'It comes off the meal plan in Grocy.', ok: 'Delete', danger: true })) return;
+			if (!await confirmDialog({ title: `Delete ${info.title}?`, body: 'It comes off the meal plan.', ok: 'Delete', danger: true })) return;
 			S.data.mealplan = S.data.mealplan.filter((x) => x.id != id);
 			renderView();
 			try

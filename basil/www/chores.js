@@ -161,7 +161,7 @@
 				return `<div class="section-label">${esc(g.label)} <span class="n">${rows.length}</span></div><div class="grid" style="margin-bottom:18px">${rows.map(choreCard).join('')}</div>`;
 			}).join('')
 			: all.length ? `<div class="empty">${icon('checkCircle')}<b>Nothing is your turn</b><div>Everyone’s chores are under Everyone’s.</div></div>`
-			: `<div class="empty">${icon('home')}<b>No chores in Grocy yet</b><div>Add the jobs that come round again, like watering plants or changing the bed, and Basil shows when each is due.</div></div>`}`;
+			: `<div class="empty">${icon('home')}<b>No chores yet</b><div>Add the jobs that come round again, like watering plants or changing the bed, and Basil shows when each is due.</div></div>`}`;
 	}
 
 	// By person: everyone who takes turns at something, each with what's late, due today and coming up
@@ -501,7 +501,7 @@
 	async function deleteChore(id)
 	{
 		const d = defOf(id);
-		if (!d || !await confirmDialog({ title: `Delete ${d.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: 'The chore and the record of when it was done go from Grocy.' })) return;
+		if (!d || !await confirmDialog({ title: `Delete ${d.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: 'The chore and the record of when it was done are deleted.' })) return;
 		try
 		{
 			await del(`/objects/chores/${id}`);

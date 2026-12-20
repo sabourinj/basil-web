@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.26
+
+- **Basil stops saying Grocy where it means your server.** Toasts, dialogs, empty states and errors ("Added to
+  Grocy shopping list", "No recipes in Grocy yet", "Remove from Grocy?", "Basil can't reach Grocy" and the
+  like) name no server now, and connecting to Basil Server says "Found Basil Server" with its version. Links into
+  grocy's own pages, shown only on a grocy server, still say Grocy.
+
 ## 0.5.25
 
 - **Shared chores stand apart in By person.** Chores nobody in particular is assigned to come last, below a

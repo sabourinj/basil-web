@@ -178,7 +178,7 @@
 		for (let i = B.pages.length - 1; i >= 0; i--) if (B.pages[i].entity) B.pages.splice(i, 1);
 		for (const e of S.data.entities)
 		{
-			B.pages.push({ entity: true, id: pageId(e), label: e.caption || e.name, icon: 'note', sub: e.description || 'Your own list in Grocy', menu: e.show_in_sidebar_menu == 1, view: renderEntity });
+			B.pages.push({ entity: true, id: pageId(e), label: e.caption || e.name, icon: 'note', sub: e.description || 'Your own list', menu: e.show_in_sidebar_menu == 1, view: renderEntity });
 		}
 		B.pages.push({ entity: true, id: 'entities', label: 'Custom entities', icon: 'db', menu: false, view: renderManage,
 			sub: S.data.entities.length ? 'Add lists of your own, or change their fields' : 'Lists of your own, with the fields you choose' });
@@ -537,7 +537,7 @@
 	{
 		const e = entityOf(entityId);
 		const it = (S.data.entityItems.get(String(entityId)) || []).find((x) => x.id == id);
-		if (!e || !it || !await confirmDialog({ title: `Delete ${titleOf(e, it)}?`, danger: true, ok: 'Delete', icon: 'trash', body: `It goes from ${e.caption || e.name} in Grocy.` })) return;
+		if (!e || !it || !await confirmDialog({ title: `Delete ${titleOf(e, it)}?`, danger: true, ok: 'Delete', icon: 'trash', body: `It goes from ${e.caption || e.name}.` })) return;
 		try
 		{
 			await del(`/objects/userobjects/${id}`);
@@ -575,7 +575,7 @@
 	{
 		v.innerHTML = `
 			${topbar('Custom entities', links() ? `<a class="icon-btn" href="${U('/userentities')}" title="Custom entities in Grocy">${icon('external')}</a>` : '')}
-			<p class="muted" style="margin:-6px 0 12px">Lists of your own in Grocy, like warranties, paint colors or plants, each with the fields you choose.</p>
+			<p class="muted" style="margin:-6px 0 12px">Lists of your own, like warranties, paint colors or plants, each with the fields you choose.</p>
 			<div class="scroller" style="margin-bottom:12px"><button class="chip" data-act="entity-edit" data-id="">${icon('plus')}Add custom entity</button></div>
 			${S.data.entities.length ? `<div class="grid">${S.data.entities.map((e) =>
 			{
@@ -588,7 +588,7 @@
 					<button class="icon-btn" data-act="entity-edit" data-id="${e.id}" title="Change">${icon('pencil')}</button>
 				</a>`;
 			}).join('')}</div>`
-			: `<div class="empty">${icon('db')}<b>No custom entities yet</b><div>Add one for anything Grocy doesn’t track, then give it fields.</div></div>`}`;
+			: `<div class="empty">${icon('db')}<b>No custom entities yet</b><div>Add one for anything Basil doesn’t track, then give it fields.</div></div>`}`;
 	}
 
 	const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s]/g, '').trim().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 40);
@@ -608,12 +608,12 @@
 				<div class="grab"></div>
 				<div class="edit-head">
 					<span class="thumb lg emoji">${icon('db')}</span>
-					<div><h2 style="margin:0">${e ? 'Change ' + esc(e.caption || e.name) : 'Add custom entity'}</h2><div class="muted">${e ? 'Its name, and the fields each item has' : 'A list of your own in Grocy'}</div></div>
+					<div><h2 style="margin:0">${e ? 'Change ' + esc(e.caption || e.name) : 'Add custom entity'}</h2><div class="muted">${e ? 'Its name, and the fields each item has' : 'A list of your own'}</div></div>
 					${e ? `<button class="icon-btn danger" data-act="entity-delete" data-id="${e.id}" title="Delete">${icon('trash')}</button>` : ''}
 				</div>
-				<div class="field"><label>Name</label><input data-f="caption" value="${esc(st.caption)}" maxlength="100" placeholder="Warranties"><small class="faint">${e ? `Grocy knows it as ${esc(e.name)}` : 'Grocy also gives it a short name from this, which can’t change later'}</small></div>
+				<div class="field"><label>Name</label><input data-f="caption" value="${esc(st.caption)}" maxlength="100" placeholder="Warranties"><small class="faint">${e ? `Its short name is ${esc(e.name)}` : 'It also gets a short name from this, which can’t change later'}</small></div>
 				<div class="field"><label>Description</label><input data-f="description" value="${esc(st.description)}" maxlength="200" placeholder="What goes in it"></div>
-				<label class="switch"><input type="checkbox" data-f="menu" ${st.menu ? 'checked' : ''}><span>In the side menu<small>Grocy’s and Basil’s; it’s always under More</small></span></label>
+				<label class="switch"><input type="checkbox" data-f="menu" ${st.menu ? 'checked' : ''}><span>In the side menu<small>It’s always under More too</small></span></label>
 				${e ? `<label class="dlg-label">Fields</label>
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
@@ -667,7 +667,7 @@
 		const e = entityOf(id);
 		if (!e) return;
 		const items = await loadItems(e).catch(() => cachedItems(e) || []);
-		if (!await confirmDialog({ title: `Delete ${e.caption || e.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: `${items.length ? `Its ${items.length} item${items.length === 1 ? '' : 's'} and fields go` : 'Its fields go'} from Grocy too. This can’t be undone.` })) return;
+		if (!await confirmDialog({ title: `Delete ${e.caption || e.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: `${items.length ? `Its ${items.length} item${items.length === 1 ? '' : 's'} and fields go` : 'Its fields go'} too. This can’t be undone.` })) return;
 		try
 		{
 			for (const it of items) await del(`/objects/userobjects/${it.id}`);

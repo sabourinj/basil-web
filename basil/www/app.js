@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.25';
+	const VERSION = '0.5.26';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1479,7 +1479,7 @@
 				<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
 				<h1 class="page-title">${esc(title || '')}</h1>
 				${extra || ''}
-				<button class="icon-btn" data-act="refresh" title="Sync with Grocy">${icon('refresh')}</button>
+				<button class="icon-btn" data-act="refresh" title="Refresh">${icon('refresh')}</button>
 				<button class="icon-btn" data-act="settings" title="Settings">${icon('settings')}</button>
 			</header>`;
 	}
@@ -1689,10 +1689,10 @@
 			<div style="min-height:100vh;display:grid;place-items:center;padding:20px">
 				<div class="card" style="width:min(480px,100%);padding:28px">
 					<div class="brand" style="margin-bottom:10px;--logo-h:36px">${brandMark()}</div>
-					<p style="color:var(--danger);font-weight:700;margin:0 0 8px">${refused ? 'Grocy refused the API key.' : "Basil can't reach Grocy."}</p>
+					<p style="color:var(--danger);font-weight:700;margin:0 0 8px">${refused ? 'The server refused the API key.' : "Basil can't reach its server."}</p>
 					<p class="muted" style="margin:0 0 16px">${refused
 						? 'Check <b>Grocy API key</b> in the Basil add-on’s Configuration tab.'
-						: 'Check <b>Grocy URL</b> in the Basil add-on’s Configuration tab, and that the Grocy add-on has a port set under <b>Network</b>.'}</p>
+						: 'Check <b>Grocy URL</b> in the Basil add-on’s Configuration tab. For the Grocy add-on, also check that it has a port set under <b>Network</b>.'}</p>
 					<p class="faint" style="margin:0 0 16px;font-size:13px">${esc(e.message)}</p>
 					<button class="btn primary block" data-act="retry">Try again</button>
 				</div>
@@ -1770,7 +1770,7 @@
 		}
 		catch (e)
 		{
-			return renderSignIn(e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and Basil's Grocy URL."
+			return renderSignIn(e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Grocy URL option."
 				: e.message, username);
 		}
 		try { await loadRemoteConfig(); }
@@ -1860,9 +1860,9 @@
 		text = String(text || '').trim();
 		if (!text) throw new Error('Empty QR code scanned.');
 		const parts = text.split('|');
-		if (parts.length !== 2) throw new Error('Not a Grocy API QR code. In Grocy, open Manage API keys and tap the QR code button.');
+		if (parts.length !== 2) throw new Error('Not an API key QR code. Show one on Basil Server’s admin page (or in Grocy’s Manage API keys).');
 		const [url, key] = parts.map((x) => x.trim());
-		if (!key || /\s/.test(key)) throw new Error('Grocy API key in QR code looks invalid. Try regenerating the key in Grocy.');
+		if (!key || /\s/.test(key)) throw new Error('The API key in this QR code looks invalid. Try creating a new key.');
 		try { if (!/^https?:$/.test(new URL(url).protocol)) throw new Error('not http'); }
 		catch (e) { throw new Error('Invalid server URL in QR code: ' + url); }
 		return { url, key };
@@ -1880,7 +1880,7 @@
 				connect();
 			}
 			catch (e) { renderConnect(e.message); }
-		}, { title: 'Scan the API key', hint: 'In Grocy: Manage API keys, then the QR code button' });
+		}, { title: 'Scan the API key', hint: 'Show the API key’s QR code on Basil Server’s admin page (or in Grocy’s Manage API keys)' });
 	}
 
 	async function connect()
@@ -1898,7 +1898,7 @@
 		}
 		C.serverUrl = url.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 		C.apiKey = key;
-		if ((!C.apiBase && !C.serverUrl) || !C.apiKey) return renderConnect(C.apiBase ? 'Enter an API key.' : 'Enter the Grocy URL and an API key.');
+		if ((!C.apiBase && !C.serverUrl) || !C.apiKey) return renderConnect(C.apiBase ? 'Enter an API key.' : 'Enter the server URL and an API key.');
 		setServer();
 		try
 		{
@@ -1906,14 +1906,14 @@
 			localStorage.setItem(STORE_KEY, JSON.stringify({ serverUrl: C.serverUrl, apiKey: C.apiKey }));
 			const [info, products, locations] = await Promise.all([get('/system/info').catch(() => null), get('/objects/products').catch(() => []), get('/objects/locations').catch(() => [])]);
 			await start();
-			const version = info && info.grocy_version ? info.grocy_version.Version : '';
-			toast(`Found Grocy ${version} · ${products.length} products · ${locations.length} locations`.replace('  ', ' '));
+			const version = C.basilServer && info && info.server ? info.server.version || '' : info && info.grocy_version ? info.grocy_version.Version : '';
+			toast(`Found ${C.basilServer ? 'Basil Server' : 'Grocy'} ${version} · ${products.length} products · ${locations.length} locations`.replace('  ', ' '));
 		}
 		catch (e)
 		{
 			renderConnect(e instanceof TypeError
-				? `Couldn't reach Grocy at ${C.serverUrl || API}. Check the address, that Grocy's port is open, and that both use http or both https.`
-				: `Grocy answered but refused: ${e.message}. Check the API key.`);
+				? `Couldn't reach a server at ${C.serverUrl || API}. Check the address, that the server's port is open, and that both use http or both https.`
+				: `The server answered but refused: ${e.message}. Check the API key.`);
 		}
 	}
 
@@ -1964,7 +1964,7 @@
 			{
 				if (e.status === 401) forgetSession();
 				renderSignIn(e.status === 401 ? ''
-					: e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and Basil's Grocy URL." : `The server refused: ${e.message}`);
+					: e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Grocy URL option." : `The server refused: ${e.message}`);
 			});
 		}
 		else if (STANDALONE && !((C.serverUrl || C.apiBase) && C.apiKey))

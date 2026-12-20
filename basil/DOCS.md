@@ -133,9 +133,9 @@ ideas, what's in stock.
 
 ## Troubleshooting
 
-* **"Basil can't reach Grocy"**: check the Grocy URL, and that the Grocy add-on is running and
+* **"Basil can't reach its server"**: check the Grocy URL option, and that the server's add-on is running and
   has a port set (step 1). The add-on's **Log** tab shows the address it's using.
-* **"Grocy refused the API key"**: create a new key (step 3) and paste it again.
+* **"The server refused the API key"**: create a new key (step 3) and paste it again.
 * **Signing in on the direct port fails**: Basil says whether the server refused the username and password or
   something after it. The users are the server's own (Basil Server's admin page, or grocy's), not Home
   Assistant's; both start with `admin` / `admin`. With grocy, the add-on's **Log** tab shows grocy's answer to

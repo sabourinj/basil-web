@@ -62,7 +62,7 @@
 			${items.length ? sortedGroups.map(([name, its]) => `
 				${anyGroup ? `<div class="section-label">${esc(name || 'Other')}</div>` : ''}
 				<div class="grid">${its.map(shopItem).join('')}</div>`).join('')
-				: `<div class="empty">${icon('cart')}<b>Your Grocy shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}` : ''}
+				: `<div class="empty">${icon('cart')}<b>Your shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}` : ''}
 
 			<button class="collapsible-head" data-act="toggle-low">${icon('alert', lowRows.length ? '' : 'faint')}Low stock <span class="count-pill">${lowRows.length}</span><span class="act">${S.ui.lowOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.lowOpen ? 'chevU' : 'chevD')}</span></button>
 			${S.ui.lowOpen ? (lowRows.length ? `<div class="grid">${lowRows.map((r) => `
@@ -173,7 +173,7 @@
 		{
 			await addToList(productId, amount);
 			const p = S.data.productsById.get(String(productId));
-			toast(`Added ${p ? p.name : 'item'} to Grocy shopping list`);
+			toast(`Added ${p ? p.name : 'item'} to the shopping list`);
 			await loadShop();
 			renderView();
 			renderNav();
@@ -241,7 +241,7 @@
 		let text = original;
 		const r = await dialog(`
 			<h3>${original ? 'Edit notes' : 'Add notes'}</h3>
-			<p class="faint">Saved to ${esc(listName())} in Grocy</p>
+			<p class="faint">Saved to ${esc(listName())}</p>
 			<textarea class="notes" rows="7" maxlength="5000" placeholder="Store hours, coupons, who's buying what…">${esc(original)}</textarea>
 			${original ? `<button class="btn ghost danger" data-dlg="clear">${icon('trash')}Clear notes</button>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok" disabled>Save</button></div>`, (box) =>
@@ -252,7 +252,7 @@
 		});
 		if (r === 'clear')
 		{
-			if (!await confirmDialog({ title: 'Clear the notes?', danger: true, ok: 'Clear', body: `This empties the Notes on ${listName()} in Grocy. It can't be undone.` })) return;
+			if (!await confirmDialog({ title: 'Clear the notes?', danger: true, ok: 'Clear', body: `This empties the Notes on ${listName()}. It can't be undone.` })) return;
 			text = '';
 		}
 		else if (r !== 'ok') return;
@@ -261,7 +261,7 @@
 			const html = B.textToHtml(text);
 			await put(`/objects/shopping_lists/${list.id}`, { description: html });
 			list.description = html;
-			toast('Notes saved to Grocy');
+			toast('Notes saved');
 			renderView();
 		}
 		catch (e)
@@ -277,7 +277,7 @@
 		const sheet = openSheet(`
 			<div class="grab"></div>
 			<h2>Add to shopping list</h2>
-			<p class="muted" style="margin-top:-6px">A product from Grocy${prefs.produce ? ', produce,' : ''} or a note</p>
+			<p class="muted" style="margin-top:-6px">A product${prefs.produce ? ', produce,' : ''} or a note</p>
 			<div class="add-row">
 				<label class="search">${icon('search')}<input id="add-q" autocomplete="off" placeholder="Paper towels or olive oil"><button class="icon-btn" data-act="add-clear" title="Clear" hidden>${icon('x')}</button></label>
 				${prefs.produce ? `<button class="btn produce-btn" data-act="add-produce" title="Produce without a barcode">${icon('pepper')}</button>` : ''}
@@ -300,7 +300,7 @@
 			const hits = term ? B.rankProducts(term, S.data.rows.map((r) => r.p)) : [];
 			sheet._exact = exact;
 			$('[data-act="add-clear"]', sheet).hidden = !raw;
-			$('#add-hint', sheet).textContent = exact ? 'The Grocy product: it comes off the list once it’s bought' : raw ? 'Goes on the list as a note' : '';
+			$('#add-hint', sheet).textContent = exact ? 'A product: it comes off the list once it’s bought' : raw ? 'Goes on the list as a note' : '';
 			$('#add-suggest', sheet).innerHTML = exact && hits.length === 1 ? '' : hits.map((p) =>
 			{
 				const r = S.data.rowsById.get(String(p.id));
@@ -332,7 +332,7 @@
 		try
 		{
 			await post('/objects/shopping_list', { product_id: null, note, amount: Math.max(0.1, Math.min(10000, amount)), shopping_list_id: listId(), done: 0 });
-			toast(`Added "${note}" to Grocy shopping list`);
+			toast(`Added "${note}" to the shopping list`);
 			await loadShop();
 			renderView();
 			renderNav();

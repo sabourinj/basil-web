@@ -55,7 +55,7 @@
 	async function createProduct(fields)
 	{
 		const loc = fields.location_id || (S.data.locations[0] || {}).id;
-		if (!loc) throw new Error('Add a location in Grocy first, then try again.');
+		if (!loc) throw new Error('Add a location in Settings first, then try again.');
 		const qu = fields.qu_id || unitFor('item');
 		const body = Object.assign({ location_id: loc, qu_id_purchase: qu, qu_id_stock: qu, min_stock_amount: 0 }, fields);
 		delete body.qu_id;

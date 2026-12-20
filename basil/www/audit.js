@@ -94,7 +94,7 @@
 			</header>`;
 		if (!n)
 		{
-			el.innerHTML = head + `<div class="empty">${icon('cards')}<b>Nothing to audit</b><div>${A.scope ? `Nothing is in stock in ${esc(A.scope)}.` : 'Grocy has nothing in stock yet.'}</div>
+			el.innerHTML = head + `<div class="empty">${icon('cards')}<b>Nothing to audit</b><div>${A.scope ? `Nothing is in stock in ${esc(A.scope)}.` : 'Nothing is in stock yet.'}</div>
 				<div class="empty-btns"><button class="btn primary" data-act="audit-close">Done</button></div></div>`;
 			return;
 		}
@@ -105,12 +105,12 @@
 			const ticked = list.filter((c) => !A.keep.has(c)).length;
 			el.innerHTML = head + `
 				<div class="audit-body">
-					<h2>Remove from Grocy?</h2>
+					<h2>Remove from stock?</h2>
 					<p class="muted">${done ? "That's the whole deck. You swiped these gone; untick anything that's actually still there." : "You swiped these gone so far. Untick anything that's actually still there."}</p>
 					<div class="stack">${list.map((c, i) => `
 						<label class="card check-row"><input type="checkbox" data-review="${i}" ${A.keep.has(c) ? '' : 'checked'}>
 							<span><b>${esc(c.p.name)}</b><small>${esc((loc(c.locId) || {}).name || '')} · ${esc(amountText(c.amount, c.p.qu_id_stock))}</small></span></label>`).join('')}</div>
-					<p class="faint">Each is consumed in Grocy at its location, so it stays in Grocy's history.</p>
+					<p class="faint">Each is consumed at its location, so it stays in the stock history.</p>
 					<div class="dlg-btns">
 						<button class="btn" data-act="audit-back">${done ? 'Back to last card' : 'Keep auditing'}</button>
 						<button class="btn danger" data-act="audit-apply" ${ticked ? '' : 'disabled'}>${A.busy ? '<span class="spinner"></span>' : ''}Remove ${ticked}</button>
@@ -154,7 +154,7 @@
 		if (A.pos >= A.cards.length)
 		{
 			if (goneCount()) A.stage = 'review';
-			else finish(`All ${A.cards.length} still here`, 'Every card was swiped still here, so Grocy already matches the shelves.');
+			else finish(`All ${A.cards.length} still here`, 'Every card was swiped still here, so stock already matches the shelves.');
 		}
 		render();
 	}
@@ -231,8 +231,8 @@
 		A.busy = false;
 		A.applied = true;
 		const kept = A.gone.filter((g) => !g).length + A.keep.size;
-		finish(`Removed ${removed} item${removed === 1 ? '' : 's'} from Grocy`,
-			`Your stock now matches the shelves. ${kept} confirmed still here.` + (failed.length ? ` Grocy didn't take: ${failed.join(', ')}. Check them in Grocy.` : ''));
+		finish(`Removed ${removed} item${removed === 1 ? '' : 's'} from stock`,
+			`Your stock now matches the shelves. ${kept} confirmed still here.` + (failed.length ? ` These didn't go through: ${failed.join(', ')}. Check them in Stock.` : ''));
 		render();
 		await loadStock().catch(() => {});
 		renderView();
@@ -243,7 +243,7 @@
 		if (A && !A.applied && A.stage !== 'done' && goneCount())
 		{
 			const leave = await confirmDialog({ title: 'Leave the audit?', ok: 'Leave', cancel: 'Review them',
-				body: `You've swiped ${goneCount()} gone. Nothing has changed in Grocy yet, and leaving drops them.` });
+				body: `You've swiped ${goneCount()} gone. Nothing has changed in stock yet, and leaving drops them.` });
 			if (!leave) { A.stage = 'review'; render(); return; }
 		}
 		A = null;

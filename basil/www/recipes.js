@@ -111,7 +111,7 @@
 				</div>
 			</button>`).join('')}</div>`
 			: recipes().length ? `<div class="empty">${icon('search')}<div>No recipes match.</div></div>`
-			: `<div class="empty">${icon('book')}<b>No recipes in Grocy yet</b><div>Add one here with its ingredients, and Basil shows when you have everything to cook it.</div></div>`;
+			: `<div class="empty">${icon('book')}<b>No recipes yet</b><div>Add one here with its ingredients, and Basil shows when you have everything to cook it.</div></div>`;
 	}
 
 	// Ingredient names of recipes opened so far, for search
@@ -233,7 +233,7 @@
 		const r = recipeOf(id);
 		if (!r) return;
 		const n = parseFloat(r.desired_servings || r.base_servings) || 1;
-		if (!await confirmDialog({ title: `Cook ${r.name}?`, icon: 'dining', ok: 'Cook it', body: `This takes the ingredients for ${servingsText(n)} out of stock in Grocy.` })) return;
+		if (!await confirmDialog({ title: `Cook ${r.name}?`, icon: 'dining', ok: 'Cook it', body: `This takes the ingredients for ${servingsText(n)} out of stock.` })) return;
 		try
 		{
 			await post(`/recipes/${id}/consume`);
@@ -398,7 +398,7 @@
 	async function deleteRecipe(id)
 	{
 		const r = recipeOf(id);
-		if (!r || !await confirmDialog({ title: `Delete ${r.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: 'The recipe and its ingredients go from Grocy, and it comes off the meal plan. Your stock isn’t touched.' })) return;
+		if (!r || !await confirmDialog({ title: `Delete ${r.name}?`, danger: true, ok: 'Delete', icon: 'trash', body: 'The recipe and its ingredients are deleted, and it comes off the meal plan. Your stock isn’t touched.' })) return;
 		try
 		{
 			await del(`/objects/recipes/${id}`);
@@ -422,7 +422,7 @@
 			await put(`/objects/recipes/${id}`, { picture_file_name: name });
 			const r = recipeOf(id);
 			if (r) { r.picture_file_name = name; delete r._emoji; }
-			toast('Picture saved to Grocy');
+			toast('Picture saved');
 		}
 		catch (e) { return toast("Couldn't save the picture: " + e.message, { error: true }); }
 		const sheet = $('.sheet.open.recipe-edit');
@@ -448,7 +448,7 @@
 		const product = () => S.data.productsById.get(st.productId);
 		const r = await dialog(`
 			<h3>${x ? 'Edit ingredient' : 'Add ingredient'}</h3>
-			<div class="field"><label>Product</label><input data-q autocomplete="off" placeholder="Search Grocy's products" value="${esc(product() ? product().name : '')}"></div>
+			<div class="field"><label>Product</label><input data-q autocomplete="off" placeholder="Search products" value="${esc(product() ? product().name : '')}"></div>
 			<div class="suggest static" data-sugg></div>
 			<div class="field-grid">
 				<div class="field"><label>Amount</label><input data-amount type="number" min="0" step="any" inputmode="decimal" value="${esc(String(Math.round(st.amount * 1000) / 1000))}"></div>

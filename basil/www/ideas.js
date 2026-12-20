@@ -24,7 +24,7 @@
 				<div class="card-head">${icon('sparkle')}<div><b>What can I make?</b><div class="muted">${ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas'}</div></div>
 					<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" data-day="${slot.day}" data-section="${slot.section ? slot.section.id : ''}" ${ai ? '' : 'disabled'}>${I.state === 'loading' ? 'Working…' : 'Suggest'}</button></div>
 				${cookable.length ? `
-				<button class="btn ghost" data-act="make">${S.ui.makeOpen ? 'Hide' : 'Show'} ${cookable.length} Grocy recipe${cookable.length === 1 ? '' : 's'} you can cook from stock</button>
+				<button class="btn ghost" data-act="make">${S.ui.makeOpen ? 'Hide' : 'Show'} ${cookable.length} recipe${cookable.length === 1 ? '' : 's'} you can cook from stock</button>
 				${S.ui.makeOpen ? `<div class="stack">${cookable.map((f) =>
 				{
 					const r = recipe(f.recipe_id);
