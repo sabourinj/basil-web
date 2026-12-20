@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.39
+
+- **Add a product or a note to the meal plan**, as Grocy could, as well as a recipe. Plan has a round **+** button, and each empty meal still to come has a **+ Breakfast** (or Lunch, Dinner…) chip that adds straight to it. Pick **Recipe**, **Product** or **Note**: recipes and products have a quick search with their pictures, products in stock first, and you set the servings or the amount.
+- **A planned product stays linked to it.** It shows the product's picture (tap it to see it bigger) and its amount, and whether it's still in stock: **In stock**, **Only 1 bottle**, or **Out of stock**.
+
 ## 0.5.38
 
 - **Add is a floating + button.** Chores, Recipes, Shop, each custom entity (like Paint colors or Warranties) and the Custom entities page add with a round + in the bottom-right corner, like Stock's, instead of an Add chip among the filters. It's hidden when you can't add there.

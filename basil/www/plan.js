@@ -119,13 +119,29 @@
 		{
 			const p = S.data.productsById.get(String(m.product_id));
 			if (!p) return null;
-			return { title: p.name, sub: amountText(parseFloat(m.product_amount) || 1, m.product_qu_id || p.qu_id_stock), th: thumb(p, 104, 'sm'), path: '' };
+			const path = p.picture_file_name && !window.BasilMockApi ? B.productPictureUrl(p.picture_file_name, 256) : '';
+			return { title: p.name, sub: amountText(parseFloat(m.product_amount) || 1, m.product_qu_id || p.qu_id_stock), th: thumb(p, 104, 'sm'), path, stock: productStock(m, p) };
 		}
 		const note = (m.note || '').trim();
 		if (!note) return null;
 		const pic = ufv(m, 'picture');
 		const path = pic ? '/files/userfiles/' + pic + '?force_serve_as=picture&best_fit_width=256&best_fit_height=256' : '';
 		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions: ufv(m, 'instructions'), ai: flagged(m, 'ai_generated') };
+	}
+
+	// A planned product against what's in stock: enough, only some, or none. Null without Stock access.
+	function productStock(m, p)
+	{
+		if (!B.flag('STOCK') || !S.data.rowsById) return null;
+		const row = S.data.rowsById.get(String(p.id));
+		if (!row) return null;
+		const have = row.amount || 0;
+		if (have <= 0) return { cls: 'red', text: 'Out of stock' };
+		const need = parseFloat(m.product_amount) || 1;
+		// The amount is in the meal's unit; compared only when that's the stock unit
+		const sameUnit = !m.product_qu_id || m.product_qu_id == p.qu_id_stock;
+		if (sameUnit && have < need) return { cls: 'amber', text: 'Only ' + amountText(have, p.qu_id_stock) };
+		return { cls: 'green', text: 'In stock' };
 	}
 
 	function mealCard(m, faded, from)
@@ -135,6 +151,7 @@
 		let chip = '';
 		if (m.done == 1) chip = '<span class="tag green">Done</span>';
 		else if (info.fulfil) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
+		else if (info.stock) chip = `<span class="tag ${info.stock.cls}">${esc(info.stock.text)}</span>`;
 		const open = S.ui.openMeal === m.id;
 		return `
 			<div class="card meal ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
@@ -361,10 +378,13 @@
 				const faded = sectionOver(day, sec);
 				body += `<div class="period" ${drop(sec)}><div class="section-time ${faded ? 'faded' : ''}">${label(sec)}</div>${mine.map((m) => mealCard(m, faded, k)).join('')}${place.get(k) || ''}</div>`;
 			}
+			// The empty meals still to come, each a chip that adds to it
+			const open = drag || diff < 0 ? [] : sections.length ? sections.filter((sec) => upcoming(day, sec) && !es.some((m) => m.section_id == sec.id)) : [null];
+			const adds = open.length ? `<div class="add-slots">${open.map((sec) => `<button class="chip" data-act="plan-add" data-day="${day}" data-section="${sec ? sec.id : ''}" title="Add to ${esc(periodLabel(day + '|' + (sec ? sec.id : '')))}">${icon('plus')}${esc(sec ? sec.name : 'Add')}</button>`).join('')}</div>` : '';
 			return `
 				<div class="daycol ${diff === 0 ? 'today' : ''} ${diff < 0 ? 'faded' : ''}">
 					<div class="day ${body ? '' : 'empty-day'} ${diff === 0 ? 'today' : ''}"><b>${esc(name)}</b><span>${esc(sub)}${body ? '' : ' · Nothing planned'}</span></div>
-					<div class="stack">${body}</div>
+					<div class="stack">${body}${adds}</div>
 				</div>`;
 		}).join('');
 
@@ -382,7 +402,8 @@
 			</div>` : ''}
 			${!any && !place.size ? `<div class="empty">${icon('utensils')}<div>Nothing planned for ${n === 1 ? 'this day' : `these ${nDays}`}. Plan meals here.</div></div>` : ''}
 			<div class="week-grid days-${n}" id="week-grid" style="--days:${n}">${days}</div>
-			${S.ui.makeOpen ? '' : ''}`;
+			${S.ui.makeOpen ? '' : ''}
+			${drag ? '' : `<button class="fab" data-act="plan-add" title="Add to the meal plan" aria-label="Add to the meal plan">${icon('plus')}</button>`}`;
 		attachSwipe($('#week-grid'));
 	}
 
@@ -583,6 +604,168 @@
 		renderView();
 	}
 
+	// ---------------------------------------------------------------- adding to the plan
+
+	// A recipe, a product (linked, so it shows its picture and whether it's in stock) or a note, as Grocy
+	// could. From an empty meal's chip it goes in that meal; from the + button the meal is picked after.
+	const KINDS = [['recipe', 'Recipe', 'book'], ['product', 'Product', 'box'], ['note', 'Note', 'note']];
+	const planRecipes = () => S.data.recipes.filter((r) => !r.type || r.type === 'normal').sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+	function productChoices(q)
+	{
+		const rows = (S.data.rows || []).length ? S.data.rows : (S.data.products || []).map((p) => ({ p, amount: 0 }));
+		const stockOn = B.flag('STOCK');
+		return rows.filter((r) => B.matchesQuery(r, q))
+			// What's in stock first, then by name
+			.sort((a, b) => (stockOn ? (b.amount > 0) - (a.amount > 0) : 0) || a.p.name.localeCompare(b.p.name))
+			.slice(0, 60);
+	}
+
+	function addDialog(slot)
+	{
+		const st = { kind: S.ui.planAddKind || 'recipe', q: '', id: null, n: 1, note: '' };
+		const where = slot ? periodLabel(slot.day + '|' + (slot.section || '')) : '';
+		const stockOn = B.flag('STOCK');
+		const pickedP = () => S.data.productsById.get(String(st.id));
+		const pickedR = () => S.data.recipes.find((r) => r.id == st.id);
+
+		const listHtml = () =>
+		{
+			if (st.kind === 'recipe')
+			{
+				const q = st.q.toLowerCase();
+				const list = planRecipes().filter((r) => (r.name || '').toLowerCase().includes(q));
+				if (!list.length) return `<p class="faint plan-none">${S.data.recipes.length ? 'No recipe matches' : 'No recipes yet'}</p>`;
+				return list.map((r) =>
+				{
+					const f = S.data.fulfillment.find((x) => x.recipe_id == r.id);
+					const sub = f ? (f.missing_products_count > 0 ? `Missing ${f.missing_products_count}` : 'In stock') : '';
+					return `<button class="dlg-item ${st.id == r.id ? 'on' : ''}" data-pick="${r.id}">${recipeThumb(r, 'sm')}<span><b>${esc(r.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+				}).join('');
+			}
+			const list = productChoices(st.q);
+			if (!list.length) return `<p class="faint plan-none">No product matches</p>`;
+			return list.map((r) => `<button class="dlg-item ${st.id == r.p.id ? 'on' : ''} ${stockOn && !(r.amount > 0) ? 'dim' : ''}" data-pick="${r.p.id}">${thumb(r.p, 104, 'sm')}<span><b>${esc(r.p.name)}</b>${stockOn ? `<small>${r.amount > 0 ? esc(amountText(r.amount, r.p.qu_id_stock)) + ' in stock' : 'Out of stock'}</small>` : ''}</span></button>`).join('');
+		};
+
+		const amountHtml = () =>
+		{
+			if (st.kind === 'note' || !st.id) return '';
+			const unit = st.kind === 'recipe' ? (st.n === 1 ? 'serving' : 'servings') : quName(pickedP() && pickedP().qu_id_stock, st.n);
+			return `<div class="plan-amount"><b>${esc(st.kind === 'recipe' ? (pickedR() || {}).name : (pickedP() || {}).name)}</b>
+				<button class="round" data-n="-1" ${st.n > (st.kind === 'recipe' ? 1 : 0.25) ? '' : 'disabled'} aria-label="Less">${icon('minus')}</button>
+				<input type="number" inputmode="decimal" min="0" step="any" data-amount value="${st.n}">
+				<span class="muted">${esc(unit)}</span>
+				<button class="round" data-n="1" aria-label="More">${icon('plus')}</button></div>`;
+		};
+
+		const paneHtml = () => (st.kind === 'note'
+			? `<div class="field"><label>Note</label><textarea data-note rows="3" maxlength="500" placeholder="Eat out, leftovers, pizza night…">${esc(st.note)}</textarea></div>`
+			: `<label class="search plan-search">${icon('search')}<input data-q autocomplete="off" placeholder="${st.kind === 'recipe' ? 'Search recipes' : 'Search products'}" value="${esc(st.q)}"></label>
+				<div class="dlg-list plan-pick" data-list>${listHtml()}</div><div data-amount-box>${amountHtml()}</div>`);
+
+		const valid = () => (st.kind === 'note' ? !!st.note.trim() : !!st.id && st.n > 0);
+
+		return dialog(`
+			<h3>${esc(where ? 'Add to ' + where : 'Add to the meal plan')}</h3>
+			<div class="chips plan-kinds">${KINDS.map(([k, label, ic]) => `<button class="chip" data-kind="${k}">${icon(ic)}${label}</button>`).join('')}</div>
+			<div data-pane></div>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">${slot ? 'Plan it' : 'Next'}</button></div>`, (box) =>
+		{
+			box.classList.add('plan-add');
+			const ok = box.querySelector('[data-dlg="ok"]');
+			const syncOk = () => { ok.disabled = !valid(); };
+			const drawAmount = () => { box.querySelector('[data-amount-box]').innerHTML = amountHtml(); B.hydrateImages(box); syncOk(); };
+			const drawList = () => { box.querySelector('[data-list]').innerHTML = listHtml(); B.hydrateImages(box); };
+			const drawPane = (focus) =>
+			{
+				box.querySelectorAll('[data-kind]').forEach((c) => c.classList.toggle('on', c.dataset.kind === st.kind));
+				box.querySelector('[data-pane]').innerHTML = paneHtml();
+				B.hydrateImages(box);
+				syncOk();
+				const f = box.querySelector('[data-q], [data-note]');
+				// A phone's keyboard would cover the list: focus the search only with a mouse and keyboard
+				if (f && focus && matchMedia('(pointer: fine)').matches) setTimeout(() => f.focus(), 50);
+			};
+			box.addEventListener('click', (e) =>
+			{
+				const k = e.target.closest('[data-kind]'), p = e.target.closest('[data-pick]'), n = e.target.closest('[data-n]');
+				if (k && k.dataset.kind !== st.kind)
+				{
+					Object.assign(st, { kind: k.dataset.kind, q: '', id: null, n: 1 });
+					S.ui.planAddKind = st.kind;
+					drawPane(true);
+				}
+				if (p)
+				{
+					st.id = parseInt(p.dataset.pick, 10);
+					const r = st.kind === 'recipe' && pickedR();
+					st.n = r ? parseFloat(r.desired_servings || r.base_servings) || 1 : 1;
+					box.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', b === p));
+					drawAmount();
+					box.querySelector('[data-amount-box]').scrollIntoView({ block: 'nearest' });
+				}
+				if (n)
+				{
+					const step = st.kind === 'product' && st.n < 1 ? 0.25 : 1;
+					st.n = Math.max(st.kind === 'recipe' ? 1 : 0.25, Math.round((st.n + step * parseInt(n.dataset.n, 10)) * 100) / 100);
+					drawAmount();
+				}
+			});
+			box.addEventListener('input', (e) =>
+			{
+				if (e.target.matches('[data-q]')) { st.q = e.target.value; drawList(); }
+				if (e.target.matches('[data-note]')) { st.note = e.target.value; syncOk(); }
+				if (e.target.matches('[data-amount]')) { st.n = parseFloat(e.target.value.replace(',', '.')) || 0; syncOk(); }
+			});
+			box.addEventListener('keydown', (e) =>
+			{
+				// Enter in the search picks the first match
+				if (e.key === 'Enter' && e.target.matches('[data-q]')) { e.preventDefault(); const first = box.querySelector('[data-pick]'); if (first) first.click(); }
+				if (e.key === 'Enter' && e.target.matches('[data-amount]') && valid()) { e.preventDefault(); ok.click(); }
+			});
+			drawPane(true);
+		}).then((r) =>
+		{
+			if (r !== 'ok' || !valid()) return null;
+			if (st.kind === 'note') return { kind: 'note', title: st.note.trim() };
+			if (st.kind === 'recipe') { const rec = pickedR(); return rec && { kind: 'recipe', id: rec.id, n: st.n, title: rec.name }; }
+			const p = pickedP();
+			return p && { kind: 'product', id: p.id, n: st.n, qu: p.qu_id_stock, title: p.name };
+		});
+	}
+
+	async function planAdd(el)
+	{
+		if (!S.data.sections.length || !S.data.recipes.length) await loadPlan().catch(() => {});
+		const preset = el && el.dataset.day ? { day: el.dataset.day, section: el.dataset.section || '' } : null;
+		const what = await addDialog(preset);
+		if (!what) return;
+		let to = preset;
+		if (!to)
+		{
+			const next = openMeals(1)[0];
+			to = await slotPicker({ title: `Plan ${what.title}`, day: next ? next.day : iso(today()), section: next && next.section ? next.section.id : '', ok: 'Plan it' });
+			if (!to) return;
+		}
+		try
+		{
+			if (what.kind === 'note') await addPlanNote({ day: to.day, section: to.section, title: what.title });
+			else
+			{
+				const body = what.kind === 'recipe'
+					? { day: to.day, type: 'recipe', recipe_id: what.id, recipe_servings: what.n }
+					: { day: to.day, type: 'product', product_id: what.id, product_amount: what.n, product_qu_id: what.qu };
+				if (to.section) body.section_id = parseInt(to.section, 10);
+				await post('/objects/meal_plan', body);
+			}
+			toast(`Planned ${what.title} for ${when(to.day, to.section)}`);
+		}
+		catch (e) { toast('Failed to add to the meal plan: ' + e.message, { error: true }); }
+		await loadPlan().catch(() => {});
+		renderView();
+	}
+
 	// For the leftovers sheet: the two meals that just passed (today's latest two, reaching back to yesterday's last)
 	async function lastMealTitles()
 	{
@@ -623,7 +806,8 @@
 		'meal-done': (el) => mealToggle(el.dataset.id),
 		'meal-menu': (el) => mealMenu(el.dataset.id),
 		'meal-expand': (el) => { S.ui.openMeal = S.ui.openMeal == el.dataset.id ? null : parseInt(el.dataset.id, 10); renderView(); },
-		'lo-plan': (el) => planLeftover(el)
+		'lo-plan': (el) => planLeftover(el),
+		'plan-add': (el) => planAdd(el)
 	});
 
 	B.on('route', (r, prev) =>

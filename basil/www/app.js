@@ -138,7 +138,7 @@
 		'recipe-add': R_EDIT, 'recipe-edit': R_EDIT, 'recipe-save': R_EDIT, 'recipe-photo': R_EDIT, 'ing-edit': R_EDIT,
 		'recipe-cook': R_EDIT, 'recipe-delete': ['recipes', 'manage'],
 		'recipe-plan': M_EDIT, 'meal-done': M_EDIT, 'meal-menu': M_EDIT, 'lo-plan': M_EDIT, 'idea-add': M_EDIT,
-		'idea-confirm': M_EDIT,
+		'idea-confirm': M_EDIT, 'plan-add': M_EDIT,
 		'chore-done': C_EDIT, 'chore-done-at': C_EDIT, 'chore-skip': C_EDIT, 'chore-undo': C_EDIT,
 		'chore-edit': C_MANAGE, 'chore-save': C_MANAGE, 'chore-delete': C_MANAGE,
 		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.38';
+	const VERSION = '0.5.39';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
