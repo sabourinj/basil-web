@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.33
+
+- **A user without Stock access sees the rest of Basil.** On Basil Server, a user with Stock set to None got only
+  "You don't have access to see Stock" on every page, because Basil Web asked for what's in stock while starting
+  up. It now skips that for them, and one part that fails to load no longer keeps the others from showing.
+
 ## 0.5.32
 
 - **Choose where Basil opens.** Tap and hold a menu item to arrange the menu: each row now has a small home

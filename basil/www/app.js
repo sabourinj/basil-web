@@ -178,7 +178,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.32';
+	const VERSION = '0.5.33';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1002,13 +1002,16 @@
 
 	async function loadStock()
 	{
+		// Products, units and locations are for everyone (Shopping and Recipes need them); what's in
+		// stock needs Stock, so a user without it gets none rather than a refusal that stops everything
+		const stockOk = can('stock', 'view');
 		const [products, locations, groups, qus, stock, entries, barcodes, conversions, stores] = await Promise.all([
 			get('/objects/products?query[]=active=1&order=name:asc'),
 			get('/objects/locations?query[]=active=1&order=name:asc'),
 			get('/objects/product_groups?query[]=active=1&order=name:asc'),
 			get('/objects/quantity_units'),
-			get('/stock'),
-			get('/objects/stock'),
+			stockOk ? get('/stock') : [],
+			stockOk ? get('/objects/stock') : [],
 			get('/objects/product_barcodes'),
 			get('/objects/quantity_unit_conversions').catch(() => []),
 			get('/objects/shopping_locations?order=name:asc').catch(() => [])
@@ -1081,8 +1084,10 @@
 			const jobs = [loadStock()];
 			if (flag('SHOPPINGLIST')) jobs.push(loadShop());
 			for (const load of B.loaders) jobs.push(load());
-			await Promise.all(jobs);
+			// One part failing (a module this user can't open, say) doesn't keep the rest from showing
+			const failed = (await Promise.allSettled(jobs)).find((r) => r.status === 'rejected');
 			S.loaded = true;
+			if (failed) throw failed.reason;
 		}
 		catch (e)
 		{
