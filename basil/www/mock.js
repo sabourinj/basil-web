@@ -171,8 +171,8 @@
 
 	// Custom entities: lists of the household's own, with their fields and items
 	const userentities = [
-		{ id: 1, name: 'warranties', caption: 'Warranties', description: 'What’s covered, and until when', show_in_sidebar_menu: 1, icon_css_class: '', code_prefix: 'WR', code_next: 3 },
-		{ id: 2, name: 'paint', caption: 'Paint colors', description: 'For touch-ups', show_in_sidebar_menu: 0, icon_css_class: '', code_prefix: null, code_next: 1 }
+		{ id: 1, name: 'warranties', caption: 'Warranties', description: 'What’s covered, and until when', show_in_sidebar_menu: 1, icon_css_class: '', code_prefix: 'WR', code_next: 3, codes_on_cards: 1 },
+		{ id: 2, name: 'paint', caption: 'Paint colors', description: 'For touch-ups', show_in_sidebar_menu: 0, icon_css_class: '', code_prefix: null, code_next: 1, codes_on_cards: 1 }
 	];
 	const entityField = (entity, name, caption, type, sort, config, required, onLabel) => userfields.push({ id: nextUserfield++, entity: 'userentity-' + entity, name, caption, type, sort_number: sort, config: config || null, input_required: required ? 1 : 0, show_as_column_in_tables: 1, default_value: null, on_label: onLabel ? 1 : 0 });
 	entityField('warranties', 'item', 'Item', 'text-single-line', 10, null, true, true);
@@ -709,6 +709,7 @@
 					product_groups: { active: 1 },
 					chores: { active: 1, rollover: 0, next_execution_assigned_to_user_id: null },
 					recipes: { type: 'normal', base_servings: 1, desired_servings: 1, description: '', picture_file_name: null },
+					userentities: { code_prefix: null, code_next: 1, codes_on_cards: 1 },
 					recipes_pos: { note: null, ingredient_group: null, variable_amount: null, only_check_single_unit_in_stock: 0, not_check_stock_fulfillment: 0, price_factor: 1 }
 				}[t] || {};
 				if (t === 'userentities') cleanEntity(body);

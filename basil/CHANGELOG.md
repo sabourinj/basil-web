@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.49
+
+- Custom lists: each field has a **Show on cards** switch. Turned off, its value, picture or tick leaves the list, grid and tile views; the item's own page still shows it and search still finds it. It's grocy's "Show as column in tables", so it works on a grocy server too.
+- Custom lists: **filter chips** for every field that's a choice from a list, yes or no, or a date. Pick choices, Yes or No, or a span (Past, Last 30 days, Next 30 days, This year, or between two dates); filters on different fields apply together, with the search. They work offline, and this browser remembers them for each list.
+- Custom lists on Basil Server 0.8.2: **Show codes on cards**, next to the code prefix, takes item codes off the cards. The item's page and label still show the code, and scanning or searching it still finds the item.
+
 ## 0.5.48
 
 - A user who can only open custom lists (no Scan, Stock, Plan or Shop) now gets a menu with their lists, and Basil opens on the first one. Before, it showed an empty More page, as if the device were in Scan only.

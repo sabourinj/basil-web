@@ -181,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.48';
+	const VERSION = '0.5.49';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1791,6 +1791,7 @@
 		// Item labels for custom entities: each item's own code (a sticker or the entity's next number), printed
 		// on a label and scanned to find the item again
 		C.itemLabels = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('item_labels'));
+		C.codesOnCards = C.itemLabels && info.server.features.includes('codes_on_cards');
 		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')

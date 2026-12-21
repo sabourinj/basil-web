@@ -103,6 +103,10 @@
 	}
 	const numbered = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}`;
 	const codeOf = (it) => (C.itemLabels && it && it.basil_code) || '';
+	// Whether the list's cards show its items' codes (codes_on_cards, Basil Server 9018): on unless turned
+	// off. Only a server with the feature codes_on_cards has the setting, so elsewhere the switch is hidden.
+	const codesOnCards = (e) => !e || e.codes_on_cards == null || B.truthy(e.codes_on_cards);
+	const canHideCodes = () => !!C.codesOnCards;
 	// Labels numbered with the entity's prefix are out (an item coded BK-...), so the prefix is fixed,
 	// as Basil Server holds it. With its items not cached, a next number past 1 says so.
 	function prefixIssued(e)
@@ -425,6 +429,10 @@
 		}
 	}
 
+	// Whether a field shows on the list's cards: grocy's "Show as column in tables", which Basil words as
+	// "Show on cards". A field that doesn't say shows. Hidden ones still show on the item and in search.
+	const onCards = (f) => f.show_as_column_in_tables == null || f.show_as_column_in_tables === '' || B.truthy(f.show_as_column_in_tables);
+
 	// "<base64 stored name>_<base64 original name>"; the original name is shown
 	function fileName(v)
 	{
@@ -465,9 +473,7 @@
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span></label>` : ''}
 			<div class="entity-bar">
-				<div class="scroller">
-					<button class="chip" data-act="entity-edit" data-id="${e.id}">${icon('pencil')}Fields</button>
-				</div>
+				<div class="scroller">${barChips(e)}</div>
 				${fields.length ? `<div class="seg views" role="group" aria-label="View">${VIEWS.map((x) => `<button type="button" class="${x.id === view ? 'on' : ''}" data-act="entity-view" data-entity="${e.id}" data-v="${x.id}" title="${x.label}" aria-label="${x.label}" aria-pressed="${x.id === view}">${icon(x.icon)}</button>`).join('')}</div>` : ''}
 			</div>
 			<div id="entity-list">${items ? '' : `<div class="faint" id="entity-progress" style="margin:4px 2px 10px">${progressText(S.ui.entityProgress && S.ui.entityProgress.id == e.id ? S.ui.entityProgress : null)}</div><div class="stack"><div class="skeleton"></div><div class="skeleton"></div></div>`}</div>
@@ -477,8 +483,10 @@
 		if (!items || stale(e)) loadItems(e).then(() => { if (sameEntity(e)) drawItems(); }).catch((err) => toast(err.message, { error: true }));
 	}
 
-	// Everything search looks through, worked out once per drawing rather than per keystroke
+	// Everything search looks through, worked out once per drawing rather than per keystroke, and each
+	// item's values for the filters, in the same order
 	let searchIndex = [];
+	let filterValues = [];
 
 	function drawItems()
 	{
@@ -498,6 +506,7 @@
 		const items = (all || soFar || []).map((it) => ({ it, title: titleOf(e, it) }));
 		if (!soFar) items.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }));
 		searchIndex = items.map(({ it, title }) => [title, codeOf(it)].concat(fields.map((f) => shown(f, it.values[f.name]))).join(' \u0001 ').toLowerCase());
+		filterValues = items.map(({ it }) => it.values);
 		if (!items.length)
 		{
 			host.innerHTML = `<div class="empty">${icon('note')}<b>Nothing in ${esc(e.caption || e.name)} yet</b><div>Add the first one with Add.</div></div>`;
@@ -505,14 +514,16 @@
 			return;
 		}
 		const px = view === 'tiles' ? 360 : view === 'list' ? 96 : 132;
+		// The item's name always shows; the other values only from fields ticked "Show on cards"
+		const cardFields = fields.filter(onCards);
 		const cards = items.map(({ it, title }, i) =>
 		{
-			const pic = fields.find((f) => f.type === 'image' && it.values[f.name]);
-			const meta = fields.filter((f) => !['image', 'checkbox', 'text-multi-line'].includes(f.type)).map((f) => shown(f, it.values[f.name])).filter((x) => x && x !== title).slice(0, view === 'tiles' ? 1 : 3);
-			const ticks = view === 'tiles' ? [] : fields.filter((f) => f.type === 'checkbox' && B.truthy(it.values[f.name]));
+			const pic = cardFields.find((f) => f.type === 'image' && it.values[f.name]);
+			const meta = cardFields.filter((f) => !['image', 'checkbox', 'text-multi-line'].includes(f.type)).map((f) => shown(f, it.values[f.name])).filter((x) => x && x !== title).slice(0, view === 'tiles' ? 1 : 3);
+			const ticks = view === 'tiles' ? [] : cardFields.filter((f) => f.type === 'checkbox' && B.truthy(it.values[f.name]));
 			const picture = pic ? imgTag(picturePath(it.values[pic.name], px)) : '';
 			const attrs = `data-act="item-edit" data-entity="${e.id}" data-id="${it.id}" data-i="${i}"`;
-			const code = codeOf(it) ? `<span class="item-code">${esc(codeOf(it))}</span>` : '';
+			const code = codeOf(it) && codesOnCards(e) ? `<span class="item-code">${esc(codeOf(it))}</span>` : '';
 			if (view === 'tiles')
 			{
 				return `<button class="entity-tile" ${attrs}>
@@ -552,18 +563,190 @@
 		const host = $('#entity-list');
 		if (!host) return;
 		const words = String(S.ui.entityQ || '').toLowerCase().split(/\s+/).filter(Boolean);
+		const e = routeEntity();
+		const active = e ? activeFilters(e) : [];
 		let n = 0;
 		host.querySelectorAll('[data-i]').forEach((el) =>
 		{
 			const text = searchIndex[el.dataset.i] || '';
-			const hit = !words.length || words.every((w) => text.includes(w));
+			const values = filterValues[el.dataset.i] || {};
+			const hit = (!words.length || words.every((w) => text.includes(w))) && active.every(({ f, v }) => passes(f, v, values[f.name]));
 			el.hidden = !hit;
 			if (hit) n++;
 		});
 		const none = $('#entity-none');
 		if (none) none.hidden = n > 0 || !searchIndex.length;
 		const count = $('#entity-count');
-		if (count) count.textContent = words.length ? `${n} of ${searchIndex.length}` : searchIndex.length ? String(searchIndex.length) : '';
+		if (count) count.textContent = words.length || active.length ? `${n} of ${searchIndex.length}` : searchIndex.length ? String(searchIndex.length) : '';
+		if (none && !none.hidden) none.innerHTML = `${icon('search')}<div>Nothing matches.</div>${active.length ? `<button type="button" class="btn" data-act="entity-filters-clear" data-entity="${e.id}" style="margin-top:12px">Clear filters</button>` : ''}`;
+	}
+
+	// ---------------------------------------------------------------- filters
+	// A chip for each field that can filter: choices from a list, yes or no, and dates. Filters on
+	// different fields all apply, with the search box; within a list's choices, any of those ticked.
+	// They work on the cached items, so offline too, and this device keeps them for each list.
+
+	const FILTER_TYPES = ['preset-list', 'preset-checklist', 'checkbox', 'date', 'datetime'];
+	const DATE_PRESETS = [
+		{ id: 'past', label: 'Past' },
+		{ id: 'last30', label: 'Last 30 days' },
+		{ id: 'next30', label: 'Next 30 days' },
+		{ id: 'year', label: 'This year' },
+		{ id: 'range', label: 'Between…' }
+	];
+	const filterable = (f) => FILTER_TYPES.includes(f.type);
+	const filtersOf = (e) => ((prefs.entityFilters || {})[e.id]) || {};
+	function setFilters(e, filters)
+	{
+		const all = Object.assign({}, prefs.entityFilters);
+		const kept = {};
+		for (const [k, v] of Object.entries(filters)) if (v != null) kept[k] = v;
+		if (Object.keys(kept).length) all[e.id] = kept;
+		else delete all[e.id];
+		setPref('entityFilters', all);
+	}
+	// The filters set on fields the list still has, of a kind that still filters
+	function activeFilters(e)
+	{
+		const set = filtersOf(e);
+		return fieldsOf(e).filter((f) => filterable(f) && set[f.name] != null && filterOn(f, set[f.name])).map((f) => ({ f, v: set[f.name] }));
+	}
+	function filterOn(f, v)
+	{
+		if (/^preset/.test(f.type)) return Array.isArray(v) && v.length > 0;
+		if (f.type === 'checkbox') return v === 'yes' || v === 'no';
+		return !!v && DATE_PRESETS.some((d) => d.id === v.preset) && (v.preset !== 'range' || !!(v.from || v.to));
+	}
+	// Whether a value gets past a field's filter
+	function passes(f, v, value)
+	{
+		const text = value == null ? '' : String(value).trim();
+		switch (f.type)
+		{
+			case 'preset-list': return v.includes(text);
+			case 'preset-checklist': return text.split(',').map((x) => x.trim()).some((x) => v.includes(x));
+			case 'checkbox': return v === 'yes' ? B.truthy(text) : !B.truthy(text);
+			default:
+			{
+				const day = /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : '';
+				if (!day) return false;
+				const [from, to] = dateBounds(v);
+				return (!from || day >= from) && (!to || day <= to);
+			}
+		}
+	}
+	// A date filter's first and last days, as YYYY-MM-DD; '' is open
+	function dateBounds(v)
+	{
+		const now = B.today(), day = B.iso(now);
+		switch (v.preset)
+		{
+			case 'past': return ['', B.iso(B.addDays(now, -1))];
+			case 'last30': return [B.iso(B.addDays(now, -30)), day];
+			case 'next30': return [day, B.iso(B.addDays(now, 30))];
+			case 'year': return [`${now.getFullYear()}-01-01`, `${now.getFullYear()}-12-31`];
+			default: return [v.from || '', v.to || ''];
+		}
+	}
+	// What a filter reads as on its chip
+	function filterText(f, v)
+	{
+		if (/^preset/.test(f.type)) return v.length > 2 ? `${v.slice(0, 2).join(', ')} +${v.length - 2}` : v.join(', ');
+		if (f.type === 'checkbox') return v === 'yes' ? 'Yes' : 'No';
+		if (v.preset !== 'range') return DATE_PRESETS.find((d) => d.id === v.preset).label;
+		const day = (s) => fmtDay(parseDay(s), { year: 'numeric', month: 'short', day: 'numeric' });
+		return v.from && v.to ? `${day(v.from)} – ${day(v.to)}` : v.from ? `From ${day(v.from)}` : `Until ${day(v.to)}`;
+	}
+
+	// Fields, then a chip for each field that filters, and Clear when any is on
+	function barChips(e)
+	{
+		const set = filtersOf(e);
+		const chips = fieldsOf(e).filter(filterable).map((f) =>
+		{
+			const v = set[f.name];
+			const on = v != null && filterOn(f, v);
+			const name = f.caption || f.name;
+			return `<button type="button" class="chip${on ? ' on' : ''}" data-act="entity-filter" data-entity="${e.id}" data-field="${esc(f.name)}" aria-pressed="${on}" aria-haspopup="dialog">${esc(on ? `${name}: ${filterText(f, v)}` : name)}${icon('chevD')}</button>`;
+		});
+		const clear = activeFilters(e).length ? `<button type="button" class="chip" data-act="entity-filters-clear" data-entity="${e.id}" title="Clear filters">${icon('x')}Clear</button>` : '';
+		return `<button class="chip" data-act="entity-edit" data-id="${e.id}">${icon('pencil')}Fields</button>${chips.join('')}${clear}`;
+	}
+	function filtersChanged(e)
+	{
+		const bar = $('.entity-bar .scroller');
+		if (bar && sameEntity(e)) bar.innerHTML = barChips(e);
+		filterItems();
+	}
+
+	// One field's filter: its choices to tick, yes or no, or a span of dates
+	async function editFilter(entityId, fieldName)
+	{
+		const e = entityOf(entityId);
+		const f = e && fieldsOf(e).find((x) => x.name === fieldName);
+		if (!f || !filterable(f)) return;
+		const old = filtersOf(e)[f.name];
+		const st = /^preset/.test(f.type) ? { picked: Array.isArray(old) ? old.slice() : [] }
+			: f.type === 'checkbox' ? { yn: old === 'yes' || old === 'no' ? old : '' }
+				: { preset: old && old.preset || '', from: old && old.from || '', to: old && old.to || '' };
+		const chip = (attr, value, label, on) => `<button type="button" class="chip ${on ? 'on' : ''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
+		const body = () =>
+		{
+			if (/^preset/.test(f.type))
+			{
+				// Choices the field no longer offers stay while they're ticked, so they can be unticked
+				const choices = presets(f).concat(st.picked.filter((x) => !presets(f).includes(x)));
+				return `<p class="faint" style="margin:0 0 8px">${f.type === 'preset-checklist' ? 'Items with any of these' : 'Items with one of these'}</p>
+					<div class="chips" data-choices>${choices.map((c) => chip('data-choice', c, c, st.picked.includes(c))).join('')}</div>`;
+			}
+			if (f.type === 'checkbox') return `<div class="chips">${[['', 'Any'], ['yes', 'Yes'], ['no', 'No']].map(([v, l]) => chip('data-yn', v, l, st.yn === v)).join('')}</div>`;
+			return `<div class="chips">${[{ id: '', label: 'Any' }].concat(DATE_PRESETS).map((d) => chip('data-preset', d.id, d.label, st.preset === d.id)).join('')}</div>
+				<div class="field-grid" data-range ${st.preset === 'range' ? '' : 'hidden'} style="margin-top:10px">
+					<div class="field"><label>From</label><input type="date" data-from value="${esc(st.from)}"></div>
+					<div class="field"><label>To</label><input type="date" data-to value="${esc(st.to)}"></div>
+				</div>`;
+		};
+		const r = await dialog(`
+			${B.dlgTitle(`Filter by ${(f.caption || f.name).toLowerCase()}`)}
+			<div data-body>${body()}</div>
+			<div class="dlg-btns"><button class="btn" data-dlg="clear">Clear</button><button class="btn primary" data-dlg="apply">Show</button></div>`, (box) =>
+		{
+			box.addEventListener('click', (ev) =>
+			{
+				const t = ev.target.closest('[data-choice],[data-yn],[data-preset]');
+				if (!t) return;
+				if (t.dataset.choice != null)
+				{
+					const c = t.dataset.choice;
+					st.picked = st.picked.includes(c) ? st.picked.filter((x) => x !== c) : st.picked.concat(c);
+				}
+				else if (t.dataset.yn != null) st.yn = t.dataset.yn;
+				else st.preset = t.dataset.preset;
+				box.querySelector('[data-body]').innerHTML = body();
+			});
+			box.addEventListener('input', (ev) =>
+			{
+				if (ev.target.matches('[data-from]')) st.from = ev.target.value;
+				if (ev.target.matches('[data-to]')) st.to = ev.target.value;
+			});
+		});
+		if (!r) return;
+		const set = Object.assign({}, filtersOf(e));
+		let v = null;
+		if (r === 'apply')
+		{
+			if (/^preset/.test(f.type)) v = st.picked.length ? st.picked : null;
+			else if (f.type === 'checkbox') v = st.yn || null;
+			else if (st.preset === 'range')
+			{
+				const [from, to] = st.from && st.to && st.from > st.to ? [st.to, st.from] : [st.from, st.to];
+				v = from || to ? { preset: 'range', from, to } : null;
+			}
+			else v = st.preset ? { preset: st.preset } : null;
+		}
+		set[f.name] = v;
+		setFilters(e, set);
+		filtersChanged(e);
 	}
 
 	// ---------------------------------------------------------------- one item
@@ -1034,7 +1217,7 @@
 	{
 		const e = id ? entityOf(id) : null;
 		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '',
-			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1' };
+			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1', codes_on_cards: codesOnCards(e) };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
 		st.prefixLocked = prefixIssued(e);
@@ -1057,12 +1240,13 @@
 					<div class="field"><label>Code prefix</label><input data-f="code_prefix" value="${esc(st.code_prefix)}" maxlength="9" placeholder="BK" autocomplete="off" autocapitalize="characters" spellcheck="false"${st.prefixLocked ? ' disabled' : ''}></div>
 					<div class="field"><label>Next number</label><input data-f="code_next" type="number" min="1" step="1" inputmode="numeric" value="${esc(st.code_next)}"></div>
 				</div>
-				<div class="field" style="margin-top:-6px"><small class="${codeHint(st).bad ? 'bad' : 'faint'}" data-code-hint>${esc(codeHint(st).text)}</small></div>` : ''}
+				<div class="field" style="margin-top:-6px"><small class="${codeHint(st).bad ? 'bad' : 'faint'}" data-code-hint>${esc(codeHint(st).text)}</small></div>
+				${canHideCodes() ? `<label class="switch"><input type="checkbox" data-f="codes_on_cards" ${st.codes_on_cards ? 'checked' : ''}><span>Show codes on cards<small class="faint" style="display:block;font-weight:400">Off, an item’s code shows only when it’s opened. Scanning and search still find it.</small></span></label>` : ''}` : ''}
 				${e ? `<label class="dlg-label">Fields</label>
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
 						${fields.length > 1 ? `<span class="drag-handle" tabindex="0" role="button" aria-label="Move ${esc(f.caption || f.name)}: drag, or use the arrow keys" title="Drag to reorder">${icon('grip')}</span>` : ''}
-						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type) + (presets(f).length ? ': ' + presets(f).join(', ') : ''), scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
+						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type) + (presets(f).length ? ': ' + presets(f).join(', ') : ''), !onCards(f) && 'Not on cards', scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
 					</div>`).join('') || '<p class="faint" style="margin:4px">None yet: add the first</p>'}</div>
 				<button type="button" class="btn block" data-act="field-edit" data-entity="${e.id}" data-id="" style="margin:8px 0 14px">${icon('plus')}Add field</button>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="entity-save" data-id="${e ? e.id : ''}">${e ? 'Save changes' : 'Next: fields'}</button></div>`;
@@ -1114,6 +1298,7 @@
 			if (h.bad) return toast(h.text, { error: true });
 			body.code_prefix = cleanPrefix(st.code_prefix) || null;
 			if (body.code_prefix) body.code_next = parseInt(st.code_next, 10);
+			if (canHideCodes()) body.codes_on_cards = st.codes_on_cards ? 1 : 0;
 		}
 		try
 		{
@@ -1161,7 +1346,7 @@
 		if (!e) return;
 		const f = fieldId ? fieldsOf(e).find((x) => x.id == fieldId) : null;
 		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false,
-			onLabel: f ? B.truthy(f.on_label) : false };
+			onLabel: f ? B.truthy(f.on_label) : false, onCards: f ? onCards(f) : true };
 		// Scanning a barcode in, and looking the code up (Basil Server)
 		const saved = f ? lookupOf(f) : null;
 		// A lookup goes with scanning: its settings show only while scan is ticked. A field saved with a
@@ -1204,6 +1389,7 @@
 			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
+			<label class="switch"><input type="checkbox" data-on-cards ${st.onCards ? 'checked' : ''}><span>Show on cards<small class="faint" style="display:block;font-weight:400">Off, it shows only when an item is opened. Search still finds it.</small></span></label>
 			${C.itemLabels ? `<label class="switch" data-label-opt ${NOT_ON_LABEL.includes(st.type) ? 'hidden' : ''}><input type="checkbox" data-on-label ${st.onLabel ? 'checked' : ''}><span>Print on label<small class="faint" style="display:block;font-weight:400">The first ticked field is the label’s name; the rest print under it.</small></span></label>` : ''}
 			${codeOpts}
 			<p class="bad" data-save-err role="alert" hidden style="color:var(--danger);margin:0"></p>
@@ -1249,6 +1435,7 @@
 				st.caption = box.querySelector('[data-caption]').value.trim();
 				st.options = box.querySelector('[data-options]').value;
 				st.required = box.querySelector('[data-required]').checked;
+				st.onCards = box.querySelector('[data-on-cards]').checked;
 				const onLabel = box.querySelector('[data-on-label]');
 				if (onLabel) st.onLabel = onLabel.checked;
 				const scan = box.querySelector('[data-scan]'), sel = box.querySelector('[data-source]');
@@ -1294,7 +1481,7 @@
 			if (fieldsOf(e).some((x) => (!f || x.id != f.id) && String(x.caption || x.name).trim().toLowerCase() === st.caption.toLowerCase())) return { text: `${e.caption || e.name} already has a field called ${st.caption}.`, onName: true };
 			const options = st.options.split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
 			if (/^preset/.test(st.type) && !options.length) return { text: 'Add at least one choice.' };
-			const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
+			const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, show_as_column_in_tables: st.onCards ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
 			if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
 			if (C.itemLabels) body.on_label = st.onLabel && !NOT_ON_LABEL.includes(st.type) ? 1 : 0;
 			// No lookup on a field that isn't scanned
@@ -1306,7 +1493,7 @@
 				if (/^\d/.test(name)) name = 'f_' + name;
 				for (let i = 2; fieldsOf(e).some((x) => x.name === name); i++) name = (slug(st.caption) || 'field') + '_' + i;
 				const last = fieldsOf(e).reduce((m, x) => Math.max(m, parseInt(x.sort_number, 10) || 0), 0);
-				await post('/objects/userfields', Object.assign({ entity: key(e), name, sort_number: last + 10, show_as_column_in_tables: 1 }, body));
+				await post('/objects/userfields', Object.assign({ entity: key(e), name, sort_number: last + 10 }, body));
 			}
 			return null;
 		}
@@ -1457,7 +1644,13 @@
 		'entity-edit': (el) => { closeSheet(true); openEntity(el.dataset.id); },
 		'entity-save': (el) => saveEntity(el.dataset.id),
 		'entity-delete': (el) => deleteEntity(el.dataset.id),
-		'field-edit': (el) => editField(el.dataset.entity, el.dataset.id)
+		'field-edit': (el) => editField(el.dataset.entity, el.dataset.id),
+		'entity-filter': (el) => editFilter(el.dataset.entity, el.dataset.field),
+		'entity-filters-clear': (el) =>
+		{
+			const e = entityOf(el.dataset.entity);
+			if (e) { setFilters(e, {}); filtersChanged(e); }
+		}
 	});
 	if (!actions.photo) actions.photo = (el) => viewPhoto(el.dataset.path);
 
