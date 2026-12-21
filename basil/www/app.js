@@ -181,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.46';
+	const VERSION = '0.5.48';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1306,6 +1306,10 @@
 	].filter((n) => n.on);
 	}
 
+	// Scan only's shell: just the Scan screen, with no tabs or menu. Not just any one-item NAV: a user
+	// who has none of Scan, Stock, Plan and Shop has only More there, and still has a menu (their lists).
+	const scanShell = () => NAV.length === 1 && NAV[0].id === 'scan';
+
 	// The pages this device shows: none in Scan only
 	const pageList = () => (scanOnly() ? [] : B.pages.filter((p) => !p.on || p.on()));
 	const pageOf = (id) => pageList().find((p) => p.id === id);
@@ -1347,7 +1351,7 @@
 	function renderShell()
 	{
 		document.documentElement.dataset.theme = S.theme;
-		document.body.classList.toggle('scan-only', NAV.length === 1);
+		document.body.classList.toggle('scan-only', scanShell());
 		// While an admin acts as someone, say so on every page, with a way back
 		const acting = C.actingBy ? `
 			<div class="acting-bar" role="status">${icon('swap')}<span>Acting as <b>${esc(C.userName || 'another user')}</b></span>
@@ -1458,7 +1462,7 @@
 			${links() ? `<a class="nav-item" href="${U(CLASSIC[CLASSIC.length - 1].href)}">${icon('external')}<span>Open Grocy</span></a>` : ''}
 			${STANDALONE ? `<button class="nav-item" data-act="set-disconnect">${icon('logout')}<span>Disconnect</span></button>` : ''}
 			${LOGIN ? `<button class="nav-item" data-act="signout">${icon('logout')}<span>Sign out</span></button>` : ''}`;
-		const tabs = NAV.length === 1 ? NAV : barItems().concat(NAV.filter((n) => n.id === 'more'));
+		const tabs = scanShell() ? NAV : barItems().concat(NAV.filter((n) => n.id === 'more'));
 		bar.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
 		bar.innerHTML = tabs.map((n) => `
 			<a class="tab ${onTab(n.id) ? 'active' : ''}" href="#/${n.id}">
@@ -1477,7 +1481,7 @@
 	document.addEventListener('pointerdown', (e) =>
 	{
 		const item = e.target.closest('.sidenav a.nav-item, .tabbar a.tab, .more-items a.card');
-		if (!item || e.button > 0 || NAV.length === 1) return;
+		if (!item || e.button > 0 || scanShell()) return;
 		holdAt = [e.clientX, e.clientY];
 		clearTimeout(holdTimer);
 		holdTimer = setTimeout(() =>
@@ -1722,7 +1726,10 @@
 		if (!NAV.length) return;  // not started yet
 		const r = (location.hash.replace(/^#\/?/, '') || startScreen() || 'stock').split('?')[0];
 		const prev = S.route;
-		S.route = NAV.some((n) => n.id === r) || pageOf(r) ? r : NAV.some((n) => n.id === 'stock') ? 'stock' : NAV[0].id;
+		// Where the address names nothing this user can open: Stock, else their first menu item (a user
+		// with only a custom list opens on it), else More
+		S.route = NAV.some((n) => n.id === r) || pageOf(r) ? r : NAV.some((n) => n.id === 'stock') ? 'stock'
+			: (scanShell() ? NAV[0] : menuItems()[0] || NAV[0]).id;
 		emit('leave', prev, S.route);
 		closeSheet(true);
 		renderNav();

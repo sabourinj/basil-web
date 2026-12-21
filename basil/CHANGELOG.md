@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.48
+
+- A user who can only open custom lists (no Scan, Stock, Plan or Shop) now gets a menu with their lists, and Basil opens on the first one. Before, it showed an empty More page, as if the device were in Scan only.
+
 ## 0.5.47
 
 - Custom lists: a list's code prefix can't be changed once labels with it are out, since they would stop matching. The field says why.
