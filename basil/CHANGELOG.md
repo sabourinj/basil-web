@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.53
+
+- Custom lists have icons. A list's settings have an **Icon** choice: pick one of about forty, like a book, a shield for warranties, a paw for pets or a palette for paint, or None for the plain list icon. The icon shows in the side menu, the tab bar, More, Custom entities, and beside the list's name at the top of its page on a wide screen.
+- It's saved as a Font Awesome class in grocy's own icon setting, so grocy's sidebar shows it too, on Basil Server and on grocy. An icon a list already has in grocy shows as the nearest Basil icon, and stays as grocy set it unless you choose another.
+
 ## 0.5.52
 
 - Shop: a **Store** chip filters the shopping list by each product's default store (Stores in Settings). Pick one store or several; **No store** covers products without one and notes. The count reads "3 of 5" while it hides some, and Clear brings everything back. It works offline, and this browser remembers it for every shopping list. The chip shows once something on the list has a store.

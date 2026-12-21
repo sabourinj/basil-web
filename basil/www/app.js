@@ -181,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.52';
+	const VERSION = '0.5.53';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1609,12 +1609,13 @@
 		catch (e) { C.navOrder = before; renderNav(); toast('Couldn’t save the menu: ' + e.message); }
 	}
 
-	function topbar(title, extra)
+	// [ico]: an icon before the title, where the title shows (a custom list's own)
+	function topbar(title, extra, ico)
 	{
 		return `
 			<header class="topbar">
 				<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
-				<h1 class="page-title">${esc(title || '')}</h1>
+				<h1 class="page-title">${ico ? icon(ico, 'title-ico') : ''}${esc(title || '')}</h1>
 				${extra || ''}
 				<button class="icon-btn" data-act="refresh" title="Refresh">${icon('refresh')}</button>
 				<button class="icon-btn" data-act="settings" title="Settings">${icon('settings')}</button>

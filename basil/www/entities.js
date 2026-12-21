@@ -470,6 +470,121 @@
 	// Entities are reloaded as new objects, so compare ids
 	const sameEntity = (e) => !!e && (routeEntity() || {}).id == e.id;
 
+	// ---------------------------------------------------------------- list icons
+	// The icons a list can have, the same as Basil for Android's (ListIcons.kt) and drawn from the same
+	// Material icons. A list keeps its icon in grocy's userentities.icon_css_class as a Font Awesome
+	// class ("fa-solid fa-book"), so grocy's own sidebar shows it too, on grocy and Basil Server alike.
+	// Reading one, any Font Awesome name Basil knows, old ones included ("fas fa-tools"), is the nearest
+	// of these; one it doesn't know, or none, is the plain list icon. fa: its Font Awesome name; aliases:
+	// other names that read as it.
+	const LIST_ICONS = [
+		{ id: 'book', label: 'Books', fa: 'book', aliases: ['book-open', 'book-bookmark', 'book-open-reader', 'book-reader', 'bookmark', 'book-atlas', 'atlas'] },
+		{ id: 'music', label: 'Music', fa: 'music', aliases: ['compact-disc', 'record-vinyl', 'guitar', 'headphones', 'headphones-simple', 'headphones-alt', 'drum', 'microphone'] },
+		{ id: 'movie', label: 'Movies', fa: 'film', aliases: ['video', 'clapperboard', 'tv', 'ticket', 'ticket-simple', 'ticket-alt'] },
+		{ id: 'game', label: 'Games', fa: 'gamepad', aliases: ['dice', 'dice-d6', 'chess', 'chess-board', 'chess-knight', 'puzzle-piece', 'ghost', 'robot'] },
+		{ id: 'photo', label: 'Photos', fa: 'camera', aliases: ['camera-retro', 'camera-alt', 'image', 'images', 'photo-film', 'photo-video'] },
+		{ id: 'art', label: 'Art', fa: 'palette', aliases: ['paint-roller', 'brush', 'paintbrush', 'paint-brush', 'fill-drip', 'swatchbook', 'droplet', 'tint'] },
+		{ id: 'crafts', label: 'Crafts', fa: 'scissors', aliases: ['cut', 'ruler', 'pen-ruler', 'pencil-ruler', 'ruler-combined', 'tape'] },
+		{ id: 'school', label: 'School', fa: 'graduation-cap', aliases: ['school', 'chalkboard', 'chalkboard-user', 'chalkboard-teacher', 'user-graduate', 'pencil', 'pencil-alt', 'pen'] },
+		{ id: 'tools', label: 'Tools', fa: 'screwdriver-wrench', aliases: ['tools', 'wrench', 'toolbox', 'hammer', 'screwdriver', 'gear', 'cog', 'gears', 'cogs', 'trowel'] },
+		{ id: 'electronics', label: 'Electronics', fa: 'laptop', aliases: ['computer', 'desktop', 'display', 'tablet', 'tablet-screen-button', 'tablet-alt', 'mobile', 'mobile-screen', 'mobile-screen-button', 'mobile-alt', 'plug', 'hard-drive', 'hdd', 'keyboard', 'computer-mouse', 'mouse', 'microchip', 'server', 'wifi'] },
+		{ id: 'batteries', label: 'Batteries', fa: 'battery-full', aliases: ['battery-half', 'battery-three-quarters', 'battery-quarter', 'battery-empty', 'battery', 'battery-4', 'car-battery', 'bolt'] },
+		{ id: 'bulbs', label: 'Light bulbs', fa: 'lightbulb', aliases: ['lamp'] },
+		{ id: 'keys', label: 'Keys', fa: 'key', aliases: ['lock', 'unlock', 'lock-open', 'door-closed', 'door-open'] },
+		{ id: 'home', label: 'Home', fa: 'house', aliases: ['home', 'house-chimney', 'home-lg', 'home-alt', 'house-user', 'building', 'warehouse'] },
+		{ id: 'furniture', label: 'Furniture', fa: 'couch', aliases: ['chair', 'bed', 'bath', 'rug', 'sink', 'toilet'] },
+		{ id: 'kitchen', label: 'Kitchen', fa: 'kitchen-set', aliases: ['blender', 'utensils', 'mug-hot', 'mug-saucer', 'coffee', 'bowl-food', 'plate-wheat', 'kitchen', 'jar', 'fire-burner'] },
+		{ id: 'plants', label: 'Plants', fa: 'seedling', aliases: ['leaf', 'tree', 'clover', 'spa', 'plant-wilt', 'sun-plant-wilt', 'pagelines', 'lemon', 'apple-whole', 'carrot'] },
+		{ id: 'pets', label: 'Pets', fa: 'paw', aliases: ['dog', 'cat', 'fish', 'horse', 'dove', 'crow', 'kiwi-bird', 'bone', 'frog', 'spider', 'hippo', 'otter', 'shrimp'] },
+		{ id: 'baby', label: 'Baby', fa: 'baby-carriage', aliases: ['baby', 'child', 'children', 'carriage-baby', 'child-reaching'] },
+		{ id: 'clothes', label: 'Clothes', fa: 'shirt', aliases: ['tshirt', 'socks', 'vest', 'user-tie', 'hat-cowboy', 'mitten', 'glasses', 'shoe-prints', 'bag-shopping', 'shopping-bag'] },
+		{ id: 'jewelry', label: 'Jewelry', fa: 'gem', aliases: ['ring', 'crown'] },
+		{ id: 'gifts', label: 'Gifts', fa: 'gift', aliases: ['gifts', 'cake-candles', 'birthday-cake', 'holly-berry', 'candy-cane'] },
+		{ id: 'cars', label: 'Cars', fa: 'car', aliases: ['car-side', 'car-rear', 'truck', 'truck-pickup', 'motorcycle', 'van-shuttle', 'shuttle-van', 'gas-pump', 'oil-can', 'caravan', 'trailer'] },
+		{ id: 'bikes', label: 'Bikes', fa: 'bicycle', aliases: ['person-biking', 'biking'] },
+		{ id: 'travel', label: 'Travel', fa: 'suitcase', aliases: ['suitcase-rolling', 'plane', 'plane-departure', 'map', 'map-location-dot', 'globe', 'earth-americas', 'luggage-cart'] },
+		{ id: 'outdoors', label: 'Outdoors', fa: 'person-hiking', aliases: ['hiking', 'campground', 'tent', 'mountain', 'mountain-sun', 'compass', 'fire', 'fire-flame-curved', 'binoculars', 'fish-fins'] },
+		{ id: 'sports', label: 'Sports', fa: 'dumbbell', aliases: ['futbol', 'football', 'basketball', 'baseball', 'baseball-ball', 'volleyball', 'table-tennis-paddle-ball', 'table-tennis', 'golf-ball-tee', 'golf-ball', 'hockey-puck', 'person-running', 'running', 'person-swimming', 'swimmer', 'person-skiing', 'skiing', 'medal', 'trophy'] },
+		{ id: 'wine', label: 'Wine', fa: 'wine-bottle', aliases: ['wine-glass', 'wine-glass-empty', 'wine-glass-alt', 'champagne-glasses', 'glass-cheers', 'beer-mug-empty', 'beer', 'martini-glass', 'glass-martini', 'martini-glass-citrus', 'cocktail', 'whiskey-glass', 'glass-whiskey', 'bottle-water'] },
+		{ id: 'firstaid', label: 'First aid', fa: 'kit-medical', aliases: ['first-aid', 'medkit', 'briefcase-medical', 'pills', 'capsules', 'prescription-bottle', 'prescription-bottle-medical', 'syringe', 'notes-medical', 'stethoscope', 'heart-pulse', 'heartbeat', 'band-aid', 'bandage', 'tablets', 'tooth'] },
+		{ id: 'documents', label: 'Documents', fa: 'file-lines', aliases: ['file', 'file-alt', 'file-contract', 'file-signature', 'folder', 'folder-open', 'file-pdf', 'passport', 'id-card', 'id-badge', 'envelope'] },
+		{ id: 'receipts', label: 'Receipts', fa: 'receipt', aliases: ['file-invoice', 'file-invoice-dollar', 'money-bill', 'money-bill-wave', 'cash-register', 'basket-shopping', 'shopping-basket', 'cart-shopping', 'shopping-cart'] },
+		{ id: 'warranties', label: 'Warranties', fa: 'shield-halved', aliases: ['shield', 'shield-alt', 'shield-heart', 'shield-check', 'certificate', 'award', 'stamp'] },
+		{ id: 'money', label: 'Money', fa: 'piggy-bank', aliases: ['coins', 'wallet', 'sack-dollar', 'dollar-sign', 'dollar', 'money-check', 'money-check-dollar', 'credit-card', 'landmark', 'euro-sign', 'sterling-sign', 'chart-line'] },
+		{ id: 'boxes', label: 'Boxes', fa: 'box-archive', aliases: ['archive', 'box', 'boxes', 'box-open', 'boxes-stacked', 'boxes-alt', 'dolly', 'truck-ramp-box', 'pallet', 'cubes'] },
+		{ id: 'checklist', label: 'Checklist', fa: 'list-check', aliases: ['tasks', 'list', 'list-ul', 'list-ol', 'clipboard-list', 'clipboard-check', 'clipboard', 'check-double', 'square-check', 'check-square'] },
+		{ id: 'dates', label: 'Dates', fa: 'calendar-days', aliases: ['calendar', 'calendar-alt', 'calendar-check', 'calendar-day', 'calendar-week', 'clock', 'stopwatch', 'hourglass', 'hourglass-half', 'bell'] },
+		{ id: 'places', label: 'Places', fa: 'location-dot', aliases: ['map-marker', 'map-marker-alt', 'location-pin', 'thumbtack', 'map-pin', 'signs-post', 'map-signs', 'city'] },
+		{ id: 'people', label: 'People', fa: 'users', aliases: ['user', 'user-group', 'user-friends', 'address-book', 'address-card', 'people-group', 'people-roof', 'person', 'people-arrows'] },
+		{ id: 'favorites', label: 'Favorites', fa: 'star', aliases: ['heart', 'thumbs-up', 'face-smile', 'smile', 'flag', 'trophy-star'] }
+	];
+	Object.assign(B.ICONS, {
+		'l:book': '<path d="M18,2H6c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2ZM6,4h5v8l-2.5,-1.5L6,12V4Z"/>',
+		'l:music': '<path d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55c-2.21,0 -4,1.79 -4,4s1.79,4 4,4s4,-1.79 4,-4V7h4V3h-6Z"/>',
+		'l:movie': '<path d="M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4Z"/>',
+		'l:game': '<path d="M21.58,16.09l-1.09,-7.66C20.21,6.46 18.52,5 16.53,5H7.47C5.48,5 3.79,6.46 3.51,8.43l-1.09,7.66C2.2,17.63 3.39,19 4.94,19h0c0.68,0 1.32,-0.27 1.8,-0.75L9,16h6l2.25,2.25c0.48,0.48 1.13,0.75 1.8,0.75h0C20.61,19 21.8,17.63 21.58,16.09ZM11,11H9v2H8v-2H6v-1h2V8h1v2h2V11ZM15,10c-0.55,0 -1,-0.45 -1,-1c0,-0.55 0.45,-1 1,-1s1,0.45 1,1C16,9.55 15.55,10 15,10ZM17,13c-0.55,0 -1,-0.45 -1,-1c0,-0.55 0.45,-1 1,-1s1,0.45 1,1C18,12.55 17.55,13 17,13Z"/>',
+		'l:photo': '<path d="M12,12m-3.2,0a3.2,3.2 0 1 1 6.4,0a3.2,3.2 0 1 1 -6.4,0"/><path d="M9,2L7.17,4L4,4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2L22,6c0,-1.1 -0.9,-2 -2,-2h-3.17L15,2L9,2ZM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5s5,2.24 5,5s-2.24,5 -5,5Z"/>',
+		'l:art': '<path d="M12,2C6.49,2 2,6.49 2,12s4.49,10 10,10c1.38,0 2.5,-1.12 2.5,-2.5c0,-0.61 -0.23,-1.2 -0.64,-1.67c-0.08,-0.1 -0.13,-0.21 -0.13,-0.33c0,-0.28 0.22,-0.5 0.5,-0.5H16c3.31,0 6,-2.69 6,-6C22,6.04 17.51,2 12,2ZM17.5,13c-0.83,0 -1.5,-0.67 -1.5,-1.5c0,-0.83 0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5C19,12.33 18.33,13 17.5,13ZM14.5,9C13.67,9 13,8.33 13,7.5C13,6.67 13.67,6 14.5,6S16,6.67 16,7.5C16,8.33 15.33,9 14.5,9ZM5,11.5C5,10.67 5.67,10 6.5,10S8,10.67 8,11.5C8,12.33 7.33,13 6.5,13S5,12.33 5,11.5ZM11,7.5C11,8.33 10.33,9 9.5,9S8,8.33 8,7.5C8,6.67 8.67,6 9.5,6S11,6.67 11,7.5Z"/>',
+		'l:crafts': '<path d="M9.64,7.64c0.23,-0.5 0.36,-1.05 0.36,-1.64c0,-2.21 -1.79,-4 -4,-4S2,3.79 2,6s1.79,4 4,4c0.59,0 1.14,-0.13 1.64,-0.36L10,12l-2.36,2.36C7.14,14.13 6.59,14 6,14c-2.21,0 -4,1.79 -4,4s1.79,4 4,4s4,-1.79 4,-4c0,-0.59 -0.13,-1.14 -0.36,-1.64L12,14l7,7h3v-1L9.64,7.64ZM6,8c-1.1,0 -2,-0.89 -2,-2s0.9,-2 2,-2s2,0.89 2,2s-0.9,2 -2,2ZM6,20c-1.1,0 -2,-0.89 -2,-2s0.9,-2 2,-2s2,0.89 2,2s-0.9,2 -2,2ZM12,12.5c-0.28,0 -0.5,-0.22 -0.5,-0.5s0.22,-0.5 0.5,-0.5s0.5,0.22 0.5,0.5s-0.22,0.5 -0.5,0.5ZM19,3l-6,6l2,2l7,-7L22,3Z"/>',
+		'l:school': '<path d="M5,13.18v4L12,21l7,-3.82v-4L12,17l-7,-3.82ZM12,3L1,9l11,6l9,-4.91V17h2V9L12,3Z"/>',
+		'l:tools': '<path d="M21.67,18.17l-5.3,-5.3h-0.99l-2.54,2.54v0.99l5.3,5.3c0.39,0.39 1.02,0.39 1.41,0l2.12,-2.12C22.06,19.2 22.06,18.56 21.67,18.17Z"/><path d="M17.34,10.19l1.41,-1.41l2.12,2.12c1.17,-1.17 1.17,-3.07 0,-4.24l-3.54,-3.54l-1.41,1.41V1.71L15.22,1l-3.54,3.54l0.71,0.71h2.83l-1.41,1.41l1.06,1.06l-2.89,2.89L7.85,6.48V5.06L4.83,2.04L2,4.87l3.03,3.03h1.41l4.13,4.13l-0.85,0.85H7.6l-5.3,5.3c-0.39,0.39 -0.39,1.02 0,1.41l2.12,2.12c0.39,0.39 1.02,0.39 1.41,0l5.3,-5.3v-2.12l5.15,-5.15L17.34,10.19Z"/>',
+		'l:electronics': '<path d="M4,6h18L22,4L4,4c-1.1,0 -2,0.9 -2,2v11L0,17v3h14v-3L4,17L4,6ZM23,8h-6c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1L24,9c0,-0.55 -0.45,-1 -1,-1ZM22,17h-4v-7h4v7Z"/>',
+		'l:batteries': '<path d="M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4Z"/>',
+		'l:bulbs': '<path d="M9,21c0,0.5 0.4,1 1,1h4c0.6,0 1,-0.5 1,-1v-1L9,20v1ZM12,2C8.1,2 5,5.1 5,9c0,2.4 1.2,4.5 3,5.7L8,17c0,0.5 0.4,1 1,1h6c0.6,0 1,-0.5 1,-1v-2.3c1.8,-1.3 3,-3.4 3,-5.7c0,-3.9 -3.1,-7 -7,-7Z"/>',
+		'l:keys': '<path d="M21,10h-8.35C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H13l2,2l2,-2l2,2l4,-4.04L21,10ZM7,15c-1.65,0 -3,-1.35 -3,-3c0,-1.65 1.35,-3 3,-3s3,1.35 3,3C10,13.65 8.65,15 7,15Z"/>',
+		'l:home': '<path d="M19,9.3V4h-3v2.6L12,3L2,12h3v8h5v-6h4v6h5v-8h3L19,9.3ZM10,10c0,-1.1 0.9,-2 2,-2s2,0.9 2,2H10Z"/>',
+		'l:furniture': '<path d="M7,11v2h10v-2c0,-1.86 1.28,-3.41 3,-3.86V6c0,-1.65 -1.35,-3 -3,-3H7C5.35,3 4,4.35 4,6v1.14C5.72,7.59 7,9.14 7,11Z"/><path d="M21,9c-1.1,0 -2,0.9 -2,2v4H5v-4c0,-1.1 -0.9,-2 -2,-2s-2,0.9 -2,2v5c0,1.65 1.35,3 3,3v1c0,0.55 0.45,1 1,1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1c0.55,0 1,-0.45 1,-1v-1c1.65,0 3,-1.35 3,-3v-5C23,9.9 22.1,9 21,9Z"/>',
+		'l:kitchen': '<path d="M20,9V4c0,-1.1 -0.9,-2 -2,-2H6C4.9,2 4,2.9 4,4v5H20ZM8,5h2v3H8V5Z"/><path d="M4,11v9c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2v-9H4ZM10,17H8v-5h2V17Z"/>',
+		'l:plants': '<path d="M20,2H4C2.9,2 2,2.9 2,4v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2ZM8,8.22c0,-0.86 0.7,-1.56 1.56,-1.56c0.33,0 0.64,0.1 0.89,0.28l-0.01,-0.12c0,-0.86 0.7,-1.56 1.56,-1.56s1.56,0.7 1.56,1.56l-0.01,0.12c0.26,-0.18 0.56,-0.28 0.89,-0.28c0.86,0 1.56,0.7 1.56,1.56c0,0.62 -0.37,1.16 -0.89,1.4C15.63,9.87 16,10.41 16,11.03c0,0.86 -0.7,1.56 -1.56,1.56c-0.33,0 -0.64,-0.11 -0.89,-0.28l0.01,0.12c0,0.86 -0.7,1.56 -1.56,1.56s-1.56,-0.7 -1.56,-1.56l0.01,-0.12c-0.26,0.18 -0.56,0.28 -0.89,0.28C8.7,12.59 8,11.89 8,11.03c0,-0.62 0.37,-1.16 0.89,-1.4C8.37,9.38 8,8.84 8,8.22ZM12,19c-3.31,0 -6,-2.69 -6,-6C9.31,13 12,15.69 12,19c0,-3.31 2.69,-6 6,-6C18,16.31 15.31,19 12,19Z"/><path d="M12,9.62m-1.56,0a1.56,1.56 0 1 1 3.12,0a1.56,1.56 0 1 1 -3.12,0"/>',
+		'l:pets': '<path d="M4.5,9.5m-2.5,0a2.5,2.5 0 1 1 5,0a2.5,2.5 0 1 1 -5,0"/><path d="M9,5.5m-2.5,0a2.5,2.5 0 1 1 5,0a2.5,2.5 0 1 1 -5,0"/><path d="M15,5.5m-2.5,0a2.5,2.5 0 1 1 5,0a2.5,2.5 0 1 1 -5,0"/><path d="M19.5,9.5m-2.5,0a2.5,2.5 0 1 1 5,0a2.5,2.5 0 1 1 -5,0"/><path d="M17.34,14.86c-0.87,-1.02 -1.6,-1.89 -2.48,-2.91c-0.46,-0.54 -1.05,-1.08 -1.75,-1.32c-0.11,-0.04 -0.22,-0.07 -0.33,-0.09c-0.25,-0.04 -0.52,-0.04 -0.78,-0.04s-0.53,0 -0.79,0.05c-0.11,0.02 -0.22,0.05 -0.33,0.09c-0.7,0.24 -1.28,0.78 -1.75,1.32c-0.87,1.02 -1.6,1.89 -2.48,2.91c-1.31,1.31 -2.92,2.76 -2.62,4.79c0.29,1.02 1.02,2.03 2.33,2.32c0.73,0.15 3.06,-0.44 5.54,-0.44h0.18c2.48,0 4.81,0.58 5.54,0.44c1.31,-0.29 2.04,-1.31 2.33,-2.32c0.31,-2.04 -1.3,-3.49 -2.61,-4.8Z"/>',
+		'l:baby': '<path d="M13,2v8h8c0,-4.42 -3.58,-8 -8,-8ZM19.32,15.89C20.37,14.54 21,12.84 21,11L6.44,11l-0.95,-2L2,9v2h2.22s1.89,4.07 2.12,4.42c-1.1,0.59 -1.84,1.75 -1.84,3.08C4.5,20.43 6.07,22 8,22c1.76,0 3.22,-1.3 3.46,-3h2.08c0.24,1.7 1.7,3 3.46,3c1.93,0 3.5,-1.57 3.5,-3.5c0,-1.04 -0.46,-1.97 -1.18,-2.61ZM8,20c-0.83,0 -1.5,-0.67 -1.5,-1.5S7.17,17 8,17s1.5,0.67 1.5,1.5S8.83,20 8,20ZM17,20c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.17,17 17,17s1.5,0.67 1.5,1.5S17.83,20 17,20Z"/>',
+		'l:clothes': '<path d="M21.6,18.2L13,11.75v-0.91c1.65,-0.49 2.8,-2.17 2.43,-4.05c-0.26,-1.31 -1.3,-2.4 -2.61,-2.7C10.54,3.57 8.5,5.3 8.5,7.5h2C10.5,6.67 11.17,6 12,6s1.5,0.67 1.5,1.5c0,0.84 -0.69,1.52 -1.53,1.5C11.43,8.99 11,9.45 11,9.99v1.76L2.4,18.2C1.63,18.78 2.04,20 3,20h9h9C21.96,20 22.37,18.78 21.6,18.2ZM6,18l6,-4.5l6,4.5H6Z"/>',
+		'l:jewelry': '<path d="M12.16,3l-0.32,0l-2.63,5.25l5.58,0Z"/><path d="M16.46,8.25l5.16,0l-2.62,-5.25l-5.16,0Z"/><path d="M21.38,9.75l-8.63,0l0,10.35Z"/><path d="M11.25,20.1l0,-10.35l-8.63,0Z"/><path d="M7.54,8.25l2.62,-5.25l-5.16,0l-2.62,5.25Z"/>',
+		'l:gifts': '<path d="M20,6h-2.18c0.11,-0.31 0.18,-0.65 0.18,-1c0,-1.66 -1.34,-3 -3,-3c-1.05,0 -1.96,0.54 -2.5,1.35l-0.5,0.67l-0.5,-0.68C10.96,2.54 10.05,2 9,2C7.34,2 6,3.34 6,5c0,0.35 0.07,0.69 0.18,1L4,6c-1.11,0 -1.99,0.89 -1.99,2L2,19c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2ZM15,4c0.55,0 1,0.45 1,1s-0.45,1 -1,1s-1,-0.45 -1,-1s0.45,-1 1,-1ZM9,4c0.55,0 1,0.45 1,1s-0.45,1 -1,1s-1,-0.45 -1,-1s0.45,-1 1,-1ZM20,19L4,19v-2h16v2ZM20,14L4,14L4,8h5.08L7,10.83L8.62,12L11,8.76l1,-1.36l1,1.36L15.38,12L17,10.83L14.92,8L20,8v6Z"/>',
+		'l:cars': '<path d="M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99ZM6.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,13 6.5,13s1.5,0.67 1.5,1.5S7.33,16 6.5,16ZM17.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5s-0.67,1.5 -1.5,1.5ZM5,11l1.5,-4.5h11L19,11L5,11Z"/>',
+		'l:bikes': '<path d="M18.18,10l-1.7,-4.68C16.19,4.53 15.44,4 14.6,4H12v2h2.6l1.46,4h-4.81l-0.36,-1H12V7H7v2h1.75l1.82,5H9.9c-0.44,-2.23 -2.31,-3.88 -4.65,-3.99C2.45,9.87 0,12.2 0,15c0,2.8 2.2,5 5,5c2.46,0 4.45,-1.69 4.9,-4h4.2c0.44,2.23 2.31,3.88 4.65,3.99c2.8,0.13 5.25,-2.19 5.25,-5c0,-2.8 -2.2,-5 -5,-5H18.18ZM7.82,16c-0.4,1.17 -1.49,2 -2.82,2c-1.68,0 -3,-1.32 -3,-3s1.32,-3 3,-3c1.33,0 2.42,0.83 2.82,2H5v2H7.82ZM14.1,14h-1.4l-0.73,-2H15C14.56,12.58 14.24,13.25 14.1,14ZM19,18c-1.68,0 -3,-1.32 -3,-3c0,-0.93 0.41,-1.73 1.05,-2.28l0.96,2.64l1.88,-0.68l-0.97,-2.67c0.03,0 0.06,-0.01 0.09,-0.01c1.68,0 3,1.32 3,3S20.68,18 19,18Z"/>',
+		'l:travel': '<path d="M17,6h-2V3c0,-0.55 -0.45,-1 -1,-1h-4C9.45,2 9,2.45 9,3v3H7C5.9,6 5,6.9 5,8v11c0,1.1 0.9,2 2,2c0,0.55 0.45,1 1,1c0.55,0 1,-0.45 1,-1h6c0,0.55 0.45,1 1,1c0.55,0 1,-0.45 1,-1c1.1,0 2,-0.9 2,-2V8C19,6.9 18.1,6 17,6ZM9.5,18H8V9h1.5V18ZM12.75,18h-1.5V9h1.5V18ZM13.5,6h-3V3.5h3V6ZM16,18h-1.5V9H16V18Z"/>',
+		'l:outdoors': '<path d="M13.5,5.5c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2s-2,0.9 -2,2S12.4,5.5 13.5,5.5ZM17.5,10.78c-1.23,-0.37 -2.22,-1.17 -2.8,-2.18l-1,-1.6c-0.41,-0.65 -1.11,-1 -1.84,-1c-0.78,0 -1.59,0.5 -1.78,1.44S7,23 7,23h2.1l1.8,-8l2.1,2v6h2v-7.5l-2.1,-2l0.6,-3c1,1.15 2.41,2.01 4,2.34V23H19V9h-1.5L17.5,10.78ZM7.43,13.13l-2.12,-0.41c-0.54,-0.11 -0.9,-0.63 -0.79,-1.17l0.76,-3.93c0.21,-1.08 1.26,-1.79 2.34,-1.58l1.16,0.23L7.43,13.13Z"/>',
+		'l:sports': '<path d="M20.57,14.86L22,13.43L20.57,12L17,15.57L8.43,7L12,3.43L10.57,2L9.14,3.43L7.71,2L5.57,4.14L4.14,2.71L2.71,4.14l1.43,1.43L2,7.71l1.43,1.43L2,10.57L3.43,12L7,8.43L15.57,17L12,20.57L13.43,22l1.43,-1.43L16.29,22l2.14,-2.14l1.43,1.43l1.43,-1.43l-1.43,-1.43L22,16.29Z"/>',
+		'l:wine': '<path d="M6,3l0,6c0,2.97 2.16,5.43 5,5.91V19H8v2h8v-2h-3v-4.09c2.84,-0.48 5,-2.94 5,-5.91l0,-6H6ZM16,8H8l0,-3h8C16,5 16,8 16,8Z"/>',
+		'l:firstaid': '<path d="M20,6h-4V4c0,-1.1 -0.9,-2 -2,-2h-4C8.9,2 8,2.9 8,4v2H4C2.9,6 2,6.9 2,8v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8C22,6.9 21.1,6 20,6ZM10,4h4v2h-4V4ZM16,15h-3v3h-2v-3H8v-2h3v-3h2v3h3V15Z"/>',
+		'l:documents': '<path d="M14,2L6,2c-1.1,0 -1.99,0.9 -1.99,2L4,20c0,1.1 0.89,2 1.99,2L18,22c1.1,0 2,-0.9 2,-2L20,8l-6,-6ZM16,18L8,18v-2h8v2ZM16,14L8,14v-2h8v2ZM13,9L13,3.5L18.5,9L13,9Z"/>',
+		'l:receipts': '<path d="M18,17L6,17v-2h12v2ZM18,13L6,13v-2h12v2ZM18,9L6,9L6,7h12v2ZM3,22l1.5,-1.5L6,22l1.5,-1.5L9,22l1.5,-1.5L12,22l1.5,-1.5L15,22l1.5,-1.5L18,22l1.5,-1.5L21,22L21,2l-1.5,1.5L18,2l-1.5,1.5L15,2l-1.5,1.5L12,2l-1.5,1.5L9,2L7.5,3.5L6,2L4.5,3.5L3,2v20Z"/>',
+		'l:warranties': '<path d="M12,1L3,5v6c0,5.55 3.84,10.74 9,12c5.16,-1.26 9,-6.45 9,-12L21,5l-9,-4ZM10,17l-4,-4l1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8Z"/>',
+		'l:money': '<path d="M19.83,7.5l-2.27,-2.27c0.07,-0.42 0.18,-0.81 0.32,-1.15C17.96,3.9 18,3.71 18,3.5C18,2.67 17.33,2 16.5,2c-1.64,0 -3.09,0.79 -4,2l-5,0C4.46,4 2,6.46 2,9.5S4.5,21 4.5,21l5.5,0v-2h2v2l5.5,0l1.68,-5.59L22,14.47V7.5H19.83ZM13,9H8V7h5V9ZM16,11c-0.55,0 -1,-0.45 -1,-1c0,-0.55 0.45,-1 1,-1s1,0.45 1,1C17,10.55 16.55,11 16,11Z"/>',
+		'l:boxes': '<path d="M20,2H4C3,2 2,2.9 2,4v3.01C2,7.73 2.43,8.35 3,8.7V20c0,1.1 1.1,2 2,2h14c0.9,0 2,-0.9 2,-2V8.7c0.57,-0.35 1,-0.97 1,-1.69V4C22,2.9 21,2 20,2ZM15,14H9v-2h6V14ZM20,7H4V4h16V7Z"/>',
+		'l:checklist': '<path d="M22,7h-9v2h9V7ZM22,15h-9v2h9V15ZM5.54,11L2,7.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,11ZM5.54,19L2,15.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,19Z"/>',
+		'l:dates': '<path d="M17,12h-5v5h5v-5ZM16,1v2L8,3L8,1L6,1v2L5,3c-1.11,0 -1.99,0.9 -1.99,2L3,19c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2L21,5c0,-1.1 -0.9,-2 -2,-2h-1L18,1h-2ZM19,19L5,19L5,8h14v11Z"/>',
+		'l:places': '<path d="M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7ZM12,11.5c-1.38,0 -2.5,-1.12 -2.5,-2.5s1.12,-2.5 2.5,-2.5s2.5,1.12 2.5,2.5s-1.12,2.5 -2.5,2.5Z"/>',
+		'l:people': '<path d="M16,11c1.66,0 2.99,-1.34 2.99,-3S17.66,5 16,5c-1.66,0 -3,1.34 -3,3s1.34,3 3,3ZM8,11c1.66,0 2.99,-1.34 2.99,-3S9.66,5 8,5C6.34,5 5,6.34 5,8s1.34,3 3,3ZM8,13c-2.33,0 -7,1.17 -7,3.5L1,19h14v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5ZM16,13c-0.29,0 -0.62,0.02 -0.97,0.05c1.16,0.84 1.97,1.97 1.97,3.45L17,19h6v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5Z"/>',
+		'l:favorites': '<path d="M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2L9.19,8.63L2,9.24l5.46,4.73L5.82,21Z"/>'
+	});
+	const LIST_ICON = new Map(LIST_ICONS.map((x) => [x.id, x]));
+	// Font Awesome names, without fa-, to Basil's icons: each icon's own name first, then the aliases
+	const BY_FA = new Map(LIST_ICONS.map((x) => [x.fa, x]));
+	LIST_ICONS.forEach((x) => x.aliases.forEach((a) => { if (!BY_FA.has(a)) BY_FA.set(a, x); }));
+
+	// The icon a list's icon_css_class names: the first Font Awesome name in it Basil knows, or a
+	// Basil icon's own id; null for none, and for a class Basil has no icon for
+	function iconFromClass(cls)
+	{
+		const tokens = String(cls || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+		for (const t of tokens) if (t.startsWith('fa-') && BY_FA.has(t.slice(3))) return BY_FA.get(t.slice(3));
+		for (const t of tokens) if (LIST_ICON.has(t)) return LIST_ICON.get(t);
+		return null;
+	}
+	// The ICONS name for icon id [id]; the plain list icon for none
+	const listIconName = (id) => (LIST_ICON.has(id) ? 'l:' + id : 'note');
+	const entityIcon = (e) => listIconName((iconFromClass(e && e.icon_css_class) || {}).id);
+	// What to save as icon_css_class for icon [chosen] (null: none) on a list saved with [current];
+	// null when the icon doesn't change, so a class set in grocy stays as grocy wrote it. None is ''.
+	function classToSave(chosen, current)
+	{
+		const now = LIST_ICON.get(chosen) || null;
+		if ((now ? now.id : null) === ((iconFromClass(current) || {}).id || null)) return null;
+		return now ? 'fa-solid fa-' + now.fa : '';
+	}
+
 	// ---------------------------------------------------------------- pages
 
 	function registerPages()
@@ -477,7 +592,7 @@
 		for (let i = B.pages.length - 1; i >= 0; i--) if (B.pages[i].entity) B.pages.splice(i, 1);
 		for (const e of S.data.entities)
 		{
-			B.pages.push({ entity: true, id: pageId(e), label: e.caption || e.name, icon: 'note', sub: e.description || 'Your own list', view: renderEntity });
+			B.pages.push({ entity: true, id: pageId(e), label: e.caption || e.name, icon: entityIcon(e), sub: e.description || 'Your own list', view: renderEntity });
 		}
 		B.pages.push({ entity: true, id: 'entities', label: 'Custom entities', icon: 'db', menu: false, view: renderManage,
 			sub: S.data.entities.length ? 'Add lists of your own, or change their fields' : 'Lists of your own, with the fields you choose' });
@@ -544,7 +659,7 @@
 		// A redraw while typing (Sync finishing) keeps the search box focused where it was
 		const typing = document.activeElement && document.activeElement.id === 'entity-q' ? document.activeElement.selectionStart : null;
 		v.innerHTML = `
-			${topbar(e.caption || e.name, links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : '')}
+			${topbar(e.caption || e.name, links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : '', entityIcon(e))}
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span></label>` : ''}
 			<div class="entity-bar">
@@ -1325,7 +1440,7 @@
 			{
 				const n = fieldsOf(e).length;
 				return `<a class="card shop-item entity-card" href="#/${pageId(e)}">
-					<span class="thumb sm emoji">${icon('note')}</span>
+					<span class="thumb sm emoji">${icon(entityIcon(e))}</span>
 					<div class="body"><div class="title">${esc(e.caption || e.name)}</div>
 						<div class="meta">${esc([`${n} field${n === 1 ? '' : 's'}`, e.description].filter(Boolean).join(' • '))}</div></div>
 					<button class="icon-btn" data-act="entity-edit" data-id="${e.id}" title="Change">${icon('pencil')}</button>
@@ -1340,7 +1455,8 @@
 	{
 		const e = id ? entityOf(id) : null;
 		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '',
-			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1', codes_on_cards: codesOnCards(e) };
+			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1', codes_on_cards: codesOnCards(e),
+			icon: (iconFromClass(e && e.icon_css_class) || {}).id || null, picking: false };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
 		st.prefixLocked = prefixIssued(e);
@@ -1352,12 +1468,17 @@
 			sheet.innerHTML = `
 				<div class="grab"></div>
 				<div class="edit-head">
-					<span class="thumb lg emoji">${icon('db')}</span>
+					<span class="thumb lg emoji" data-act="entity-icon-open" title="Choose an icon">${icon(listIconName(st.icon))}</span>
 					<div><h2 style="margin:0">${e ? 'Change ' + esc(e.caption || e.name) : 'Add custom entity'}</h2><div class="muted">${e ? 'Its name, and the fields each item has' : 'A list of your own'}</div></div>
 					${e ? `<button class="icon-btn danger" data-act="entity-delete" data-id="${e.id}" title="Delete">${icon('trash')}</button>` : ''}
 				</div>
 				<div class="field"><label>Name</label><input data-f="caption" value="${esc(st.caption)}" maxlength="100" placeholder="Warranties"><small class="faint">${e ? `Its short name is ${esc(e.name)}` : 'It also gets a short name from this, which can’t change later'}</small></div>
 				<div class="field"><label>Description</label><input data-f="description" value="${esc(st.description)}" maxlength="200" placeholder="What goes in it"></div>
+				<div class="field"><label id="entity-icon-label">Icon</label>
+					<button type="button" class="icon-choice" data-act="entity-icon-open" aria-expanded="${st.picking}" aria-labelledby="entity-icon-label entity-icon-name"><span class="ico">${icon(listIconName(st.icon))}</span><span id="entity-icon-name">${esc(LIST_ICON.has(st.icon) ? LIST_ICON.get(st.icon).label : 'None: the plain list icon')}</span>${icon(st.picking ? 'chevU' : 'chevD')}</button>
+					${st.picking ? `<div class="icon-grid" role="radiogroup" aria-labelledby="entity-icon-label">${[{ id: null, label: 'None' }].concat(LIST_ICONS).map((x) =>
+						`<button type="button" role="radio" aria-checked="${x.id === st.icon}" class="${x.id === st.icon ? 'on' : ''}" data-act="entity-icon" data-icon="${x.id || ''}" title="${esc(x.label)}" aria-label="${esc(x.label)}">${icon(listIconName(x.id))}</button>`).join('')}</div>` : ''}
+				</div>
 				${C.itemLabels ? `<label class="dlg-label">Item labels</label>
 				<div class="field-grid">
 					<div class="field"><label>Code prefix</label><input data-f="code_prefix" value="${esc(st.code_prefix)}" maxlength="9" placeholder="BK" autocomplete="off" autocapitalize="characters" spellcheck="false"${st.prefixLocked ? ' disabled' : ''}></div>
@@ -1406,6 +1527,22 @@
 		renderView();
 	}
 
+	// In the list's sheet: [id] chooses that icon (null: none) and closes the grid; undefined opens
+	// or closes it. The sheet is drawn again from what's typed, which its inputs keep in st.
+	function entityIconPick(id)
+	{
+		const sheet = $('.sheet.open.entity-edit');
+		if (!sheet || !sheet._draw) return;
+		const st = sheet._st;
+		if (id === undefined) st.picking = !st.picking;
+		else { st.icon = id; st.picking = false; }
+		const scroll = sheet.scrollTop;
+		sheet._draw();
+		sheet.scrollTop = scroll;
+		const back = sheet.querySelector(id === undefined && st.picking ? '.icon-grid button.on, .icon-grid button' : '.icon-choice');
+		if (back) back.focus({ preventScroll: true });
+	}
+
 	async function saveEntity(id)
 	{
 		const sheet = $('.sheet.open.entity-edit');
@@ -1415,6 +1552,8 @@
 		// Every list is in the menu, arranged with tap and hold; a new one is also in grocy's own sidebar
 		const body = { caption: st.caption.trim(), description: st.description.trim() || null };
 		if (!id) body.show_in_sidebar_menu = 1;
+		const iconClass = classToSave(st.icon, id ? (entityOf(id) || {}).icon_css_class : null);
+		if (iconClass != null && (id || iconClass)) body.icon_css_class = iconClass;
 		if (C.itemLabels)
 		{
 			const h = codeHint(st);
@@ -1766,6 +1905,9 @@
 		'item-file-open': (el) => openFile(el.dataset.v),
 		'entity-edit': (el) => { closeSheet(true); openEntity(el.dataset.id); },
 		'entity-save': (el) => saveEntity(el.dataset.id),
+		// The list's Icon: open or close the grid of them; choosing one closes it
+		'entity-icon-open': () => entityIconPick(undefined),
+		'entity-icon': (el) => entityIconPick(el.dataset.icon || null),
 		'entity-delete': (el) => deleteEntity(el.dataset.id),
 		'field-edit': (el) => editField(el.dataset.entity, el.dataset.id),
 		'entity-filter': (el) => editFilter(el.dataset.entity, el.dataset.field),

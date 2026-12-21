@@ -4602,3 +4602,76 @@ a.dlg-item {
 .nav-arrange .arr-row:nth-child(4) { border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0; margin-bottom: 26px; position: relative; }
 .nav-arrange .arr-row:nth-child(4)::after { content: "On More"; position: absolute; left: 4px; bottom: -22px; font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
 .nav-arrange .arr-row.dragging:nth-child(4) { margin-bottom: 26px; }
+
+/* A custom list's icon before its name, where the name shows */
+.page-title svg.title-ico {
+	width: .85em;
+	height: .85em;
+	margin-right: 10px;
+	vertical-align: -.08em;
+	fill: var(--accent);
+}
+
+/* A custom list's Icon: the one it has, opened to a grid of all of them */
+.icon-choice {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 50px;
+	padding: 6px 14px 6px 8px;
+	border-radius: 14px;
+	border: 1px solid var(--border);
+	background: var(--sunken);
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.icon-choice:hover {
+	border-color: var(--border-strong);
+}
+
+.icon-choice > .ico {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.icon-choice > span:not(.ico) {
+	flex: 1;
+	min-width: 0;
+}
+
+.icon-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+	gap: 6px;
+	margin-top: 8px;
+}
+
+.icon-grid button {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	border-radius: 12px;
+	border: 1px solid transparent;
+	background: var(--surface);
+	color: var(--text-2);
+	cursor: pointer;
+}
+
+.icon-grid button:hover {
+	border-color: var(--border);
+}
+
+.icon-grid button.on {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+}
