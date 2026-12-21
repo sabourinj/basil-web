@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.55
+
+- Plan leads with tonight. Today's meal under way (or, nearer its time, the next one) is a large card at the top, with its picture, a green dot when it's under way, and **Save leftovers**. With nothing planned, it says so with an **Add** button.
+- Below it: **Earlier today**, the meals before it; **Leftovers to eat**, as picture cards you scroll sideways, each with **Plan**; then What can I make?, and **Coming up**, the rest of today and the days ahead as compact cards, each meal a line with its name and time.
+- A day with nothing planned is one dashed line with a chip for each meal still to come. While you drag a meal, nothing moves: drop it on a meal or on a chip. Pages before or after today show just the days, side by side on a wide screen.
+- Two meals at the same time, like Lunch and Kids' lunch, are no longer split by the meal under way: the later one in your meal plan's order is the one under way, and the meal before both is over.
+
 ## 0.5.54
 
 - Plan reads as a timeline. Each day is a line with its meals on it, each meal's name and time to the left ("Dinner · 6:00 PM", in your own time format), and a green line marks now among today's meals.

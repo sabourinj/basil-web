@@ -58,12 +58,13 @@
 		return t != null && t <= nowMinutes();
 	}
 
-	// Today's two latest meals whose time has passed: the one under way and the one before it
+	// Today's two latest meals whose time has passed: the one under way and the one before it. Of two
+	// meals at the same time, the later one in the day's order is the one under way.
 	function recentSections()
 	{
 		const now = nowMinutes();
-		return named().map((s) => ({ id: s.id, t: parseMealTime(s.time_info) })).filter((x) => x.t != null && x.t <= now)
-			.sort((a, b) => b.t - a.t).slice(0, 2).map((x) => x.id);
+		return named().map((s, i) => ({ id: s.id, i, t: parseMealTime(s.time_info) })).filter((x) => x.t != null && x.t <= now)
+			.sort((a, b) => b.t - a.t || b.i - a.i).slice(0, 2).map((x) => x.id);
 	}
 
 	// A meal that's over: passed, and not one of today's two latest. Those stay at full strength
@@ -144,26 +145,37 @@
 		return { cls: 'green', text: 'In stock' };
 	}
 
-	function mealCard(m, faded, from)
+	// What a meal says: its name, amount, whether stock covers it, and a meal idea's instructions
+	function mealBody(m, info)
 	{
-		const info = entryInfo(m);
-		if (!info) return '';
 		let chip = '';
 		if (m.done == 1) chip = '<span class="tag green">Done</span>';
 		else if (info.fulfil) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
 		else if (info.stock) chip = `<span class="tag ${info.stock.cls}">${esc(info.stock.text)}</span>`;
 		const open = S.ui.openMeal === m.id;
 		return `
-			<div class="card meal ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
-				${info.path ? `<span data-act="photo" data-path="${esc(info.path)}">${info.th}</span>` : info.th}
 				<div class="body">
 					<div class="title ${info.note ? 'note' : ''}">${esc(info.title)}</div>
 					${info.sub ? `<div class="muted">${esc(info.sub)}</div>` : ''}
 					${chip}
 					${info.instructions ? `<div class="faint more">${open ? 'Hide instructions ▴' : 'Instructions ▾'}</div>${open ? `<div class="instructions">${esc(info.instructions)}</div>` : ''}` : ''}
-				</div>
-				${info.ai ? `<span class="ai-mark" title="From Gemini">${icon('sparkle')}</span>` : ''}
-				<button class="icon-btn" data-act="meal-menu" data-id="${m.id}" title="More">${icon('dots')}</button>
+				</div>`;
+	}
+
+	const mealTail = (m, info) => `${info.ai ? `<span class="ai-mark" title="From Gemini">${icon('sparkle')}</span>` : ''}
+				<button class="icon-btn" data-act="meal-menu" data-id="${m.id}" title="More">${icon('dots')}</button>`;
+
+	// A meal on Plan: its picture (tap to enlarge), what it says, and the ⋯ menu. [cls] and [lead] make it
+	// a compact line with its meal of the day before the picture.
+	function mealCard(m, faded, from, cls, lead)
+	{
+		const info = entryInfo(m);
+		if (!info) return '';
+		return `
+			<div class="card meal ${cls || ''} ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
+				${lead || ''}${info.path ? `<span data-act="photo" data-path="${esc(info.path)}">${info.th}</span>` : info.th}
+				${mealBody(m, info)}
+				${mealTail(m, info)}
 			</div>`;
 	}
 
@@ -321,23 +333,43 @@
 		return new Date(2000, 0, 1, Math.floor(t / 60), t % 60).toLocaleTimeString(C.locale, { hour: 'numeric', minute: '2-digit' });
 	}
 
-	// One meal of a day on the timeline: its name and time, a dot on the line, and what's planned
-	const stop = (o) => `
-		<div class="stop ${o.cls || ''}" ${o.drop || ''}>
-			<div class="stop-time">${o.sec ? `<b>${esc(o.sec.name)}</b><span>${esc(timeLabel(o.sec))}</span>` : ''}</div>
-			<span class="stop-dot"></span>
-			<div class="stop-body">${o.body}</div>
-		</div>`;
+	// The meal Plan leads with today: the one under way, until it's nearer the next meal's time than its
+	// own; then, as before the first meal, the next one. With no meals of the day in Grocy, the whole day.
+	function focusMeal()
+	{
+		const sections = named();
+		if (!sections.length) return { sec: null, state: 'today' };
+		const now = nowMinutes();
+		const cur = sectionOf(recentSections()[0]);
+		const day = iso(today());
+		const nextOne = sections.find((s) => !sectionPassed(day, s) && parseMealTime(s.time_info) > now);
+		if (cur && !(nextOne && now - parseMealTime(cur.time_info) > parseMealTime(nextOne.time_info) - now)) return { sec: cur, state: 'now' };
+		return { sec: nextOne || sections.find((s) => !sectionPassed(day, s)) || sections[0], state: 'next' };
+	}
 
-	// Today's Now mark, between the meal under way and the next
-	const nowLine = () => `
-		<div class="now-line" aria-label="Now">
-			<div class="stop-time">${esc(new Date().toLocaleTimeString(C.locale, { hour: 'numeric', minute: '2-digit' }))}</div>
-			<span class="stop-dot"></span><span class="bar"></span>
-		</div>`;
+	const slotKey = (slot) => slot.day + '|' + (slot.section ? slot.section.id : '');
+	// An open meal's chip to add to it, which also takes a dragged meal
+	const addChip = (day, sec) =>
+	{
+		const k = day + '|' + (sec ? sec.id : '');
+		return `<button class="chip" data-act="plan-add" data-drop="${k}" data-day="${day}" data-section="${sec ? sec.id : ''}" title="Add to ${esc(periodLabel(k))}">${icon('plus')}${esc(sec ? sec.name : 'Add a meal')}</button>`;
+	};
+	const mealLabel = (sec) => `<span class="ml">${sec ? `<b>${esc(sec.name)}</b><span>${esc(timeLabel(sec))}</span>` : ''}</span>`;
 
-	const addLine = (day, sec) => `<button class="add-line" data-act="plan-add" data-day="${day}" data-section="${sec ? sec.id : ''}" title="Add to ${esc(periodLabel(day + '|' + (sec ? sec.id : '')))}">${icon('plus')}Add ${esc(sec ? sec.name.toLowerCase() : 'a meal')}</button>`;
-	const dropBox = '<div class="drop-box"><span class="idle">Nothing planned</span><span class="arm">Drop here</span></div>';
+	// The meal under way, large, with its picture and Save leftovers
+	function heroCard(m, from)
+	{
+		const info = entryInfo(m);
+		if (!info) return '';
+		const big = info.path ? info.path.replace(/best_fit_width=\d+/, 'best_fit_width=960').replace(/&best_fit_height=\d+/, '') : '';
+		const save = B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
+		return `
+			<div class="card meal hero ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
+				${big ? `<div class="hero-pic" data-act="photo" data-path="${esc(info.path)}">${imgTag(big)}</div>` : ''}
+				<div class="hero-body">${big ? '' : info.th}${mealBody(m, info)}${mealTail(m, info)}</div>
+				${save}
+			</div>`;
+	}
 
 	function renderPlan(v)
 	{
@@ -351,80 +383,102 @@
 		const range = n === 1 ? fmtDay(s, { weekday: 'long', month: 'short', day: 'numeric' })
 			: s.getMonth() === end.getMonth() ? `${fmtDay(s)} – ${end.getDate()}` : `${fmtDay(s)} – ${fmtDay(end)}`;
 
-		// Leftovers still good, and the next open meals to put them and ideas in: at the meal on a
-		// narrow screen, in the side column on a wide one
-		const slots = off === 0 && !drag ? openMeals(2) : [];
-		const planned = new Set(S.data.mealplan.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
-		const leftovers = slots.length ? leftoversFor(slots[0].day).filter((x) => !planned.has(x.p.name.toLowerCase())) : [];
-		const place = new Map();
-		let side = '';
-		const put2 = (slot, html) => { const k = slot.day + '|' + (slot.section ? slot.section.id : ''); place.set(k, (place.get(k) || '') + html); side += html; };
-		if (slots.length)
-		{
-			if (leftovers.length)
-			{
-				put2(slots[0], leftoversCard(leftovers, slots[0]));
-				put2(slots[1] || slots[0], ideasCard(slots[1] || slots[0]));
-			}
-			else put2(slots[0], ideasCard(slots[0]));
-		}
-		const helps = (k) => (place.has(k) ? `<div class="inline-help">${place.get(k)}</div>` : '');
-
-		const yesterday = off === 0 ? entriesOn(iso(addDays(today(), -1))).filter((m) => m.done != 1 && entryInfo(m)) : [];
 		const sections = named();
-		const timed = sections.some((sec) => parseMealTime(sec.time_info) != null);
-		const latest = recentSections()[0];
+		const onToday = off === 0;
+		const day0 = iso(today());
+		const canSave = B.flag('STOCK') && B.can('stock', 'edit');
+
+		// A meal of a day, its dishes on compact lines; while it's still to come a meal can be dropped on it
+		const group = (day, sec, mine) =>
+		{
+			const k = day + '|' + (sec ? sec.id : '');
+			const faded = sec ? sectionOver(day, sec) : daysUntil(day) < 0;
+			return `<div class="pgroup" ${upcoming(day, sec) ? `data-drop="${k}"` : ''}>${mine.map((m, i) => mealCard(m, faded, k, 'line', i ? mealLabel(null) : mealLabel(sec))).join('')}</div>`;
+		};
+		const mineIn = (es, sec) => es.filter((m) => (sec ? m.section_id == sec.id : inSection(m, null)) && entryInfo(m)).sort((a, b) => a.id - b.id);
+
+		// A day as a card of compact lines, from the meal after [from] (an index into the meals of the
+		// day) on. A day with nothing planned is one dashed line. Each meal still to come has a chip to add
+		// to it, which also takes a dragged meal: nothing changes shape while a meal is dragged.
 		let any = false;
-		const days = Array.from({ length: n }, (_, i) => iso(addDays(s, i))).map((day) =>
+		const dayCard = (day, from, title) =>
 		{
 			const es = entriesOn(day);
-			if (es.length) any = true;
 			const diff = daysUntil(day);
 			const d = parseDay(day);
-			const name = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : d.toLocaleDateString(C.locale, { weekday: 'long' });
-			const sub = diff >= -1 && diff <= 1 ? d.toLocaleDateString(C.locale, { weekday: 'short', month: 'short', day: 'numeric' }) : fmtDay(d);
-			// Each meal of the day is a period a dragged meal can be dropped on, if it's still to come
-			const drop = (sec) => (upcoming(day, sec) ? `data-drop="${day}|${sec ? sec.id : ''}"` : '');
-			const loose = es.filter((m) => inSection(m, null)).sort((a, b) => a.id - b.id);
-			const stops = [];
-			const hasHelp = [...place.keys()].some((k) => k.startsWith(day + '|'));
-			if (!es.some(entryInfo) && !hasHelp && !drag)
+			const name = title || (diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : d.toLocaleDateString(C.locale, { weekday: 'long' }));
+			const sub = title ? '' : diff >= -1 && diff <= 1 ? d.toLocaleDateString(C.locale, { weekday: 'short', month: 'short', day: 'numeric' }) : fmtDay(d);
+			const groups = [];
+			const open = [];
+			const loose = mineIn(es, null);
+			if (loose.length) groups.push(group(day, null, loose));
+			else if (!sections.length && upcoming(day, null)) open.push(null);
+			sections.forEach((sec, i) =>
 			{
-				// A day with nothing planned folds to one line, with a chip for each meal still to come
-				const open = diff < 0 ? [] : sections.length ? sections.filter((sec) => upcoming(day, sec)) : [null];
-				stops.push(stop({ cls: `open ${diff < 0 ? 'over' : ''}`, body: `<div class="empty-line"><span>Nothing planned</span>${open.map((sec) => `<button class="chip" data-act="plan-add" data-day="${day}" data-section="${sec ? sec.id : ''}" title="Add to ${esc(periodLabel(day + '|' + (sec ? sec.id : '')))}">${icon('plus')}${esc(sec ? sec.name : 'Add')}</button>`).join('')}</div>` }));
-			}
-			else
+				if (i <= from) return;
+				const mine = mineIn(es, sec);
+				if (mine.length) groups.push(group(day, sec, mine));
+				else if (upcoming(day, sec)) open.push(sec);
+			});
+			if (groups.length) any = true;
+			const head = `<div class="dh"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
+			if (!groups.length)
 			{
-				// Meals without a meal of the day (or with no meals named) come first, without a time
-				if (loose.length || place.has(day + '|'))
-					stops.push(stop({ cls: diff < 0 ? 'over' : '', drop: drop(null), body: loose.map((m) => mealCard(m, diff < 0, day + '|')).join('') + helps(day + '|') }));
-				else if (!sections.length && upcoming(day, null))
-					stops.push(stop({ cls: 'open', drop: drop(null), body: drag ? dropBox : addLine(day, null) }));
-				// Before the first meal of the day, Now goes at the top
-				if (diff === 0 && timed && latest == null && sections.length) stops.push(nowLine());
-				for (const sec of sections)
-				{
-					const k = day + '|' + sec.id;
-					const mine = es.filter((m) => m.section_id == sec.id && entryInfo(m)).sort((a, b) => a.id - b.id);
-					const faded = sectionOver(day, sec);
-					if (mine.length)
-						stops.push(stop({ sec, cls: faded ? 'over' : '', drop: drop(sec), body: mine.map((m) => mealCard(m, faded, k)).join('') + helps(k) }));
-					// A meal still to come with nothing in it: add to it, or drop a meal on it
-					else if (upcoming(day, sec))
-						stops.push(stop({ sec, cls: 'open', drop: drop(sec), body: (drag ? dropBox : addLine(day, sec)) + helps(k) }));
-					if (diff === 0 && latest != null && sec.id == latest) stops.push(nowLine());
-				}
-				if (!stops.length) stops.push(stop({ cls: 'open over', body: '<div class="empty-line"><span>Nothing planned</span></div>' }));
+				if (title && !open.length) return '';
+				return `<div class="pday bare ${diff < 0 ? 'past' : ''}">${head}<span class="none">Nothing planned</span>${open.map((sec) => addChip(day, sec)).join('')}</div>`;
 			}
-			return `
-				<section class="tday ${diff === 0 ? 'today' : ''} ${diff < 0 ? 'past' : ''}">
-					<div class="day ${diff === 0 ? 'today' : ''}"><b>${esc(name)}</b><span>${esc(sub)}</span></div>
-					<div class="rail">${stops.join('')}</div>
-				</section>`;
-		}).join('');
+			const adds = open.length ? `<div class="adds">${open.map((sec) => addChip(day, sec)).join('')}</div>` : '';
+			return `<section class="card pday ${diff === 0 ? 'today' : ''} ${diff < 0 ? 'past' : ''}">${head}${groups.join('')}${adds}</section>`;
+		};
 
-		const leftoversBtn = B.flag('STOCK') && B.can('stock', 'edit') ? `<button class="icon-btn" data-act="leftovers" title="Save leftovers">${icon('takeout')}</button>` : '';
+		// ---- Today: the meal it leads with, the meals before it, the leftovers and ideas ----
+		let nowCol = '';
+		let fromIdx = -1;
+		if (onToday)
+		{
+			const es0 = entriesOn(day0);
+			const focus = focusMeal();
+			const sec = focus.sec;
+			fromIdx = sec ? sections.findIndex((x) => x.id == sec.id) : sections.length;
+			const key = day0 + '|' + (sec ? sec.id : '');
+			const mine = mineIn(es0, sec);
+			if (mine.length) any = true;
+			const label = sec ? sec.name : 'Today';
+			nowCol += `<h2 class="plan-h">${focus.state === 'now' ? '<span class="nowdot"></span>' : ''}${esc(label)}${focus.state === 'now' ? ' · now' : focus.state === 'next' ? ' · next' : ''}<span class="sp"></span>${sec ? `<span class="t">${esc(timeLabel(sec))}</span>` : ''}</h2>`;
+			const body = mine.length ? mine.map((m) => heroCard(m, key)).join('')
+				: `<div class="card hero-empty">${icon('utensils')}<span>Nothing planned for ${esc(sec ? sec.name.toLowerCase() : 'today')}</span><button class="btn" data-act="plan-add" data-day="${day0}" data-section="${sec ? sec.id : ''}">${icon('plus')}Add</button></div>`;
+			nowCol += `<div class="hero-slot" ${upcoming(day0, sec) ? `data-drop="${key}"` : ''}>${body}</div>`;
+
+			// The meals before it, the latest first; the one just before stays at full strength
+			if (sec)
+			{
+				const earlier = sections.slice(0, fromIdx).filter((x) => mineIn(es0, x).length).reverse();
+				if (earlier.length) nowCol += `<h2 class="plan-h">Earlier today</h2><div class="card pday lines">${earlier.map((x) => group(day0, x, mineIn(es0, x))).join('')}</div>`;
+			}
+
+			// Leftovers still good, as picture cards, for the next open meal; ideas for the one after
+			const slots = openMeals(2);
+			const planned = new Set(S.data.mealplan.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
+			const leftovers = leftoversFor(slots.length ? slots[0].day : day0).filter((x) => !planned.has(x.p.name.toLowerCase()));
+			if (leftovers.length)
+			{
+				const slot = slots[0];
+				nowCol += `<h2 class="plan-h">Leftovers to eat${slot ? `<small>for ${esc(periodLabel(slotKey(slot)))}</small>` : ''}</h2>
+					<div class="shelf">${leftovers.map((r) => `<div class="lo">${thumb(r.p, 320, 'lo-pic')}<div class="lb"><b>${esc(r.p.name)}</b><small>${esc(goodText(r))}</small>
+						<button class="btn" data-act="lo-plan" data-id="${r.p.id}" data-day="${slot ? slot.day : day0}" data-section="${slot && slot.section ? slot.section.id : ''}">${icon('calendar')}Plan</button></div></div>`).join('')}
+						${canSave ? `<button class="lo save" data-act="leftovers">${icon('takeout')}Save leftovers</button>` : ''}</div>`;
+			}
+			const ideaSlot = leftovers.length ? slots[1] || slots[0] : slots[0];
+			if (ideaSlot) nowCol += ideasCard(ideaSlot);
+		}
+
+		// ---- The days ahead: today's meals after the one it leads with, then the next days ----
+		const days = Array.from({ length: n }, (_, i) => iso(addDays(s, i)));
+		const list = (onToday ? [dayCard(day0, fromIdx, 'Later today')] : [])
+			.concat(days.filter((day) => !onToday || day !== day0).map((day) => dayCard(day, -1))).join('');
+
+		const yesterday = onToday ? entriesOn(iso(addDays(today(), -1))).filter((m) => m.done != 1 && entryInfo(m)) : [];
+		const leftoversBtn = canSave ? `<button class="icon-btn" data-act="leftovers" title="Save leftovers">${icon('takeout')}</button>` : '';
 		v.innerHTML = `
 			${topbar('Plan', leftoversBtn + (B.pageOf('recipes') ? `<a class="icon-btn" href="#/recipes" title="Recipes">${icon('book')}</a>` : '') + (links() ? `<a class="icon-btn" href="${U('/mealplan')}" title="Edit the meal plan in Grocy">${icon('external')}</a>` : ''))}
 			<div class="week-nav" id="week-nav">
@@ -432,17 +486,15 @@
 				<button class="label" data-act="week-today" ${off ? '' : 'disabled'}><b>${esc(titleText)}</b><span>${esc(range)}${off ? ' · tap for today' : ''}</span></button>
 				<button class="icon-btn" data-act="week" data-id="1" title="Next ${nDays}">${icon('chevR')}</button>
 			</div>
-			<div class="plan-wrap">
-				<div class="plan-main">
-					${yesterday.length ? `
-					<div class="card yesterday">
-						<b>Yesterday · not marked done</b>
-						${yesterday.map((m) => `<div class="row"><span>${esc(entryInfo(m).title)}</span><button class="btn" data-act="meal-done" data-id="${m.id}">${icon('check')}Done</button></div>`).join('')}
-					</div>` : ''}
-					${!any && !place.size ? `<div class="empty">${icon('utensils')}<div>Nothing planned for ${n === 1 ? 'this day' : `these ${nDays}`}. Plan meals here.</div></div>` : ''}
-					<div class="timeline" id="week-grid">${days}</div>
-				</div>
-				${side ? `<aside class="plan-side">${side}</aside>` : ''}
+			${yesterday.length ? `
+			<div class="card yesterday">
+				<b>Yesterday · not marked done</b>
+				${yesterday.map((m) => `<div class="row"><span>${esc(entryInfo(m).title)}</span><button class="btn" data-act="meal-done" data-id="${m.id}">${icon('check')}Done</button></div>`).join('')}
+			</div>` : ''}
+			${!onToday && !any ? `<div class="empty">${icon('utensils')}<div>Nothing planned for ${n === 1 ? 'this day' : `these ${nDays}`}. Plan meals here.</div></div>` : ''}
+			<div class="plan-b ${onToday ? 'split' : 'solo'}" id="week-grid">
+				${onToday ? `<div class="now-col">${nowCol}</div>` : ''}
+				<div class="list-col">${onToday && list ? '<h2 class="plan-h">Coming up</h2>' : ''}${list}</div>
 			</div>
 			${drag ? '' : `<button class="fab" data-act="plan-add" title="Add to the meal plan" aria-label="Add to the meal plan">${icon('plus')}</button>`}`;
 		attachSwipe($('#week-grid'));
@@ -484,16 +536,6 @@
 		if (!r.dueDate) return 'Good to eat';
 		const d = daysUntil(r.dueDate);
 		return d <= 0 ? 'Good through today' : d === 1 ? 'Good through tomorrow' : 'Good until ' + fmtDay(parseDay(r.dueDate), { weekday: 'short', month: 'short', day: 'numeric' });
-	}
-
-	function leftoversCard(list, slot)
-	{
-		return `
-			<div class="card leftovers">
-				<div class="card-head">${icon('takeout')}<b>Leftovers to eat</b><small class="for">${esc(periodLabel(slot.day + '|' + (slot.section ? slot.section.id : '')))}</small></div>
-				${list.map((r) => `<div class="row">${thumb(r.p, 104, 'sm')}<span><b>${esc(r.p.name)}</b><small>${esc(goodText(r))}</small></span>
-					<button class="btn" data-act="lo-plan" data-id="${r.p.id}" data-day="${slot.day}" data-section="${slot.section ? slot.section.id : ''}">${icon('calendar')}Plan</button></div>`).join('')}
-			</div>`;
 	}
 
 	// The ideas card, from ideas.js (Gemini) when it's there; Grocy's own recipes otherwise
