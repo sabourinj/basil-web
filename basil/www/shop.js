@@ -3,7 +3,7 @@
 {
 	'use strict';
 	const { C, S, links, U, get, post, put, del, esc, $, nf, icon, thumb, loc, grp, amountText, loadShop, productRows, topbar, renderView, renderNav,
-		openSheet, closeSheet, toast, actions, prefs, confirmDialog, dialog } = B;
+		openSheet, closeSheet, toast, actions, prefs, setPref, confirmDialog, dialog } = B;
 
 	const listId = () => parseInt(S.ui.listId, 10);
 	const listName = (id) => (S.data.lists.find((l) => l.id == (id || S.ui.listId)) || {}).name || 'the shopping list';
@@ -20,10 +20,14 @@
 		const done = items.filter((i) => i.done == 1);
 		const list = d.lists.find((l) => l.id == S.ui.listId);
 		const hasNotes = list && B.htmlToText(list.description);
+		// The store filter: what it lets through of the list
+		const picked = pickedStores();
+		const shown = picked.length ? items.filter((it) => picked.includes(storeOf(it))) : items;
+		const shownOpen = shown.filter((i) => i.done != 1);
 
 		const groups = new Map();
 		const LEFT = '\u0000';
-		for (const it of open.concat(done))
+		for (const it of shownOpen.concat(shown.filter((i) => i.done == 1)))
 		{
 			const p = it.product_id ? d.productsById.get(String(it.product_id)) : null;
 			// A leftover is listed under Leftovers, ahead of the product groups
@@ -48,20 +52,22 @@
 			${topbar('Shop')}
 			<div class="list-head">
 				${icon('cart')}<h2>${esc((list || {}).name || 'Shopping list')}</h2>
-				<span class="count-pill">${open.length}</span>
+				<span class="count-pill">${picked.length ? `${shownOpen.length} of ${open.length}` : open.length}</span>
 				${listPicker}
 				${canCollapse ? `<button class="btn ghost" data-act="toggle-list">${listOpen ? 'Collapse' : 'Expand'} ${icon(listOpen ? 'chevU' : 'chevD')}</button>` : ''}
 			</div>
 			${listOpen ? `
 			<div class="scroller" style="margin-bottom:6px">
 				<button class="chip" data-act="shop-notes">${icon('editNote')}Notes${hasNotes ? '<span class="dot"></span>' : ''}</button>
+				${storeChip(items, picked)}
 				<button class="chip" data-act="shop-clear" ${done.length ? '' : 'disabled'}>${icon('checks')}Clear done (${done.length})</button>
 				${lowRows.length ? `<button class="chip" data-act="shop-low">${icon('listPlus')}Add low stock</button>` : ''}
 				${links() ? `<a class="chip" href="${U('/shoppinglist?list=' + S.ui.listId)}">${icon('external')}Open in Grocy</a>` : ''}
 			</div>
-			${items.length ? sortedGroups.map(([name, its]) => `
+			${shown.length ? sortedGroups.map(([name, its]) => `
 				${anyGroup ? `<div class="section-label">${esc(name === LEFT ? 'Leftovers' : name || 'Other')}</div>` : ''}
 				<div class="grid">${its.map(shopItem).join('')}</div>`).join('')
+				: items.length ? `<div class="empty">${icon('search')}<div>Nothing on this list from ${esc(picked.length === 1 ? storeName(picked[0]) : 'these stores')}.</div><button type="button" class="btn" data-act="shop-stores-clear" style="margin-top:12px">Clear filter</button></div>`
 				: `<div class="empty">${icon('cart')}<b>Your shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}` : ''}
 
 			<button class="collapsible-head" data-act="toggle-low">${icon('alert', lowRows.length ? '' : 'faint')}Low stock <span class="count-pill">${lowRows.length}</span><span class="act">${S.ui.lowOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.lowOpen ? 'chevU' : 'chevD')}</span></button>
@@ -88,6 +94,73 @@
 	}
 
 	const byName = (a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: 'base' });
+
+	// ---------------------------------------------------------------- Store filter
+	// Shows only what comes from the stores picked: each product's default store, and "No store" for
+	// products without one and for notes. Any of the stores picked. It works on what's loaded, so
+	// offline too, and this browser keeps it for every shopping list, like Android keeps it on the device.
+
+	const NO_STORE = 'none';
+	const storeById = (id) => S.data.stores.find((s) => s.id == id);
+	// The key an item files under: its product's store, or none (notes and products without one)
+	function storeOf(it)
+	{
+		const p = it.product_id ? S.data.productsById.get(String(it.product_id)) : null;
+		const s = p && p.shopping_location_id ? storeById(p.shopping_location_id) : null;
+		return s ? String(s.id) : NO_STORE;
+	}
+	const storeName = (key) => (key === NO_STORE ? 'No store' : (storeById(key) || {}).name || '');
+	// The stores picked that still exist; a deleted store drops out of the filter
+	const pickedStores = () => (Array.isArray(prefs.shopStores) ? prefs.shopStores : []).map(String).filter((k) => k === NO_STORE || storeById(k));
+	// The choices for a list's items: its stores A to Z, then No store; ones picked stay so they can be unpicked
+	function storeChoices(items, picked)
+	{
+		const keys = new Set(items.map(storeOf).concat(picked));
+		return S.data.stores.filter((s) => keys.has(String(s.id))).map((s) => String(s.id)).concat(keys.has(NO_STORE) ? [NO_STORE] : []);
+	}
+	// The stores picked, A to Z and then No store, as the chip reads them
+	function storeText(picked)
+	{
+		const names = storeChoices([], picked).map(storeName);
+		return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+	}
+	// Shown once any item on the list has a store (or a filter is on), as custom lists' filter chips look
+	function storeChip(items, picked)
+	{
+		if (!picked.length && !items.some((it) => storeOf(it) !== NO_STORE)) return '';
+		const on = picked.length > 0;
+		return `<button type="button" class="chip${on ? ' on' : ''}" data-act="shop-stores" aria-pressed="${on}" aria-haspopup="dialog">${esc(on ? `Store: ${storeText(picked)}` : 'Store')}${icon('chevD')}</button>`;
+	}
+
+	async function editStores()
+	{
+		const items = S.data.shopping.filter((i) => i.shopping_list_id == S.ui.listId);
+		let picked = pickedStores();
+		const choices = storeChoices(items, picked);
+		const body = () => `<p class="faint" style="margin:0 0 8px">Items from any of these, by each product's default store. Notes count as No store.</p>
+			<div class="chips">${choices.map((k) => { const on = picked.includes(k); return `<button type="button" class="chip ${on ? 'on' : ''}" data-store="${esc(k)}" aria-pressed="${on}">${esc(storeName(k))}</button>`; }).join('')}</div>`;
+		const r = await dialog(`
+			${B.dlgTitle('Filter by store')}
+			<div data-body>${body()}</div>
+			<div class="dlg-btns"><button class="btn" data-dlg="clear">Clear</button><button class="btn primary" data-dlg="apply">Show</button></div>`, (box) =>
+		{
+			box.addEventListener('click', (ev) =>
+			{
+				const t = ev.target.closest('[data-store]');
+				if (!t) return;
+				const k = t.dataset.store;
+				picked = picked.includes(k) ? picked.filter((x) => x !== k) : picked.concat(k);
+				box.querySelector('[data-body]').innerHTML = body();
+			});
+		});
+		if (!r) return;
+		setStores(r === 'apply' ? picked : []);
+	}
+	function setStores(picked)
+	{
+		setPref('shopStores', picked);
+		renderView();
+	}
 
 	function shopItem(it)
 	{
@@ -349,6 +422,8 @@
 		'shop-low': () => addLowStock(),
 		'shop-clear': () => clearDone(),
 		'shop-notes': () => editNotes(),
+		'shop-stores': () => editStores(),
+		'shop-stores-clear': () => setStores([]),
 		'shop-add-product': (el) => shopAddProduct(el.dataset.id, el.dataset.amount),
 		'p-shop': (el) => shopAddProduct(el.dataset.id, 1),
 		'toggle-list': () => { S.ui.listOpen = !S.ui.listOpen; renderView(); },

@@ -78,6 +78,9 @@
 		default_stock_label_type: 0, auto_reprint_stock_label: 0
 	}));
 	
+	// Default stores, so Shop's store filter has something to show
+	for (const [id, store] of [[2, 2], [3, 2], [5, 1], [7, 1], [21, 1], [24, 1], [25, 1]]) products[id - 1].shopping_location_id = store;
+
 	// Stock entries: [product, amount, due in days (null = never), location, opened]
 	let nextEntry = 1;
 	let entries = [

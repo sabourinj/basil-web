@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.52
+
+- Shop: a **Store** chip filters the shopping list by each product's default store (Stores in Settings). Pick one store or several; **No store** covers products without one and notes. The count reads "3 of 5" while it hides some, and Clear brings everything back. It works offline, and this browser remembers it for every shopping list. The chip shows once something on the list has a store.
+
 ## 0.5.51
 
 - Custom lists: the scan buttons on scan fields and on Use a sticker show the same scan icon as the Scan tab.
