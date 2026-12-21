@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.47
+
+- Custom lists: a list's code prefix can't be changed once labels with it are out, since they would stop matching. The field says why.
+- Chores show people by first name, adding a last initial when two share a first name.
+
 ## 0.5.46
 
 - Custom lists: item labels, on Basil Server 0.7.0 (hidden on grocy). Each item can have a code of its own, so two copies of the same book can be told apart.

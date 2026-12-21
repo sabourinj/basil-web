@@ -758,7 +758,15 @@
 			{
 				const row = tables[m[1]].find((r) => r.id == m[2]);
 				if (!row) throw err(400, 'Object not found');
-				if (m[1] === 'userentities') cleanEntity(body);
+				if (m[1] === 'userentities')
+				{
+					cleanEntity(body);
+					// As Basil Server: the prefix stays once labels numbered with it are out
+					const old = row.code_prefix;
+					if ('code_prefix' in body && old && body.code_prefix !== old
+						&& userobjects.some((o) => o.userentity_id == row.id && String(o.basil_code || '').startsWith(old + '-')))
+						throw err(400, `${row.caption || row.name} has issued ${old}- labels, so its code prefix can't change`);
+				}
 				Object.assign(row, body);
 				return null;
 			}
