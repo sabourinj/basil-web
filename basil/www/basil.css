@@ -1348,22 +1348,8 @@ button.card:active {
 	font-size: 14px;
 }
 
-.day.empty-day b {
-	color: var(--text-2);
-	font-weight: 600;
-}
-
 .day.today b {
 	color: var(--accent);
-}
-
-.section-time {
-	font-family: var(--mono);
-	font-size: 12.5px;
-	color: var(--accent);
-	letter-spacing: .06em;
-	text-transform: uppercase;
-	margin: 6px 8px 8px;
 }
 
 .meal {
@@ -1381,80 +1367,6 @@ button.card:active {
 .meal.done .title {
 	text-decoration: line-through;
 	color: var(--text-2);
-}
-
-/* Days side by side once there's room for them: three or fewer fit on a smaller screen */
-@media (min-width: 960px) {
-	.week-grid:is(.days-1, .days-3) {
-		display: grid;
-		grid-template-columns: repeat(var(--days), 1fr);
-		gap: 10px;
-		align-items: start;
-	}
-}
-
-@media (min-width: 1100px) {
-	.week-grid {
-		display: grid;
-		grid-template-columns: repeat(var(--days, 7), 1fr);
-		gap: 10px;
-		align-items: start;
-	}
-
-	.week-grid .daycol {
-		background: var(--surface);
-		border-radius: var(--radius-lg);
-		padding: 10px;
-		min-height: 220px;
-		border: 1px solid transparent;
-	}
-
-	.week-grid .daycol.today {
-		border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-	}
-
-	.week-grid .day {
-		margin: 4px 4px 10px;
-		flex-direction: column;
-		gap: 0;
-	}
-
-	.week-grid .meal {
-		position: relative;
-		flex-direction: column;
-		align-items: stretch;
-		background: var(--sunken);
-		border: 0;
-		padding: 8px;
-	}
-
-	/* The ⋯ menu sits in the card's bottom-right corner; the text keeps clear of it */
-	.week-grid .meal > [data-act="meal-menu"] {
-		position: absolute;
-		right: 2px;
-		bottom: 2px;
-	}
-
-	.week-grid .meal .body {
-		padding-right: 36px;
-	}
-
-	.week-grid .meal .thumb {
-		width: 100%;
-		height: 96px;
-	}
-
-	.week-grid .meal .thumb.emoji {
-		font-size: 48px;
-	}
-
-	.week-grid .meal .title {
-		font-size: 15px;
-	}
-
-	.week-grid .section-time {
-		margin: 8px 4px 6px;
-	}
 }
 
 /* ---------- Scan ---------- */
@@ -3347,41 +3259,318 @@ body.auditing .tabbar {
 	position: relative;
 }
 
-.meal.faded,
-.daycol.faded .day,
-.section-time.faded {
+.meal.faded {
 	opacity: .55;
 }
 
-/* Dragging a meal to another day or meal, as on Android */
-.period {
+/* The timeline: each day's meals on a thin line at their times, with a Now mark after the meal
+   under way. Every meal still to come shows; a day with nothing planned folds to one line. */
+.plan-wrap {
 	display: grid;
-	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 32px;
+	align-items: start;
+	padding-bottom: 84px;
 }
 
-/* A chip for each empty meal still to come, and the + button: add a recipe, product or note */
-.add-slots {
+.plan-main {
+	max-width: 760px;
+}
+
+.plan-side {
+	display: none;
+}
+
+@media (min-width: 1100px) {
+	.plan-wrap:has(.plan-side) {
+		grid-template-columns: minmax(0, 760px) minmax(0, 340px);
+	}
+
+	.plan-side {
+		display: grid;
+		gap: 12px;
+		position: sticky;
+		top: 16px;
+	}
+
+	.plan-side .card {
+		margin: 0;
+	}
+
+	.inline-help {
+		display: none;
+	}
+}
+
+.timeline .day {
+	margin: 18px 0 8px 96px;
+}
+
+.timeline .tday:first-child .day {
+	margin-top: 6px;
+}
+
+.tday.past .day {
+	opacity: .6;
+}
+
+.stop,
+.now-line {
+	position: relative;
+	display: grid;
+	grid-template-columns: 74px 22px minmax(0, 1fr);
+	padding-bottom: 12px;
+}
+
+/* The line runs through every meal of a day */
+.stop::before,
+.now-line::before {
+	content: "";
+	position: absolute;
+	left: 84px;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: var(--border);
+}
+
+.rail > :first-child::before {
+	top: 14px;
+}
+
+.rail > :last-child::before {
+	bottom: auto;
+	height: 14px;
+}
+
+.rail > :only-child::before {
+	display: none;
+}
+
+.stop-time {
+	text-align: right;
+	padding: 4px 12px 0 0;
+	font-size: 12.5px;
+	color: var(--text-3);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: break-word;
+}
+
+.stop-time b {
+	display: block;
+	color: var(--text-2);
+	font-weight: 650;
+	font-size: 13px;
+}
+
+.stop-dot {
+	position: relative;
+	z-index: 1;
+	width: 12px;
+	height: 12px;
+	margin: 8px 0 0 5px;
+	border-radius: 50%;
+	background: var(--text-3);
+	box-shadow: 0 0 0 4px var(--bg);
+}
+
+.stop.open .stop-dot {
+	background: var(--bg);
+	border: 2px solid var(--text-3);
+}
+
+.stop.over .stop-dot,
+.stop.over .stop-time {
+	opacity: .55;
+}
+
+.stop-body {
+	display: grid;
+	gap: 8px;
+	padding-left: 8px;
+}
+
+.now-line {
+	align-items: center;
+}
+
+.now-line .stop-time {
+	padding-top: 0;
+	color: var(--accent);
+}
+
+.now-line .stop-dot {
+	margin: 0 0 0 6px;
+	width: 10px;
+	height: 10px;
+	background: var(--accent);
+}
+
+.now-line .bar {
+	height: 2px;
+	margin-left: 8px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.add-line {
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	margin-top: -2px;
+	padding: 0 12px 0 8px;
+	border-radius: 12px;
+	color: var(--text-3);
+	font-weight: 600;
+	font-size: 14px;
+}
+
+.add-line:hover {
+	background: var(--surface);
+	color: var(--accent);
+}
+
+.add-line svg {
+	width: 18px;
+	height: 18px;
+}
+
+.empty-line {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
-	margin: 2px 4px 4px;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-3);
+	font-size: 14px;
+	min-height: 32px;
 }
 
-.add-slots .chip {
-	height: 34px;
-	padding: 0 12px 0 8px;
+.empty-line span {
+	margin-right: 4px;
+}
+
+.empty-line .chip {
+	height: 32px;
+	padding: 0 10px 0 6px;
 	gap: 4px;
+	font-size: 13.5px;
 	color: var(--text-2);
 	border-style: dashed;
 }
 
-.add-slots .chip:hover {
+.empty-line .chip:hover {
 	color: var(--accent);
 	border-color: var(--accent);
 }
 
-#week-grid {
-	padding-bottom: 84px;
+.card-head .for {
+	display: block;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--text-3);
+}
+
+/* At the meal it's for, the card needn't say which */
+.inline-help .card-head .for {
+	display: none;
+}
+
+@media (max-width: 1099px) {
+	.inline-help {
+		display: grid;
+		gap: 8px;
+	}
+}
+
+.timeline .meal {
+	gap: 12px;
+	padding: 10px;
+	border-radius: 16px;
+}
+
+.timeline .meal .thumb.sm {
+	width: 56px;
+	height: 56px;
+}
+
+.timeline .meal .title {
+	font-size: 15.5px;
+	line-height: 1.25;
+}
+
+.timeline .meal .muted {
+	font-size: 13.5px;
+}
+
+/* A meal without a picture gets a small gray icon, not a big one */
+.timeline .meal .thumb:not(.emoji) > svg.i {
+	width: 22px;
+	height: 22px;
+	color: var(--text-3);
+}
+
+@media (max-width: 600px) {
+	.timeline .day {
+		margin-left: 88px;
+	}
+
+	.stop,
+	.now-line {
+		grid-template-columns: 68px 20px minmax(0, 1fr);
+	}
+
+	.stop::before,
+	.now-line::before {
+		left: 77px;
+	}
+
+	.stop-time {
+		padding-right: 6px;
+		font-size: 11.5px;
+	}
+
+	.stop-time b {
+		font-size: 11.5px;
+	}
+
+	.timeline .card.leftovers,
+	.timeline .card.ideas {
+		padding: 12px;
+	}
+
+	/* Room for the text at the meal: no icon in the heading, a smaller picture */
+	.inline-help .card-head > svg {
+		display: none;
+	}
+
+	.inline-help .leftovers .row {
+		gap: 10px;
+	}
+
+	.inline-help .leftovers .thumb.sm {
+		width: 42px;
+		height: 42px;
+	}
+
+	.inline-help .leftovers .row .btn {
+		padding: 0 10px;
+	}
+
+	.stop-dot {
+		margin-left: 4px;
+	}
+
+	.stop-body {
+		padding-left: 4px;
+	}
+
+	.timeline .meal .thumb.sm {
+		width: 50px;
+		height: 50px;
+	}
 }
 
 .dlg.plan-add .plan-kinds {
@@ -3478,11 +3667,16 @@ body.dragging-meal * {
 	opacity: .3;
 }
 
-.period.drop-hot .section-time {
-	font-weight: 700;
+.stop.drop-hot .stop-time b {
+	color: var(--accent);
 }
 
-.period.drop-hot > .meal:not(.lifted) {
+.stop.drop-hot .stop-dot {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+
+.stop.drop-hot .meal:not(.lifted) {
 	border-color: var(--accent);
 	box-shadow: 0 0 0 1px var(--accent);
 }
@@ -3605,15 +3799,31 @@ body.dragging-meal * {
 	font-size: 14px;
 }
 
-.leftovers,
 .yesterday {
 	margin-bottom: 14px;
 	border-color: color-mix(in srgb, var(--warn) 50%, transparent);
 }
 
-.leftovers .card-head > svg,
 .yesterday .card-head > svg {
 	color: var(--warn);
+}
+
+/* Leftovers and ideas: calm panels at the open meal, or in the side column */
+.leftovers,
+.ideas {
+	margin: 0;
+	border-color: transparent;
+	background: var(--sunken);
+}
+
+.plan-side .leftovers,
+.plan-side .ideas {
+	background: var(--surface);
+	border-color: var(--border);
+}
+
+.leftovers .card-head > svg {
+	color: var(--text-3);
 }
 
 .leftovers .row,
@@ -3650,11 +3860,6 @@ body.dragging-meal * {
 }
 
 /* ---------- Meal ideas ---------- */
-
-.ideas {
-	margin-top: 10px;
-	border-style: dashed;
-}
 
 .ideas .card-head > svg {
 	color: var(--warn);

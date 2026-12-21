@@ -181,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.53';
+	const VERSION = '0.5.54';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1751,7 +1751,7 @@
 	});
 
 	Object.assign(B, {
-		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, NEVER, api, get, post, put, del, on, emit,
+		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, NEVER, api, get, post, put, del, on, emit,
 		esc, $, b64, nf, byName, debounce, icon, groupIcon, ICONS, brandMark, flutter, hue, imgTag, hydrateImages, thumb, recipeThumb,
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.54
+
+- Plan reads as a timeline. Each day is a line with its meals on it, each meal's name and time to the left ("Dinner · 6:00 PM", in your own time format), and a green line marks now among today's meals.
+- A meal still to come with nothing planned shows a quiet **Add dinner** line in its place, and becomes a drop box while you drag a meal. A day with nothing planned folds to one line, with a chip for each meal still to come.
+- Meal pictures are larger, and a meal without one shows a small gray icon. Leftovers to eat and What can I make? are quieter, and on a wide screen they sit in a column beside the days, each saying which meal it's for.
+- Plan has the **Leftovers** button at the top too, to save the meal you just ate.
+
 ## 0.5.53
 
 - Custom lists have icons. A list's settings have an **Icon** choice: pick one of about forty, like a book, a shield for warranties, a paw for pets or a palette for paint, or None for the plain list icon. The icon shows in the side menu, the tab bar, More, Custom entities, and beside the list's name at the top of its page on a wide screen.
