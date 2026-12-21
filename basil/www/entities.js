@@ -32,6 +32,81 @@
 	const typeLabel = (t) => (TYPES.find((x) => x.id === t) || { label: t }).label;
 	const presets = (f) => String(f.config || '').split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
 
+	// ---------------------------------------------------------------- suggestions while typing
+	// A text field whose values repeat (an author, a series) suggests the ones other items already
+	// use, so a list doesn't split into "Magic Tree House" and "magic tree house ". A field whose
+	// values are nearly all different (a title, a serial number) suggests nothing.
+	const tidy = (s) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+	const folded = (s) => tidy(s).toLowerCase();
+	function suggestPool(e, f, exceptId)
+	{
+		if (f.type !== 'text-single-line' || scans(f) || lookupOf(f)) return null;
+		const counts = new Map();
+		let total = 0;
+		for (const it of cachedItems(e) || [])
+		{
+			if (exceptId && String(it.id) === String(exceptId)) continue;
+			const v = tidy((it.values || {})[f.name]);
+			if (!v) continue;
+			total++;
+			counts.set(v, (counts.get(v) || 0) + 1);
+		}
+		if (total < 2 || counts.size > total * 0.8) return null;
+		// Most used first, so of two spellings the one the list mostly uses wins
+		return [...counts].map(([v, n]) => ({ v, n })).sort((a, b) => b.n - a.n || a.v.localeCompare(b.v));
+	}
+
+	// Up to five values holding what's typed, those starting with it first; all of them when nothing is
+	function suggestionsFor(pool, typed)
+	{
+		const t = folded(typed);
+		if (!t) return pool.slice(0, 5);
+		return pool.filter((p) => folded(p.v).includes(t) && folded(p.v) !== t)
+			.sort((a, b) => folded(b.v).startsWith(t) - folded(a.v).startsWith(t)).slice(0, 5);
+	}
+
+	// Edits from a to b (insert, delete, change, swap two letters), giving up past max
+	function distance(a, b, max)
+	{
+		if (Math.abs(a.length - b.length) > max) return max + 1;
+		let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+		for (let i = 1; i <= a.length; i++)
+		{
+			const cur = [i];
+			let low = i;
+			for (let j = 1; j <= b.length; j++)
+			{
+				let d = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+				if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
+				cur.push(d);
+				low = Math.min(low, d);
+			}
+			if (low > max) return max + 1;
+			prev2 = prev;
+			prev = cur;
+		}
+		return prev[b.length];
+	}
+
+	// What a finished value is to the list: the same value spelled another way (snap to the list's
+	// spelling), one or two letters from one (ask), or new
+	function matchOf(pool, typed)
+	{
+		const t = folded(typed);
+		if (!t) return null;
+		const same = pool.find((p) => folded(p.v) === t);
+		if (same) return { snap: same.v };
+		if (t.length < 4) return null;
+		const max = t.length >= 10 ? 2 : 1;
+		let best = null;
+		for (const p of pool)
+		{
+			const d = distance(t, folded(p.v), max);
+			if (d <= max && (!best || d < best.d)) best = { v: p.v, d };
+		}
+		return best ? { maybe: best.v } : null;
+	}
+
 	// ---------------------------------------------------------------- codes (Basil Server)
 	// A field can take a scanned barcode (scan_barcode) and look its code up in a public database
 	// to fill the entity's other fields (lookup: {"source", "fill": {attribute id: field name}}).
@@ -820,7 +895,10 @@
 					</div>`;
 			}
 			default:
-				return `<div class="field"><label>${label}</label><input ${attrs} value="${esc(v)}" maxlength="1000"></div>`;
+			{
+				const pool = st.pool && st.pool[f.name];
+				return `<div class="field"><label>${label}</label><input ${attrs} value="${esc(v)}" maxlength="1000"${pool ? ' autocomplete="off"' : ''}>${pool ? `<div class="chips suggest" data-suggest="${esc(f.name)}">${st.hint[f.name] || ''}</div>` : ''}</div>`;
+			}
 		}
 	}
 
@@ -869,7 +947,13 @@
 		}
 		// msg: a lookup's line under its field. auto: values a lookup (or a new item's defaults) put
 		// in, which another lookup may replace without asking. looked: the code each field last looked up.
-		const st = { entity: e.id, id: it ? it.id : '', code: codeOf(it), values, files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0 };
+		// pool: the values each text field can suggest. hint: what shows under it now.
+		const st = { entity: e.id, id: it ? it.id : '', code: codeOf(it), values, files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0, pool: {}, hint: {} };
+		for (const f of fieldsOf(e))
+		{
+			const pool = suggestPool(e, f, it && it.id);
+			if (pool) st.pool[f.name] = pool;
+		}
 		const sheet = openSheet('');
 		sheet.classList.add('item-edit');
 		sheet._st = st;
@@ -1062,6 +1146,45 @@
 				st.values[name] = title || link ? JSON.stringify({ title, link }) : '';
 			}
 		});
+		// Suggestions: the list's values holding what's typed while the field has focus, and on leaving
+		// it, the list's spelling of the same value, or "Did you mean" for one a letter or two away
+		const poolOf = (t) => t && t.dataset && t.dataset.uf && st.pool[t.dataset.uf];
+		const hint = (name, html) =>
+		{
+			st.hint[name] = html;
+			const box = sheet.querySelector(`[data-suggest="${CSS.escape(name)}"]`);
+			if (box) box.innerHTML = html;
+		};
+		const chipOf = (v, n) => `<button type="button" class="chip" data-suggest-v="${esc(v)}">${esc(v)}${n > 1 ? `<small>${n}</small>` : ''}</button>`;
+		const offer = (t) => hint(t.dataset.uf, suggestionsFor(poolOf(t), t.value).map((p) => chipOf(p.v, p.n)).join(''));
+		sheet.addEventListener('focusin', (ev) => { if (poolOf(ev.target)) offer(ev.target); });
+		sheet.addEventListener('input', (ev) => { if (poolOf(ev.target)) offer(ev.target); });
+		sheet.addEventListener('focusout', (ev) =>
+		{
+			const t = ev.target, pool = poolOf(t);
+			if (!pool) return;
+			const name = t.dataset.uf, m = matchOf(pool, t.value);
+			if (m && m.snap && t.value !== m.snap)
+			{
+				t.value = st.values[name] = m.snap;
+				hint(name, `<small class="faint">Matched the list's spelling</small>`);
+			}
+			else if (m && m.maybe) hint(name, `<small class="faint">Did you mean</small>${chipOf(m.maybe)}`);
+			else hint(name, '');
+		});
+		// A tap on a suggestion mustn't take the focus first, or leaving the field redraws it away
+		sheet.addEventListener('mousedown', (ev) => { if (ev.target.closest('[data-suggest-v]')) ev.preventDefault(); });
+		sheet.addEventListener('click', (ev) =>
+		{
+			const b = ev.target.closest('[data-suggest-v]');
+			if (!b) return;
+			const name = b.closest('[data-suggest]').dataset.suggest;
+			const input = sheet.querySelector(`[data-uf="${CSS.escape(name)}"]`);
+			st.values[name] = b.dataset.suggestV;
+			if (input) input.value = b.dataset.suggestV;
+			hint(name, '');
+		});
+
 		sheet.addEventListener('click', async (ev) =>
 		{
 			const one = ev.target.closest('[data-one] [data-v]'), many = ev.target.closest('[data-many] [data-v]');
@@ -1246,7 +1369,7 @@
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
 						${fields.length > 1 ? `<span class="drag-handle" tabindex="0" role="button" aria-label="Move ${esc(f.caption || f.name)}: drag, or use the arrow keys" title="Drag to reorder">${icon('grip')}</span>` : ''}
-						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type) + (presets(f).length ? ': ' + presets(f).join(', ') : ''), !onCards(f) && 'Not on cards', scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
+						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type), !onCards(f) && 'Not on cards', scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
 					</div>`).join('') || '<p class="faint" style="margin:4px">None yet: add the first</p>'}</div>
 				<button type="button" class="btn block" data-act="field-edit" data-entity="${e.id}" data-id="" style="margin:8px 0 14px">${icon('plus')}Add field</button>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="entity-save" data-id="${e ? e.id : ''}">${e ? 'Save changes' : 'Next: fields'}</button></div>`;

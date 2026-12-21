@@ -187,12 +187,15 @@
 	entityField('paint', 'where', 'Where to buy', 'link-with-title', 40);
 	// basil_code: Basil Server's item labels (each item's own code, unique across every list)
 	const userobjects = [{ id: 1, userentity_id: 1, basil_code: 'WR-0001' }, { id: 2, userentity_id: 1, basil_code: 'WR-0002' }, { id: 3, userentity_id: 1, basil_code: null },
+		{ id: 6, userentity_id: 2, basil_code: null }, { id: 7, userentity_id: 2, basil_code: null },
 		{ id: 4, userentity_id: 2, basil_code: 'PAINT-17' }, { id: 5, userentity_id: 2, basil_code: null }];
 	ufValues.set('userentity-warranties:1', { item: 'Dishwasher', store: 'Home Depot', expires: day(400), price: '649', registered: '1', notes: 'Model DW80R. Receipt in the kitchen drawer.' });
 	ufValues.set('userentity-warranties:2', { item: 'Stand mixer', store: 'Costco', expires: day(45), price: '299.99', registered: '0' });
 	ufValues.set('userentity-warranties:3', { item: 'Headphones', store: 'Amazon', expires: day(-20), price: '179', registered: '1' });
 	ufValues.set('userentity-paint:4', { room: 'Living room', color: 'Swiss Coffee', finish: 'Eggshell', where: JSON.stringify({ title: 'Paint store', link: 'https://example.com/paint' }) });
 	ufValues.set('userentity-paint:5', { room: 'Bathroom', color: 'Sea Salt', finish: 'Semi-gloss' });
+	ufValues.set('userentity-paint:6', { room: 'Living room', color: 'Agreeable Gray', finish: 'Flat' });
+	ufValues.set('userentity-paint:7', { room: 'Kitchen', color: 'Alabaster', finish: 'Satin' });
 
 	// ------------------------------------------------------------ derived views
 

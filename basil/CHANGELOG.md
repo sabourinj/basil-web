@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.50
+
+- Custom lists suggest as you type. A text field whose values repeat, like Author or Series, shows the values the list already uses under it, most used first; tap one to fill it in. Fields whose values are nearly all different, like Title, suggest nothing.
+- Leaving such a field, a value that only differs from one the list has by capitals or spaces takes the list's spelling, so "magic tree house " becomes "Magic Tree House". One a letter or two away from an existing value asks "Did you mean…?", with that value to tap.
+- A list's fields read "One from a list" for a choice field, without spelling out every choice, so a long list doesn't bury the others.
+
 ## 0.5.49
 
 - Custom lists: each field has a **Show on cards** switch. Turned off, its value, picture or tick leaves the list, grid and tile views; the item's own page still shows it and search still finds it. It's grocy's "Show as column in tables", so it works on a grocy server too.
