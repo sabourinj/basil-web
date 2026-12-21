@@ -230,7 +230,7 @@
 		const r = await dialog(`
 			${B.dlgTitle('Use a sticker')}
 			<p class="muted" style="margin-top:0">Scan the sticker’s code${cam ? '' : ' with a scanner'}, or type it.${codeOf(itemOf(e, id)) ? ` It replaces ${esc(codeOf(itemOf(e, id)))}.` : ''}</p>
-			<div class="field"><label>Code</label><div class="code-row"><input data-sticker maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Scan or type">${cam ? `<button type="button" class="icon-btn" data-sticker-scan title="Scan the sticker" aria-label="Scan the sticker">${icon('barcode')}</button>` : ''}</div>
+			<div class="field"><label>Code</label><div class="code-row"><input data-sticker maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Scan or type">${cam ? `<button type="button" class="icon-btn" data-sticker-scan title="Scan the sticker" aria-label="Scan the sticker">${icon('scan')}</button>` : ''}</div>
 			<small class="bad" data-sticker-err role="alert" hidden></small></div>
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-sticker-save>Save</button></div>`, (box, done) =>
 		{
@@ -836,7 +836,7 @@
 		const msg = st.msg[f.name];
 		const fills = lk ? Object.values(lk.fill).map((n) => fieldsOf(entityOf(st.entity)).find((x) => x.name === n)).filter(Boolean).map((x) => x.caption || x.name) : [];
 		const hint = msg ? msg.text : lk ? `${src ? `Enter or scan the ${src.code}` : 'Enter or scan the code'}${fills.length ? ` to fill ${fills.slice(0, 3).join(', ')}${fills.length > 3 ? '…' : ''}` : ''}` : '';
-		const scan = scans(f) && !B.cameraUnavailable() ? `<button type="button" class="icon-btn" data-scan-into="${esc(f.name)}" title="Scan a barcode into ${esc(f.caption || f.name)}" aria-label="Scan a barcode">${icon('barcode')}</button>` : '';
+		const scan = scans(f) && !B.cameraUnavailable() ? `<button type="button" class="icon-btn" data-scan-into="${esc(f.name)}" title="Scan a barcode into ${esc(f.caption || f.name)}" aria-label="Scan a barcode">${icon('scan')}</button>` : '';
 		const number = /^number/.test(f.type) ? `type="number" ${f.type === 'number-integral' ? 'step="1" inputmode="numeric"' : 'step="any" inputmode="decimal"'}` : 'maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false"';
 		return `<div class="field"><label>${label}${f.type === 'number-currency' ? ` (${esc(C.currency || 'USD')})` : ''}</label>
 			<div class="code-row"><input ${attrs} ${number} ${lk ? 'enterkeyhint="search"' : ''} value="${esc(v)}">${scan}</div>

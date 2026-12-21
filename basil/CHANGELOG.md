@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.51
+
+- Custom lists: the scan buttons on scan fields and on Use a sticker show the same scan icon as the Scan tab.
+
 ## 0.5.50
 
 - Custom lists suggest as you type. A text field whose values repeat, like Author or Series, shows the values the list already uses under it, most used first; tap one to fill it in. Fields whose values are nearly all different, like Title, suggest nothing.
