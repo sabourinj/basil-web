@@ -35,7 +35,19 @@
 
 	const defOf = (id) => S.data.choreDefs.find((d) => d.id == id);
 	const currentOf = (id) => S.data.chores.find((c) => c.chore_id == id);
-	const userName = (u) => (u ? u.display_name || [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username : '');
+	// A person by first name; two with the same first name add their last initial (Sam K.), and the full
+	// last name if that's the same too. No first name: Grocy's display name, or the username.
+	function userName(u)
+	{
+		if (!u) return '';
+		const first = String(u.first_name || '').trim();
+		if (!first) return u.display_name || [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || '';
+		const last = String(u.last_name || '').trim();
+		const same = (S.data.users || []).filter((o) => o.id != u.id && String(o.first_name || '').trim().toLowerCase() === first.toLowerCase());
+		if (!same.length || !last) return first;
+		const initial = last[0].toUpperCase();
+		return same.some((o) => String(o.last_name || '').trim().charAt(0).toUpperCase() === initial) ? `${first} ${last}` : `${first} ${initial}.`;
+	}
 	const userById = (id) => (S.data.users || []).find((u) => u.id == id);
 	const soonDays = () => parseInt(C.userSettings.chores_due_soon_days || 5, 10);
 

@@ -103,6 +103,16 @@
 	}
 	const numbered = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}`;
 	const codeOf = (it) => (C.itemLabels && it && it.basil_code) || '';
+	// Labels numbered with the entity's prefix are out (an item coded BK-...), so the prefix is fixed,
+	// as Basil Server holds it. With its items not cached, a next number past 1 says so.
+	function prefixIssued(e)
+	{
+		const prefix = e && cleanPrefix(e.code_prefix);
+		if (!prefix) return false;
+		const items = cachedItems(e);
+		if (!items) return Number(e.code_next) > 1;
+		return items.some((it) => String(it.basil_code || '').toUpperCase().startsWith(prefix + '-'));
+	}
 
 	// The code an item has now, everywhere it shows: the cached list, the open item sheet, the page
 	function setCode(e, id, code)
@@ -1027,6 +1037,7 @@
 			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1' };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
+		st.prefixLocked = prefixIssued(e);
 		sheet._st = st;
 		sheet.dataset.entity = id || '';
 		const draw = () =>
@@ -1043,7 +1054,7 @@
 				<div class="field"><label>Description</label><input data-f="description" value="${esc(st.description)}" maxlength="200" placeholder="What goes in it"></div>
 				${C.itemLabels ? `<label class="dlg-label">Item labels</label>
 				<div class="field-grid">
-					<div class="field"><label>Code prefix</label><input data-f="code_prefix" value="${esc(st.code_prefix)}" maxlength="9" placeholder="BK" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+					<div class="field"><label>Code prefix</label><input data-f="code_prefix" value="${esc(st.code_prefix)}" maxlength="9" placeholder="BK" autocomplete="off" autocapitalize="characters" spellcheck="false"${st.prefixLocked ? ' disabled' : ''}></div>
 					<div class="field"><label>Next number</label><input data-f="code_next" type="number" min="1" step="1" inputmode="numeric" value="${esc(st.code_next)}"></div>
 				</div>
 				<div class="field" style="margin-top:-6px"><small class="${codeHint(st).bad ? 'bad' : 'faint'}" data-code-hint>${esc(codeHint(st).text)}</small></div>` : ''}
@@ -1075,7 +1086,7 @@
 		if (prefix === null) return { text: 'A prefix is 1 to 8 letters or digits, like BK.', bad: true };
 		if (!prefix) return { text: 'No prefix: new items aren’t numbered. Give one, like BK, to number them; an item can still take a sticker’s code.' };
 		if (!(n >= 1) || String(n) !== String(st.code_next).trim()) return { text: 'The next number is a whole number, 1 or more.', bad: true };
-		return { text: `New items are numbered ${numbered(prefix, n)}, ${numbered(prefix, n + 1)}…` };
+		return { text: `${st.prefixLocked ? 'Labels with this prefix are out, so it stays. ' : ''}New items are numbered ${numbered(prefix, n)}, ${numbered(prefix, n + 1)}…` };
 	}
 
 	async function afterEntityChange()
