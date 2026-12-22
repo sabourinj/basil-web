@@ -718,13 +718,11 @@
 			return;
 		}
 		const px = view === 'tiles' ? 360 : view === 'list' ? 96 : 132;
-		// The item's name and picture always show; the other values only from fields ticked "Show on cards"
+		// The item's name always shows; the other values only from fields ticked "Show on cards"
 		const cardFields = fields.filter(onCards);
 		const cards = items.map(({ it, title }, i) =>
 		{
-			// The item's picture (its first picture field) whether or not it's ticked for cards, else another that is
-			const own = iconField(e);
-			const pic = own && it.values[own.name] ? own : cardFields.find((f) => f.type === 'image' && it.values[f.name]);
+			const pic = cardFields.find((f) => f.type === 'image' && it.values[f.name]);
 			const meta = cardFields.filter((f) => !['image', 'checkbox', 'text-multi-line'].includes(f.type)).map((f) => shown(f, it.values[f.name])).filter((x) => x && x !== title).slice(0, view === 'tiles' ? 1 : 3);
 			const ticks = view === 'tiles' ? [] : cardFields.filter((f) => f.type === 'checkbox' && B.truthy(it.values[f.name]));
 			const picture = pic ? imgTag(picturePath(it.values[pic.name], px)) : '';
