@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.65
+
+- **Cooking mode.** A recipe with instructions has a **Cooking mode** button: the recipe fills the screen, one step at a time in large type, with Step 3 of 7 and a green progress bar. Swipe left and right, or use the arrow buttons, the arrow keys or the space bar. **Ingredients** (or the I key) slides up the ingredients with their amounts, to tick off as you go. The screen stays awake while it's open. The last page says enjoy, with a button to take the ingredients out of stock. Close it with ✕ or Esc.
+- **Instructions are steps.** A recipe's instructions show as numbered steps, and Edit has a box for each step, to add, move up or down, or remove. Paste a whole method into a step and it's split into steps. With Basil Server 0.8.9 the steps are kept as steps; on Grocy they're kept in the recipe's description as a numbered list, and older recipes are split into steps by paragraph or line.
+- **A meal idea becomes a real recipe.** Gemini now gives each idea's ingredients with amounts and units and which stock item each one is. **Add to plan** saves the idea in Recipes, with its picture, steps and each ingredient on your product, so Recipes shows what's in stock and what's missing, and plans that recipe. **Save recipe** saves it without planning. An ingredient to buy that isn't one of your products becomes a new product, so it can go on the shopping list; pantry staples you have no product for are left out. Needs Basil Server 0.8.9; on Grocy an idea is still planned as a note.
+
 ## 0.5.64
 
 - **Scroll bars** are bolder: plum on the light theme and Basil's green on the dark, instead of a faint pale bar. With a mouse or trackpad the thumb is wider (10px), to see and grab; on a touch screen it stays slim (6px).

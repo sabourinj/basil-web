@@ -51,6 +51,44 @@
 	}
 
 	const servingsText = (n) => `${nf.format(n)} serving${n == 1 ? '' : 's'}`;
+
+	// ---------------------------------------------------------------- steps
+
+	// A recipe's instructions as steps. Basil Server keeps them (/basil/recipes/{id}/steps) and writes them into
+	// Grocy's description as a numbered list; on Grocy they're read from the description, one per paragraph,
+	// line or list item, as the server does, without a step's own "1." or bullet
+	const LEAD = /^\s*(?:(?:step\s*)?\d{1,3}\s*[.):\-]\s+|step\s*\d{1,3}\s*$|[•\-*–]\s+)/i;
+	function splitSteps(text)
+	{
+		let t = String(text || '');
+		if (t.includes('<'))
+		{
+			t = t.replace(/<br\s*\/?>\s*<\/(p|li|div)>/gi, '</$1>').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h[1-6]|tr)\s*>/gi, '\n').replace(/<[^>]*>/g, '');
+			const el = document.createElement('textarea');
+			el.innerHTML = t;
+			t = el.value.replace(/\u00a0/g, ' ');
+		}
+		return t.replace(/\r/g, '').split('\n').map((l) => l.trim().replace(LEAD, '').trim()).filter(Boolean);
+	}
+	const renderSteps = (steps) => (steps.length ? '<ol>' + steps.map((x) => '<li>' + x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</li>').join('') + '</ol>' : '');
+
+	async function loadSteps(id)
+	{
+		if (C.recipeSteps)
+		{
+			try { return (await get(`/basil/recipes/${id}/steps`)).steps; }
+			catch (e) { /* read from the description */ }
+		}
+		return splitSteps((recipeOf(id) || {}).description);
+	}
+
+	async function saveSteps(id, steps)
+	{
+		if (C.recipeSteps) await put(`/basil/recipes/${id}/steps`, { steps });
+		else await put(`/objects/recipes/${id}`, { description: renderSteps(steps) });
+		const r = recipeOf(id);
+		if (r) r.description = renderSteps(steps);
+	}
 	const money = (n) => new Intl.NumberFormat(C.locale, { style: 'currency', currency: C.currency || 'USD' }).format(n);
 
 	// How ready a recipe is to cook, as a tag
@@ -137,11 +175,11 @@
 	{
 		try
 		{
-			const [resolved] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadConversions()]);
+			const [resolved, steps] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadConversions()]);
 			if (!sheet.isConnected) return;
 			const r = recipeOf(id);
 			ingredientNames.set(String(id), resolved.map((x) => (S.data.productsById.get(String(x.product_id)) || {}).name || x.product_name || ''));
-			sheet.innerHTML = recipeHtml(r, resolved);
+			sheet.innerHTML = recipeHtml(r, resolved, steps);
 		}
 		catch (e)
 		{
@@ -151,12 +189,21 @@
 
 	const picturePath = (r, px) => '/files/recipepictures/' + b64(r.picture_file_name) + `?force_serve_as=picture&best_fit_width=${px}&best_fit_height=${px}`;
 
+	// An ingredient's name and amount, in the recipe's unit for the servings cooked
+	function ingredientText(x)
+	{
+		const p = S.data.productsById.get(String(x.product_id));
+		const shown = (parseFloat(x.recipe_amount) || 0) * factor(x.product_id, x.qu_id);
+		return {
+			name: p ? p.name : x.product_name || `Product #${x.product_id}`,
+			amount: x.recipe_variable_amount ? x.recipe_variable_amount : `${nf.format(shown)} ${quName(x.qu_id, shown)}`.trim()
+		};
+	}
+
 	function ingredientRow(x)
 	{
 		const p = S.data.productsById.get(String(x.product_id));
-		const name = p ? p.name : x.product_name || `Product #${x.product_id}`;
-		const shown = (parseFloat(x.recipe_amount) || 0) * factor(x.product_id, x.qu_id);
-		const amount = x.recipe_variable_amount ? x.recipe_variable_amount : `${nf.format(shown)} ${quName(x.qu_id, shown)}`.trim();
+		const { name, amount } = ingredientText(x);
 		const stockUnit = p ? p.qu_id_stock : x.qu_id;
 		const okay = x.need_fulfilled == 1;
 		const missing = parseFloat(x.missing_amount) || 0, listed = parseFloat(x.amount_on_shopping_list) || 0;
@@ -170,7 +217,7 @@
 			</div>`;
 	}
 
-	function recipeHtml(r, resolved)
+	function recipeHtml(r, resolved, steps)
 	{
 		const f = fulfilOf(r.id);
 		const servings = parseFloat(r.desired_servings || r.base_servings) || 1;
@@ -183,7 +230,6 @@
 		}
 		const sorted = [...groups.entries()].sort((a, b) => (!a[0] ? -1 : !b[0] ? 1 : a[0].localeCompare(b[0])));
 		const short = resolved.filter((x) => x.need_fulfilled_with_shopping_list != 1).length;
-		const steps = B.htmlToText(r.description);
 		const inPlan = flag('RECIPES') && !!B.slotPicker;
 		return `
 			<div class="grab"></div>
@@ -206,7 +252,9 @@
 			${resolved.length ? sorted.map(([g, xs]) => `${g ? `<div class="set-sub">${esc(g)}</div>` : ''}<div class="ingredients">${xs.map(ingredientRow).join('')}</div>`).join('')
 				: `<div class="card note-card"><b>No ingredients yet</b><div class="muted">Add them with Edit, and Basil checks them against your stock.</div></div>`}
 			${f && parseFloat(f.costs) > 0 ? `<div class="faint" style="margin:8px 4px 0">About ${esc(money(parseFloat(f.costs)))} at last prices</div>` : ''}
-			${steps ? `<div class="section-label" style="margin-top:18px">Instructions</div><div class="card recipe-steps">${esc(steps)}</div>` : ''}`;
+			${steps.length ? `<div class="steps-head"><div class="section-label">Instructions</div>
+				<button class="btn primary" data-act="recipe-cookmode" data-id="${r.id}" title="One step at a time, full screen">${icon('utensils')}Cooking mode</button></div>
+				<ol class="card recipe-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`;
 	}
 
 	function redrawOpen(id)
@@ -321,7 +369,9 @@
 		const sheet = openSheet(`<div class="grab"></div><h2>Edit recipe</h2><div class="skeleton"></div>`);
 		sheet.classList.add('recipe-edit');
 		sheet.dataset.recipe = id;
-		sheet._st = { name: r.name, servings: parseFloat(r.base_servings) || 1, steps: B.htmlToText(r.description) };
+		const steps = await loadSteps(id);
+		sheet._steps = steps.slice();
+		sheet._st = { name: r.name, servings: parseFloat(r.base_servings) || 1, steps: steps.length ? steps : [''] };
 		await fillEditor(sheet);
 	}
 
@@ -363,18 +413,78 @@
 				}).join('') || '<p class="faint" style="margin:4px">None yet</p>'}
 			</div>
 			<button type="button" class="btn block" data-act="ing-edit" data-id="" style="margin:8px 0 14px">${icon('plus')}Add ingredient</button>
-			<div class="field"><label>Instructions</label><textarea data-f="steps" rows="7" placeholder="Steps, one per line">${esc(st.steps)}</textarea></div>
+			<label class="dlg-label">Steps</label>
+			<div class="step-edit" data-steps></div>
+			<button type="button" class="btn block" data-sx="add" style="margin:8px 0 14px">${icon('plus')}Add step</button>
 			<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="recipe-save" data-id="${id}">Save changes</button></div>`;
+		drawStepEdit(sheet);
 		if (sheet._wired) return;
 		sheet._wired = true;
-		sheet.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) st[f] = e.target.value; });
+		sheet.addEventListener('input', (e) =>
+		{
+			const f = e.target.dataset.f;
+			if (f) st[f] = e.target.value;
+			if (e.target.dataset.si != null) { st.steps[+e.target.dataset.si] = e.target.value; grow(e.target); }
+		});
+		// Pasting a whole method into a step splits it into steps
+		sheet.addEventListener('paste', (e) =>
+		{
+			const i = e.target.dataset.si;
+			if (i == null) return;
+			const text = (e.clipboardData || window.clipboardData).getData('text');
+			const parts = splitSteps(text);
+			if (parts.length < 2) return;
+			e.preventDefault();
+			const k = +i;
+			const here = st.steps[k].trim();
+			st.steps.splice(k, 1, ...(here ? [here] : []), ...parts);
+			drawStepEdit(sheet, k + parts.length - (here ? 0 : 1));
+		});
 		sheet.addEventListener('click', (e) =>
 		{
 			const step = e.target.closest('[data-step]');
-			if (!step) return;
-			st.servings = Math.max(1, st.servings + parseInt(step.dataset.step, 10));
-			sheet.querySelector('[data-out="servings"]').textContent = nf.format(st.servings);
+			if (step)
+			{
+				st.servings = Math.max(1, st.servings + parseInt(step.dataset.step, 10));
+				sheet.querySelector('[data-out="servings"]').textContent = nf.format(st.servings);
+				return;
+			}
+			const sx = e.target.closest('[data-sx]');
+			if (!sx) return;
+			const i = parseInt(sx.dataset.i, 10);
+			if (sx.dataset.sx === 'add') { st.steps.push(''); return drawStepEdit(sheet, st.steps.length - 1); }
+			if (sx.dataset.sx === 'del') { st.steps.splice(i, 1); if (!st.steps.length) st.steps.push(''); return drawStepEdit(sheet, Math.min(i, st.steps.length - 1)); }
+			const to = i + parseInt(sx.dataset.sx, 10);
+			if (to < 0 || to >= st.steps.length) return;
+			[st.steps[i], st.steps[to]] = [st.steps[to], st.steps[i]];
+			drawStepEdit(sheet, to);
 		});
+	}
+
+	const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+
+	// The steps in the editor, each its own box, numbered, to move up or down or remove
+	function drawStepEdit(sheet, focus)
+	{
+		const host = sheet.querySelector('[data-steps]');
+		if (!host) return;
+		const steps = sheet._st.steps;
+		host.innerHTML = steps.map((x, i) => `
+			<div class="step-row">
+				<span class="n">${i + 1}</span>
+				<textarea data-si="${i}" rows="1" aria-label="Step ${i + 1}" placeholder="${i ? 'Then…' : 'e.g. Heat the oil in a large pan'}">${esc(x)}</textarea>
+				<div class="tools">
+					<button type="button" class="icon-btn" data-sx="-1" data-i="${i}" title="Move up" ${i ? '' : 'disabled'}>${icon('chevU')}</button>
+					<button type="button" class="icon-btn" data-sx="1" data-i="${i}" title="Move down" ${i < steps.length - 1 ? '' : 'disabled'}>${icon('chevD')}</button>
+					<button type="button" class="icon-btn" data-sx="del" data-i="${i}" title="Remove step">${icon('x')}</button>
+				</div>
+			</div>`).join('');
+		host.querySelectorAll('textarea').forEach(grow);
+		if (focus != null)
+		{
+			const ta = host.querySelector(`[data-si="${focus}"]`);
+			if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+		}
 	}
 
 	async function saveRecipe(id)
@@ -384,12 +494,15 @@
 		const st = sheet._st;
 		if (!st.name.trim()) return toast('Give it a name.', { error: true });
 		const r = recipeOf(id);
-		const body = { name: st.name.trim(), base_servings: st.servings, description: B.textToHtml(st.steps) };
+		const body = { name: st.name.trim(), base_servings: st.servings };
+		const steps = st.steps.map((x) => x.trim()).filter(Boolean);
 		// Keep cooking for the same number of servings unless it was the recipe's own
 		if (!r.desired_servings || parseFloat(r.desired_servings) === parseFloat(r.base_servings)) body.desired_servings = st.servings;
 		try
 		{
 			await put(`/objects/recipes/${id}`, body);
+			// Grocy's own description is left alone unless the steps changed
+			if (JSON.stringify(steps) !== JSON.stringify(sheet._steps)) await saveSteps(id, steps);
 			toast(`Saved ${body.name}`);
 		}
 		catch (e) { return toast(/UNIQUE/i.test(e.message) ? `There's already a recipe called ${body.name}.` : e.message, { error: true }); }
@@ -559,6 +672,7 @@
 		'recipe-filter': (el) => { S.ui.recipeFilter = el.dataset.id; renderView(); },
 		'recipe-servings': (el) => changeServings(el.dataset.id, parseInt(el.dataset.n, 10)),
 		'recipe-cook': (el) => cook(el.dataset.id),
+		'recipe-cookmode': (el) => B.cookMode(el.dataset.id),
 		'recipe-shop': (el) => shopMissing(el.dataset.id),
 		'recipe-plan': (el) => planRecipe(el.dataset.id),
 		'recipe-add': () => addRecipe(),
@@ -571,5 +685,5 @@
 	// The product sheet's picture action, for recipe pictures too
 	if (!actions.photo) actions.photo = (el) => viewPhoto(el.dataset.path);
 
-	Object.assign(B, { loadRecipes, openRecipe });
+	Object.assign(B, { loadRecipes, openRecipe, loadSteps, splitSteps, ingredientText, loadConversions, cookRecipe: cook, recipeOf });
 })(window.Basil);

@@ -4819,9 +4819,496 @@ button.ingredient:hover {
 	white-space: nowrap;
 }
 
-.recipe-steps {
-	white-space: pre-wrap;
+/* A recipe's steps, numbered in green circles */
+.steps-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin: 18px 0 10px;
+}
+
+.steps-head .section-label {
+	margin: 0 6px;
+}
+
+.steps-head .btn {
+	height: 40px;
+	padding: 0 16px;
+}
+
+ol.recipe-steps {
+	list-style: none;
+	counter-reset: step;
+	margin: 0;
+	padding: 14px 16px;
+	display: grid;
+	gap: 12px;
+}
+
+ol.recipe-steps li {
+	counter-increment: step;
+	display: grid;
+	grid-template-columns: 28px 1fr;
+	gap: 10px;
 	line-height: 1.55;
+	white-space: pre-wrap;
+}
+
+ol.recipe-steps li::before {
+	content: counter(step);
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	font-size: 13px;
+	font-weight: 800;
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+/* The editor's steps: a numbered box each, to move or remove */
+.step-edit {
+	display: grid;
+	gap: 8px;
+}
+
+.step-row {
+	display: grid;
+	grid-template-columns: 28px 1fr auto;
+	gap: 8px;
+	align-items: start;
+}
+
+.step-row .n {
+	width: 26px;
+	height: 26px;
+	margin-top: 10px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	font-size: 13px;
+	font-weight: 800;
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.step-row textarea {
+	width: 100%;
+	min-height: 46px;
+	resize: none;
+	overflow: hidden;
+	padding: 10px 12px;
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--text);
+	font: inherit;
+	line-height: 1.45;
+}
+
+.step-row textarea:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.step-row .tools {
+	display: flex;
+}
+
+.step-row .tools .icon-btn {
+	width: 34px;
+	height: 34px;
+}
+
+.step-row .tools .icon-btn:disabled {
+	opacity: .3;
+}
+
+@media (max-width: 520px) {
+	.step-row {
+		grid-template-columns: 28px 1fr;
+	}
+
+	.step-row .tools {
+		grid-column: 2;
+		justify-content: flex-end;
+		margin-top: -4px;
+	}
+}
+
+/* ---------- Cooking mode: one step at a time, full screen ---------- */
+
+html.cooking,
+html.cooking body {
+	overflow: hidden;
+}
+
+.cook {
+	position: fixed;
+	inset: 0;
+	z-index: 900;
+	display: grid;
+	grid-template-rows: auto auto 1fr auto;
+	background: radial-gradient(120% 80% at 50% 0%, var(--bg) 0%, var(--bg-deep) 100%);
+	color: var(--text);
+	opacity: 0;
+	transform: scale(.98);
+	transition: opacity .2s var(--ease), transform .2s var(--ease);
+	overflow: hidden;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.cook.open {
+	opacity: 1;
+	transform: none;
+}
+
+.cook-top {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+}
+
+.cook-title {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+.cook-title b {
+	font-size: 17px;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cook-title span {
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--accent);
+	font-variant-numeric: tabular-nums;
+}
+
+.cook-btn {
+	height: 44px;
+	min-width: 44px;
+	border-radius: 22px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	color: var(--text);
+	font-weight: 700;
+	padding: 0;
+}
+
+.cook-btn.wide {
+	padding: 0 16px;
+}
+
+.cook-btn:hover {
+	background: var(--surface-2);
+}
+
+.cook-bar {
+	height: 4px;
+	margin: 0 max(16px, env(safe-area-inset-left));
+	border-radius: 2px;
+	background: var(--surface);
+	overflow: hidden;
+}
+
+.cook-bar i {
+	display: block;
+	height: 100%;
+	background: var(--accent);
+	border-radius: 2px;
+	transition: width .3s var(--ease);
+}
+
+.cook-view {
+	overflow: hidden;
+	position: relative;
+	cursor: grab;
+}
+
+.cook-track {
+	display: flex;
+	height: 100%;
+	transition: transform .32s var(--ease);
+	will-change: transform;
+}
+
+.cook-step {
+	flex: 0 0 100%;
+	min-width: 0;
+	height: 100%;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 26px;
+	padding: 24px max(24px, 7vw);
+	text-align: center;
+}
+
+.cook-n {
+	width: 72px;
+	height: 72px;
+	flex: none;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	font-size: 34px;
+	font-weight: 800;
+	background: var(--accent);
+	color: var(--accent-ink);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+
+.cook-n svg {
+	width: 40px;
+	height: 40px;
+}
+
+.cook-step p {
+	margin: 0;
+	max-width: 30ch;
+	font-size: clamp(26px, 4.4vw, 46px);
+	line-height: 1.3;
+	font-weight: 600;
+	white-space: pre-wrap;
+	text-wrap: balance;
+}
+
+.cook-step p.mid {
+	max-width: 38ch;
+	font-size: clamp(22px, 3.4vw, 36px);
+}
+
+.cook-step p.long {
+	max-width: 52ch;
+	font-size: clamp(19px, 2.6vw, 28px);
+	text-align: left;
+}
+
+.cook-end {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px;
+}
+
+.cook-nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 12px max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+
+.cook-round {
+	width: 64px;
+	height: 64px;
+	flex: none;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	color: var(--text);
+	transition: background .15s, opacity .15s;
+}
+
+.cook-round svg {
+	width: 32px;
+	height: 32px;
+}
+
+.cook-round.next {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-ink);
+}
+
+.cook-round:disabled {
+	opacity: .25;
+	cursor: default;
+}
+
+.cook-dots {
+	flex: 1;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.cook-dots button {
+	width: 10px;
+	height: 10px;
+	padding: 0;
+	border-radius: 5px;
+	background: var(--border);
+	transition: width .2s var(--ease), background .2s;
+}
+
+.cook-dots button.past {
+	background: var(--text-3);
+}
+
+.cook-dots button.on {
+	width: 28px;
+	background: var(--accent);
+}
+
+/* The ingredients slide up over the step */
+.cook-ings {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	max-height: 78%;
+	overflow-y: auto;
+	padding: 16px max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+	background: var(--surface-solid);
+	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+	box-shadow: 0 -10px 40px rgba(0, 0, 0, .3);
+	transform: translateY(102%);
+	transition: transform .28s var(--ease);
+	z-index: 2;
+}
+
+[data-theme="light"] .cook-ings {
+	background: #fff;
+}
+
+.cook-ings.open {
+	transform: none;
+}
+
+.cook-ings-head {
+	max-width: 720px;
+	margin: 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.cook-ings-head b {
+	font-size: 20px;
+}
+
+.cook-ings-head .muted {
+	flex: 1;
+	font-size: 14px;
+}
+
+.cook-ings ul {
+	list-style: none;
+	margin: 0 auto;
+	padding: 0;
+	max-width: 720px;
+	display: grid;
+	gap: 6px;
+}
+
+.cook-ings li button {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 30px 1fr auto;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 14px;
+	border-radius: var(--radius-sm);
+	background: var(--sunken);
+	color: var(--text);
+	text-align: left;
+	font-size: 18px;
+}
+
+.cook-ings .box {
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+	border: 2px solid var(--border-strong);
+	display: grid;
+	place-items: center;
+	color: transparent;
+}
+
+.cook-ings .what {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.cook-ings small {
+	color: var(--text-2);
+	font-size: 14px;
+}
+
+.cook-ings em {
+	font-style: normal;
+	font-weight: 700;
+	color: var(--accent);
+	white-space: nowrap;
+}
+
+.cook-ings button.ticked {
+	opacity: .55;
+}
+
+.cook-ings button.ticked b {
+	text-decoration: line-through;
+}
+
+.cook-ings button.ticked .box {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-ink);
+}
+
+@media (max-width: 520px) {
+	.cook-btn.wide span {
+		display: none;
+	}
+
+	.cook-btn.wide {
+		padding: 0;
+		width: 44px;
+	}
+
+	.cook-round {
+		width: 56px;
+		height: 56px;
+	}
+
+	.cook-n {
+		width: 60px;
+		height: 60px;
+		font-size: 28px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cook, .cook-track, .cook-ings, .cook-bar i {
+		transition: none;
+	}
 }
 
 /* ---------- Custom entity pages: List, Grid and Tiles ---------- */
@@ -5396,4 +5883,11 @@ a.dlg-item {
 .log-bar b {
 	font-size: 13px;
 	white-space: nowrap;
+}
+
+/* A meal idea's buttons: Add to plan, and Save recipe */
+.idea-btns {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 }

@@ -145,7 +145,10 @@
 			`They're planning ${meal} for ${who}, ${n} serving${n === 1 ? '' : 's'}.`,
 			`Every suggestion must suit that: a real ${meal} dish, at the size and effort that meal usually takes.`,
 			`Give every ingredient with the amount needed for ${n} serving${n === 1 ? '' : 's'}, in everyday kitchen units (6 eggs, 200 g spinach, 1 tbsp oil),`,
-			'and never more of a stock item than is listed. Put the amounts in the steps too where they matter.'
+			'and never more of a stock item than is listed. Put the amounts in the steps too where they matter.',
+			'Each ingredient\'s "amount" is a number (0.5 for half) or null when it\'s to taste, and "unit" a short unit (g, kg, ml, l, tbsp, tsp, cup)',
+			'or "" when it\'s a count (6 eggs). For one from stock, "stock_item" is that stock item\'s name exactly as listed below; otherwise "".',
+			'Write the steps for someone cooking with the recipe open beside them: one action each, in order, with times and heat where they matter.'
 		];
 		if (req.eaters === 'Kids') lines.push('Make them kid-friendly: familiar flavours, mild rather than spicy, easy to eat.');
 		if (req.eaters === 'Adults') lines.push('They can be more grown-up in flavour; no need to keep them kid-friendly.');
@@ -160,8 +163,41 @@
 			'Expiring soon or already expired:', ...(s.expiring.length ? s.expiring : ['(none)']), '',
 			'Everything else in stock:', ...(s.others.length ? s.others : ['(none)']), '',
 			'Answer only with JSON in exactly this shape:',
-			'{"suggestions": [{ "title": "short dish name", "summary": "one sentence: what it is and which expiring items it uses up", "ingredients": [{ "amount": "6", "name": "eggs", "from": "stock | staple | buy" }], "uses": ["stock item names exactly as listed above"], "uses_expiring": ["the expiring item names it uses, exactly as listed above"], "missing": ["ingredients not in stock and not staples"], "steps": ["3 to 5 short steps"] }]}');
+			'{"suggestions": [{ "title": "short dish name", "summary": "one sentence: what it is and which expiring items it uses up", "ingredients": [{ "amount": 6, "unit": "", "name": "eggs", "stock_item": "Eggs", "from": "stock | staple | buy" }], "uses": ["stock item names exactly as listed above"], "uses_expiring": ["the expiring item names it uses, exactly as listed above"], "missing": ["ingredients not in stock and not staples"], "steps": ["4 to 8 short steps, one action each"] }]}');
 		return lines.join('\n');
+	}
+
+	// The answer's shape, for Gemini's structured output
+	const STRINGS = { type: 'ARRAY', items: { type: 'STRING' } };
+	const IDEAS_SCHEMA = {
+		type: 'OBJECT', required: ['suggestions'],
+		properties: {
+			suggestions: {
+				type: 'ARRAY',
+				items: {
+					type: 'OBJECT', required: ['title', 'summary', 'ingredients', 'steps'],
+					propertyOrdering: ['title', 'summary', 'ingredients', 'uses', 'uses_expiring', 'missing', 'steps'],
+					properties: {
+						title: { type: 'STRING' }, summary: { type: 'STRING' },
+						ingredients: {
+							type: 'ARRAY',
+							items: {
+								type: 'OBJECT', required: ['name', 'from'], propertyOrdering: ['amount', 'unit', 'name', 'stock_item', 'from'],
+								properties: { amount: { type: 'NUMBER', nullable: true }, unit: { type: 'STRING' }, name: { type: 'STRING' }, stock_item: { type: 'STRING' }, from: { type: 'STRING', enum: ['stock', 'staple', 'buy'] } }
+							}
+						},
+						uses: STRINGS, uses_expiring: STRINGS, missing: STRINGS, steps: STRINGS
+					}
+				}
+			}
+		}
+	};
+
+	// "6", "200 g", "½ cup": an amount from Gemini as a person writes it
+	function amountText(g)
+	{
+		const a = typeof g.amount === 'number' ? (Math.abs(g.amount - 0.5) < 1e-9 ? '½' : Math.abs(g.amount - 0.25) < 1e-9 ? '¼' : nf.format(g.amount)) : String(g.amount || '');
+		return [a, g.unit].filter(Boolean).join(' ');
 	}
 
 	function parseIdeas(j)
@@ -170,8 +206,10 @@
 		const clean = (a) => (Array.isArray(a) ? a.map((x) => String(x || '').trim()).filter(Boolean) : []);
 		const seen = new Set();
 		const ings = (a) => (Array.isArray(a) ? a : []).map((g) => (g && typeof g === 'object'
-			? { amount: String(g.amount || '').trim(), name: String(g.name || '').trim(), from: ['stock', 'staple', 'buy'].includes(g.from) ? g.from : 'stock' }
-			: { amount: '', name: String(g || '').trim(), from: 'stock' })).filter((g) => g.name);
+			? { amount: typeof g.amount === 'number' && g.amount > 0 ? g.amount : g.amount == null || typeof g.amount === 'number' ? null : String(g.amount).trim(),
+				unit: String(g.unit || '').trim(), name: String(g.name || '').trim(), stockItem: String(g.stock_item || '').trim(),
+				from: ['stock', 'staple', 'buy'].includes(g.from) ? g.from : 'stock' }
+			: { amount: null, unit: '', name: String(g || '').trim(), stockItem: '', from: 'stock' })).filter((g) => g.name);
 		return list.map((x) => ({ title: String(x.title || '').trim(), summary: String(x.summary || '').trim(), ingredients: ings(x.ingredients), uses: clean(x.uses), usesExpiring: clean(x.uses_expiring), missing: clean(x.missing), steps: clean(x.steps) }))
 			.filter((x) => x.title && !seen.has(x.title.toLowerCase()) && seen.add(x.title.toLowerCase()));
 	}
@@ -205,7 +243,7 @@
 		draw();
 		try
 		{
-			const ideas = parseIdeas(await B.ai.json(buildPrompt(req, s), 0.7));
+			const ideas = parseIdeas(await B.ai.json(buildPrompt(req, s), 0.7, IDEAS_SCHEMA));
 			if (!ideas.length) return failIdeas("Gemini didn't come up with anything. Try again.");
 			I.loadingText = 'Drawing the dishes…';
 			draw();
@@ -305,7 +343,7 @@
 		{
 			const exp = new Set(x.usesExpiring.map((u) => u.toLowerCase()));
 			const planned = I.planned[i];
-			const adding = I.adding === i;
+			const adding = I.adding === i || I.adding === 'save' + i;
 			return `
 				<div class="card idea">
 					${x.url ? `<img class="idea-pic" alt="" src="${x.url}">` : ''}
@@ -315,10 +353,12 @@
 						: `${x.uses.length ? `<div class="chips">${x.uses.map((u) => `<span class="chip static ${exp.has(u.toLowerCase()) ? 'red' : ''}">${esc(u)}</span>`).join('')}</div>` : ''}
 					${x.missing.length ? `<p class="faint">Also needs: ${esc(x.missing.join(', '))}</p>` : ''}`}
 					${x.steps.length ? `<details><summary>How to make it</summary><ol>${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}
-					${planned ? `<div class="green-text">${icon('check')}Planned for ${esc(planned)}</div>`
-						: adding ? `<div class="faint"><span class="spinner"></span>Adding to the plan…</div>`
+					${planned ? `<div class="green-text">${icon('check')}Planned for ${esc(planned)}${x.recipeId ? ' · saved in Recipes' : ''}</div>`
+						: adding ? `<div class="faint"><span class="spinner"></span>${I.adding === 'save' + i ? 'Saving the recipe…' : 'Adding to the plan…'}</div>`
 						: I.choosing === i ? choiceHtml(i)
-						: `<button class="btn" data-act="idea-add" data-i="${i}" ${I.adding != null ? 'disabled' : ''}>${icon('calendar')}Add to plan</button>`}
+						: `<div class="idea-btns"><button class="btn" data-act="idea-add" data-i="${i}" ${I.adding != null ? 'disabled' : ''}>${icon('calendar')}Add to plan</button>
+							${C.recipeSteps ? x.recipeId ? `<button class="btn ghost" data-act="recipe" data-id="${x.recipeId}">${icon('check')}In Recipes</button>`
+								: `<button class="btn ghost" data-act="idea-save" data-i="${i}" ${I.adding != null ? 'disabled' : ''}>${icon('book')}Save recipe</button>` : ''}</div>`}
 				</div>`;
 		}).join('')}</div>`;
 	}
@@ -329,12 +369,12 @@
 		const expiring = (g) => exp.has(g.name.toLowerCase()) || [...exp].some((u) => g.name.toLowerCase().includes(u) || u.includes(g.name.toLowerCase()));
 		const order = { stock: 0, buy: 1, staple: 2 };
 		const rows = x.ingredients.slice().sort((a, b) => order[a.from] - order[b.from]).map((g) => `<li class="${g.from}">
-			<span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span>
+			<span class="amt">${esc(amountText(g))}</span><span class="nm">${esc(g.name)}</span>
 			${g.from === 'buy' ? '<span class="tag amber">To buy</span>' : g.from === 'staple' ? '<span class="tag">Pantry</span>' : expiring(g) ? '<span class="tag red">Expiring</span>' : ''}</li>`).join('');
 		return `<div class="idea-ings"><b>Serves ${I.req.servings || servings()}</b><ul>${rows}</ul></div>`;
 	}
 
-	const ingredientLines = (x) => x.ingredients.map((g) => `- ${g.amount ? g.amount + ' ' : ''}${g.name}${g.from === 'buy' ? ' (to buy)' : ''}`);
+	const ingredientLines = (x) => x.ingredients.map((g) => `- ${amountText(g) ? amountText(g) + ' ' : ''}${g.name}${g.from === 'buy' ? ' (to buy)' : ''}`);
 
 	// Which day and meal, each time
 	function choiceHtml(i)
@@ -369,6 +409,21 @@
 		draw();
 		try
 		{
+			// Basil Server makes it a recipe, with its ingredients and steps, and the plan gets the recipe
+			if (C.recipeSteps)
+			{
+				const id = await saveIdea(x);
+				const body = { day: slot.day, type: 'recipe', recipe_id: id, recipe_servings: I.req.servings || servings() };
+				if (slot.section) body.section_id = parseInt(slot.section, 10);
+				await B.post('/objects/meal_plan', body);
+				I.planned[i] = B.when(slot.day, slot.section);
+				toast(`Planned ${x.title} for ${B.when(slot.day, slot.section)}, and saved it in Recipes${madeText(x)}`);
+				await B.loadPlan().catch(() => {});
+				if (S.route === 'plan') renderView();
+				news();
+				I.adding = null;
+				return draw();
+			}
 			let pic = x.picture;
 			if (!pic) pic = await B.ai.image(picturePrompt(x)).catch(() => null);
 			const n = I.req.servings || servings();
@@ -387,6 +442,54 @@
 		{
 			toast('Failed to add to the meal plan: ' + e.message, { error: true });
 		}
+		I.adding = null;
+		draw();
+	}
+
+	// An idea as a recipe on Basil Server: its ingredients matched to products (a new product for one to buy
+	// that none matches), its steps, and its picture. Once: planning it again plans the same recipe.
+	async function saveIdea(x)
+	{
+		if (x.recipeId) return x.recipeId;
+		const res = await B.post('/basil/recipes', {
+			name: x.title, servings: I.req.servings || servings(), steps: x.steps,
+			ingredients: x.ingredients.map((g) => ({ name: g.name, amount: g.amount, unit: g.unit, stock_item: g.stockItem, from: g.from }))
+		});
+		x.recipeId = res.created_object_id;
+		x.made = res.ingredients || [];
+		const pic = x.picture || await B.ai.image(picturePrompt(x)).catch(() => null);
+		if (pic)
+		{
+			try
+			{
+				const name = B.newPictureName();
+				await B.raw('PUT', '/files/recipepictures/' + btoa(name), pic);
+				await B.put(`/objects/recipes/${x.recipeId}`, { picture_file_name: name });
+			}
+			catch (e) { /* kept without a picture */ }
+		}
+		// New products for what's to buy, and the recipe itself
+		await Promise.all([x.made.some((g) => g.created) ? B.loadStock().catch(() => {}) : null, B.loadRecipes ? B.loadRecipes().catch(() => {}) : null]);
+		return x.recipeId;
+	}
+
+	function madeText(x)
+	{
+		const added = (x.made || []).filter((g) => g.created).map((g) => g.product_name);
+		return added.length ? `. New product${added.length === 1 ? '' : 's'} for what's missing: ${added.join(', ')}` : '';
+	}
+
+	async function saveOnly(i)
+	{
+		const x = I.ideas[i];
+		I.adding = 'save' + i;
+		draw();
+		try
+		{
+			await saveIdea(x);
+			toast(`Saved ${x.title} in Recipes${madeText(x)}`, { action: 'Open', onAction: () => { closeSheet(true); B.openRecipe(x.recipeId); } });
+		}
+		catch (e) { toast("Couldn't save the recipe: " + e.message, { error: true }); }
 		I.adding = null;
 		draw();
 	}
@@ -540,6 +643,7 @@
 		'idea-day': (el) => { I.choice.day = el.dataset.v; draw(); },
 		'idea-sec': (el) => { I.choice.section = el.dataset.v; draw(); },
 		'idea-cancel': () => { I.choosing = null; draw(); },
+		'idea-save': (el) => saveOnly(parseInt(el.dataset.i, 10)),
 		'idea-confirm': (el) => { I.confirmed = { day: I.choice.day, section: I.choice.section }; addIdea(parseInt(el.dataset.i, 10), I.confirmed); }
 	});
 

@@ -183,7 +183,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.64';
+	const VERSION = '0.5.65';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1815,6 +1815,8 @@
 		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
 		// School meals from the school's menu: marked basil_school, fixed to their day, hidden per day
 		C.schoolMeals = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('school_meals'));
+		// Recipes' instructions as steps (/basil/recipes/{id}/steps), and meal ideas saved as recipes (POST /basil/recipes)
+		C.recipeSteps = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_steps'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
 			? await get('/basil/me/modules').catch(() => null) : null;
