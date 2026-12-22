@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.64
+
+- **Scroll bars** are bolder: plum on the light theme and Basil's green on the dark, instead of a faint pale bar. With a mouse or trackpad the thumb is wider (10px), to see and grab; on a touch screen it stays slim (6px).
+
 ## 0.5.63
 
 - The plum **scroll bars** show in Chrome too, not just Safari: Chrome was drawing its own plain thin bar instead. They're a little wider and a little darker, so they're easier to see and grab.
