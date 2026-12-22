@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.59
+
+- A school meal's menu is just **Hide** for its day: no Mark done, since it's eaten at school. School meals never wait among yesterday's meals not marked done.
+- **Settings in two columns** on a wide screen, each section kept whole; one column on phones and narrower windows. Search still goes through every section.
+- An admin on Basil Server has **Server admin page** under Server, which opens the server's admin page in a new tab (at its public address when one is set).
+- Settings no longer has **Sync now**: each page's own refresh button reloads it from the server.
+- Installed, Basil Web is called **Basil**, with the plain leaf for its icon, without the purple background.
+
 ## 0.5.58
 
 - **School meals** from Basil Server's school menu show with a school icon and "School menu" under them. They stay on the school's day: they can't be dragged, and their menu has **Hide for tomorrow** (or that day) in place of Change day or meal and Delete. Hiding has an Undo, and a hidden one leaves a **Show lunch** chip on its day to bring it back.

@@ -1,5 +1,5 @@
 {
-	"name": "Basil Web",
+	"name": "Basil",
 	"short_name": "Basil",
 	"description": "Your pantry on Basil Server or Grocy: scan, check stock, plan meals and shop.",
 	"start_url": "./",
@@ -9,7 +9,6 @@
 	"theme_color": "#422939",
 	"icons": [
 		{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-		{ "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-		{ "src": "assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+		{ "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
 	]
 }

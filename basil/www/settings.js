@@ -4,7 +4,7 @@
 {
 	'use strict';
 	const { C, S, PROXIED, STANDALONE, LOGIN, links, U, get, post, put, del, esc, $, icon, groupIcon, topbar, renderView, renderNav, openSheet, closeSheet, toast, actions,
-		prefs, setPref, aiReady, aiAllowed, scanOnly, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, refresh, ufv, qrSvg, checkPassword } = B;
+		prefs, setPref, aiReady, aiAllowed, scanOnly, loc, sound, buzz, dialog, confirmDialog, pickDialog, loadStock, ufv, qrSvg, checkPassword } = B;
 
 	const SORTS = { smart: 'Needs attention', due: 'Due date', purchased: 'Purchase date', name: 'Name' };
 	const STRATEGIES = { ai_estimate: 'AI Estimate', user_entry: 'User Entry', not_required: 'Not Required' };
@@ -123,7 +123,7 @@
 		out.grocy = `
 			<div class="section-label">Server</div>
 			${row({ icon: 'db', label: C.basilServer ? 'Basil Server' : STANDALONE ? (C.serverUrl || 'This server’s Grocy') : PROXIED || LOGIN ? 'Grocy add-on' : 'This Grocy', sub: `User: ${C.userName || '?'}${STANDALONE && C.apiKey ? ' | API key: ••••' + C.apiKey.slice(-4) : ''}` })}
-			${row({ act: 'set-sync', icon: 'refresh', label: 'Sync now' })}
+			${C.basilServer && C.isAdmin && adminAddress() ? row({ act: 'open-admin', icon: 'settings', label: 'Server admin page', sub: 'Users, API keys, AI, product lookup, the school menu and more, in a new tab' }) : ''}
 			${C.basilServer && !C.actingBy ? row({ act: 'connect-phone', icon: 'qr', label: 'Connect a phone', sub: 'A QR code that signs the Basil app in as you' }) : ''}
 			${C.basilServer && !C.actingBy ? row({ act: 'my-keys', icon: 'key', label: 'Your API keys', sub: 'The phones and apps signed in as you' }) : ''}
 			${canActAs() ? row({ act: C.actingBy ? 'act-stop' : 'act-as', icon: 'swap', label: C.actingBy ? 'Stop acting as ' + (C.userName || 'this user') : 'Act as…', sub: C.actingBy ? 'Back to ' + (C.actingBy.display_name || C.actingBy.username) : 'Use Basil as another user, with their access, until you stop' }) : ''}
@@ -149,7 +149,7 @@
 		const shown = S.ui.settingsAll ? first.concat(order.filter((k) => !first.includes(k))) : first;
 		sheet.innerHTML = `<div class="grab"></div><h2>Settings</h2>
 			<label class="search settings-search">${icon('search')}<input id="settings-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search settings" value="${esc(S.ui.settingsQ || '')}"></label>
-			${shown.map((k) => all[k]).join('')}
+			<div class="set-cols ${shown.length > 1 ? 'two' : ''}">${shown.map((k) => `<div class="set-group">${all[k]}</div>`).join('')}</div>
 			<div class="empty" id="settings-none" hidden>${icon('search')}<div>No settings match.</div></div>
 			${S.ui.settingsAll ? '' : `<button class="btn block" data-act="set-all" style="margin-top:16px">Show all settings</button>`}`;
 		if (typing != null) { const q = $('#settings-q'); q.focus(); q.setSelectionRange(typing, typing); }
@@ -166,7 +166,9 @@
 		const words = String(S.ui.settingsQ || '').toLowerCase().split(/\s+/).filter(Boolean);
 		let label = null, sub = null, any = 0;
 		const heads = [];
-		for (const el of sheet.children)
+		// Sections sit in groups (for two columns); search goes through them in order
+		const flat = (els) => [...els].flatMap((el) => el.classList.contains('set-cols') || el.classList.contains('set-group') ? flat(el.children) : [el]);
+		for (const el of flat(sheet.children))
 		{
 			if (el.classList.contains('section-label')) { label = { el, n: 0 }; sub = null; heads.push(label); continue; }
 			if (el.classList.contains('set-sub')) { sub = { el, n: 0 }; heads.push(sub); continue; }
@@ -182,6 +184,7 @@
 			if (el.id !== 'settings-none' && !el.classList.contains('settings-search') && !el.classList.contains('grab') && el.tagName !== 'H2') el.hidden = words.length > 0;
 		}
 		for (const h of heads) h.el.hidden = words.length > 0 && !h.n;
+		for (const g of sheet.querySelectorAll('.set-group')) g.hidden = words.length > 0 && ![...g.children].some((el) => !el.hidden);
 		const none = $('#settings-none');
 		if (none) none.hidden = !words.length || any > 0;
 	}
@@ -507,6 +510,16 @@
 		catch (e) { return ''; }
 	}
 
+	// Basil Server's admin page, at the server's root: the address its admin set, the one this browser
+	// connected to, or this host on the server's own port (in front of the add-on, the API is the add-on's)
+	function adminAddress()
+	{
+		const t = (u) => String(u || '').replace(/\/+$/, '');
+		if (C.publicUrl) return t(C.publicUrl) + '/';
+		if (STANDALONE && C.serverUrl && !C.apiBase) return t(C.serverUrl).replace(/\/api$/, '') + '/';
+		return location.hostname ? `http://${location.hostname}:9283/` : '';
+	}
+
 	// The caller's API keys on Basil Server, by name and their last four characters (as the Android app
 	// and the server's admin page show a key), with Revoke. An admin's list is every key: only theirs here.
 	async function myKeys()
@@ -745,7 +758,7 @@
 			setPref('ai', false);
 			draw();
 		},
-		'set-sync': async () => { await refresh(); toast('Synced with the server'); draw(); },
+		'open-admin': () => { const url = adminAddress(); if (url) window.open(url, '_blank', 'noopener'); },
 		'set-disconnect': async () =>
 		{
 			if (!await confirmDialog({ title: 'Disconnect from the server?', ok: 'Disconnect', danger: true, body: "Basil forgets this server and its API key in this browser. Nothing on the server is touched." })) return;

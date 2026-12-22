@@ -4201,8 +4201,28 @@ body.dragging-meal * {
 	margin-bottom: 8px;
 }
 
-.sheet.settings .section-label:first-of-type {
+.sheet.settings .set-group:first-child > .section-label:first-child {
 	margin-top: 6px;
+}
+
+/* With room, the sections flow into two columns, each section kept whole */
+@media (min-width: 1000px) {
+	.sheet.settings:has(.set-cols.two) {
+		width: min(1000px, 94vw);
+	}
+
+	.set-cols.two {
+		columns: 2;
+		column-gap: 36px;
+	}
+
+	.set-cols.two .set-group {
+		break-inside: avoid;
+	}
+
+	.set-cols.two .set-group > .section-label:first-child {
+		margin-top: 6px;
+	}
 }
 
 .set-row {

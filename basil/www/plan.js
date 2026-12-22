@@ -511,7 +511,8 @@
 		const list = (onToday ? [dayCard(day0, later, 'Later today')] : [])
 			.concat(days.filter((day) => !onToday || day !== day0).map((day) => dayCard(day, null))).join('');
 
-		const yesterday = onToday ? entriesOn(iso(addDays(today(), -1))).filter((m) => m.done != 1 && entryInfo(m)) : [];
+		// A school meal isn't marked done, so it never waits here
+		const yesterday = onToday ? entriesOn(iso(addDays(today(), -1))).filter((m) => m.done != 1 && !m.basil_school && entryInfo(m)) : [];
 		const leftoversBtn = canSave ? `<button class="icon-btn" data-act="leftovers" title="Save leftovers">${icon('takeout')}</button>` : '';
 		v.innerHTML = `
 			${topbar('Plan', leftoversBtn + (B.pageOf('recipes') ? `<a class="icon-btn" href="#/recipes" title="Recipes">${icon('book')}</a>` : '') + (links() ? `<a class="icon-btn" href="${U('/mealplan')}" title="Edit the meal plan in Grocy">${icon('external')}</a>` : ''))}
@@ -633,7 +634,7 @@
 			<h3>${esc(info.title)}</h3>
 			<div class="dlg-list">
 				${m.type === 'recipe' && B.openRecipe && S.data.recipes.some((x) => x.id == m.recipe_id) ? '<button class="dlg-item" data-dlg="recipe"><span><b>Open recipe</b><small>Ingredients, cooking and instructions</small></span></button>' : ''}
-				<button class="dlg-item" data-dlg="done"><b>${m.done == 1 ? 'Mark not done' : 'Mark done'}</b></button>
+				${info.school ? '' : `<button class="dlg-item" data-dlg="done"><b>${m.done == 1 ? 'Mark not done' : 'Mark done'}</b></button>`}
 				${info.school ? `<button class="dlg-item" data-dlg="hide"><span><b>Hide for ${esc(when(m.day.slice(0, 10)))}</b><small>From the school's menu, so it stays on its day</small></span></button>`
 					: '<button class="dlg-item" data-dlg="move"><b>Change day or meal</b></button><button class="dlg-item danger" data-dlg="delete"><b>Delete</b></button>'}
 			</div>
