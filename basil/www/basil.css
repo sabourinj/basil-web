@@ -50,6 +50,8 @@
 	--text-2: rgba(251, 246, 249, .72);
 	--text-3: rgba(251, 246, 249, .5);
 	--accent: #a5d6a7;
+	--scroll-thumb: rgba(251, 246, 249, .28);
+	--scroll-thumb-hover: rgba(251, 246, 249, .5);
 	--accent-ink: #1f3d22;
 	--accent-soft: rgba(165, 214, 167, .16);
 	--warn: #ffd59a;
@@ -77,6 +79,8 @@
 	--text-2: #6b5463;
 	--text-3: #9a8593;
 	--accent: #2e7d32;
+	--scroll-thumb: rgba(93, 58, 80, .32);
+	--scroll-thumb-hover: rgba(93, 58, 80, .6);
 	--accent-ink: #ffffff;
 	--accent-soft: #e5f3e6;
 	--warn: #a15c00;
@@ -463,6 +467,34 @@ svg.i {
 
 .search .hint {
 	color: var(--accent);
+}
+
+/* Scroll bars: a thin, rounded plum thumb (light on the dark theme) on no track. Firefox and
+   Chrome read scrollbar-color; Safari reads the -webkit- rules. */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+	background: var(--scroll-thumb);
+	border: 3px solid transparent;
+	border-radius: 999px;
+	background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background-color: var(--scroll-thumb-hover);
 }
 
 .scroller {
@@ -3604,6 +3636,39 @@ body.auditing .tabbar {
 }
 
 .meal.school[data-fixed] {
+	cursor: default;
+}
+
+/* A school meal's kids: filled for those having it, an outline (struck through) for one who isn't */
+.meal .kids {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 4px;
+}
+
+.meal .kid {
+	height: 24px;
+	padding: 0 9px;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font: inherit;
+	font-size: 12.5px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.meal .kid:not(.on) {
+	background: transparent;
+	border-color: var(--border-strong);
+	color: var(--text-2);
+	font-weight: 500;
+	text-decoration: line-through;
+}
+
+.meal .kid:disabled {
 	cursor: default;
 }
 

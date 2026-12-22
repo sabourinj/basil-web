@@ -3,6 +3,8 @@
 ## 0.5.61
 
 - A school meal shows just the school icon, without "School menu" under it, and no Done tag: Basil Server 0.8.8 marks it done once it's eaten, and its name is struck through like any meal that's done.
+- A school meal shows a chip for each kid who eats at that school (Basil Server 0.8.8, where the admin ticks who eats where). Tap a kid's chip to untag them for the day, say when they bring lunch; their chip is then outlined and struck through. Tap it again to tag them back.
+- **Scroll bars** are thin and rounded, in plum (light on the dark theme), on a clear track, instead of the browser's grey.
 
 ## 0.5.60
 

@@ -162,11 +162,14 @@
 		else if (info.fulfil && !B.noIngredients(info.fulfil)) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
 		else if (info.stock) chip = `<span class="tag ${info.stock.cls}">${esc(info.stock.text)}</span>`;
 		const open = S.ui.openMeal === m.id;
+		// A school meal's kids, from Basil Server: tap one who isn't having it (or is again)
+		const kids = (m.basil_school_kids || []).length ? `<div class="kids">${m.basil_school_kids.map((k) =>
+			`<button class="kid ${k.on ? 'on' : ''}" data-act="school-kid" data-id="${m.id}" data-kid="${k.id}" title="${esc(k.on ? `${k.name} is having it. Tap if not` : `${k.name} isn't having it. Tap if they are`)}" ${B.can('meal_plan', 'edit') ? '' : 'disabled'}>${esc(k.name)}</button>`).join('')}</div>` : '';
 		return `
 				<div class="body">
 					<div class="title ${info.note ? 'note' : ''}">${esc(info.title)}</div>
 					${info.sub ? `<div class="muted">${esc(info.sub)}</div>` : ''}
-					${chip}
+					${chip}${kids}
 					${info.instructions ? `<div class="faint more">${open ? 'Hide instructions ▴' : 'Instructions ▾'}</div>${open ? `<div class="instructions">${esc(info.instructions)}</div>` : ''}` : ''}
 				</div>`;
 	}
@@ -723,6 +726,27 @@
 		renderView();
 	}
 
+	// Who's having a school meal: one kid in or out
+	async function schoolKid(id, kid)
+	{
+		const m = S.data.mealplan.find((x) => x.id == id);
+		if (!m || !m.basil_school_kids) return;
+		const was = m.basil_school_kids;
+		m.basil_school_kids = was.map((k) => (k.id == kid ? { ...k, on: !k.on } : k));
+		renderView();
+		try
+		{
+			const r = await put(`/basil/school-meals/${id}/kids`, { kids: m.basil_school_kids.filter((k) => k.on).map((k) => k.id) });
+			if (r && r.kids) m.basil_school_kids = r.kids;
+		}
+		catch (e)
+		{
+			m.basil_school_kids = was;
+			toast(e.message, { error: true });
+		}
+		renderView();
+	}
+
 	async function mealToggle(id)
 	{
 		const m = S.data.mealplan.find((x) => x.id == id);
@@ -1000,6 +1024,7 @@
 		'meal-done': (el) => mealToggle(el.dataset.id),
 		'meal-menu': (el) => mealMenu(el.dataset.id),
 		'school-show': (el) => showSchool(el.dataset.day, el.dataset.section),
+		'school-kid': (el) => schoolKid(el.dataset.id, el.dataset.kid),
 		'meal-expand': (el) => { S.ui.openMeal = S.ui.openMeal == el.dataset.id ? null : parseInt(el.dataset.id, 10); renderView(); },
 		'lo-plan': (el) => planLeftover(el),
 		'plan-add': (el) => planAdd(el)
