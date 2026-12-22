@@ -4827,6 +4827,18 @@ button.ingredient:hover {
 	appearance: none;
 }
 
+/* One X in a search box: Basil's own, at the end. The browser's is hidden */
+.search input[type="search"]::-webkit-search-cancel-button,
+.search input[type="search"]::-webkit-search-decoration {
+	-webkit-appearance: none;
+	appearance: none;
+	display: none;
+}
+
+.search .q-clear[hidden] {
+	display: none;
+}
+
 .entity-bar {
 	display: flex;
 	align-items: center;

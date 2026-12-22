@@ -148,7 +148,7 @@
 			.filter((k) => k !== 'chores' || B.flag('CHORES'));
 		const shown = S.ui.settingsAll ? first.concat(order.filter((k) => !first.includes(k))) : first;
 		sheet.innerHTML = `<div class="grab"></div><h2>Settings</h2>
-			<label class="search settings-search">${icon('search')}<input id="settings-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search settings" value="${esc(S.ui.settingsQ || '')}"></label>
+			<label class="search settings-search">${icon('search')}<input id="settings-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search settings" value="${esc(S.ui.settingsQ || '')}"><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${S.ui.settingsQ ? '' : 'hidden'}>${icon('x')}</button></label>
 			<div class="set-cols ${shown.length > 1 ? 'two' : ''}">${shown.map((k) => `<div class="set-group">${all[k]}</div>`).join('')}</div>
 			<div class="empty" id="settings-none" hidden>${icon('search')}<div>No settings match.</div></div>
 			${S.ui.settingsAll ? '' : `<button class="btn block" data-act="set-all" style="margin-top:16px">Show all settings</button>`}`;

@@ -672,7 +672,7 @@
 		v.innerHTML = `
 			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="Report" aria-label="Report">${icon('journal')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
-			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span></label>` : ''}
+			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${S.ui.entityQ ? '' : 'hidden'}>${icon('x')}</button></label>` : ''}
 			<div class="entity-bar">
 				<div class="scroller">${barChips(e)}</div>
 				${fields.length ? `<div class="seg views" role="group" aria-label="View">${VIEWS.map((x) => `<button type="button" class="${x.id === view ? 'on' : ''}" data-act="entity-view" data-entity="${e.id}" data-v="${x.id}" title="${x.label}" aria-label="${x.label}" aria-pressed="${x.id === view}">${icon(x.icon)}</button>`).join('')}</div>` : ''}

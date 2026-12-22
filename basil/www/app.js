@@ -1703,8 +1703,23 @@
 		connect: () => connect(),
 		signin: () => signIn(),
 		signout: () => signOut(),
-		'connect-qr': () => scanKeyQr()
+		'connect-qr': () => scanKeyQr(),
+		// Basil's own X in a search box: the browser's is hidden, so there's one X, at the end
+		'q-clear': (el) =>
+		{
+			const q = el.closest('.search').querySelector('input');
+			q.value = '';
+			q.dispatchEvent(new Event('input', { bubbles: true }));
+			q.focus();
+		}
 	};
+
+	// A search box's X shows only while there's something to clear
+	document.addEventListener('input', (e) =>
+	{
+		const x = e.target.closest && e.target.closest('.search') && e.target.closest('.search').querySelector('.q-clear');
+		if (x) x.hidden = !e.target.value;
+	});
 
 	document.addEventListener('click', (e) =>
 	{

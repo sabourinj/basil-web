@@ -5,6 +5,7 @@
 - On Plan, **Leftovers to eat** goes with **What can I make?**, just above it, under whichever column is shorter when today and Coming up sit side by side. On a wide screen such as a wall tablet the page is shorter, with less to scroll.
 - On a custom list, a **whole number** field has **− and +** at its end, to count up or down without the keyboard.
 - **Log fields** (Basil Server 0.8.9): a field kind for things that add up, like minutes read or a tool used. On an item, pick who it was, change how much if you like, and tap **Log**; the field shows the total. **History** lists every entry with who and when, and one logged by mistake can be deleted. The list's **Report** button adds each log up by person and by item, for this week, month or year, or all time. Who you last picked is remembered on that device, so a shared wall tablet keeps logging for the same kid.
+- A search box has **one X** to clear it, Basil's own at the end, instead of the browser's as well. Search on a custom list and in Settings get Basil's X too.
 
 ## 0.5.61
 
