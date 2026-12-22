@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.61
+
+- A school meal shows just the school icon, without "School menu" under it, and no Done tag: Basil Server 0.8.8 marks it done once it's eaten, and its name is struck through like any meal that's done.
+
 ## 0.5.60
 
 - On Plan, **What can I make?** goes under whichever column is shorter when today and Coming up sit side by side, and under today's meals when they're stacked.

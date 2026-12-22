@@ -134,7 +134,7 @@
 		const pic = ufv(m, 'picture');
 		const path = pic ? '/files/userfiles/' + pic + '?force_serve_as=picture&best_fit_width=256&best_fit_height=256' : '';
 		// A school meal, from the school's menu: the school's icon, and it stays on its day
-		if (m.basil_school) return { title: note, note: true, school: true, sub: 'School menu', th: `<div class="thumb sm school">${icon('school')}</div>`, path: '' };
+		if (m.basil_school) return { title: note, note: true, school: true, th: `<div class="thumb sm school">${icon('school')}</div>`, path: '' };
 		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions: ufv(m, 'instructions'), ai: flagged(m, 'ai_generated') };
 	}
 
@@ -157,7 +157,8 @@
 	function mealBody(m, info)
 	{
 		let chip = '';
-		if (m.done == 1) chip = '<span class="tag green">Done</span>';
+		// A school meal is done on its own once it's eaten: the struck-through name says so
+		if (m.done == 1) chip = m.basil_school ? '' : '<span class="tag green">Done</span>';
 		else if (info.fulfil && !B.noIngredients(info.fulfil)) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
 		else if (info.stock) chip = `<span class="tag ${info.stock.cls}">${esc(info.stock.text)}</span>`;
 		const open = S.ui.openMeal === m.id;
