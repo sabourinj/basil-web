@@ -14,6 +14,8 @@
 	const recipes = () => S.data.recipes.filter((r) => !r.type || r.type === 'normal');
 	const recipeOf = (id) => S.data.recipes.find((r) => r.id == id);
 	const fulfilOf = (id) => S.data.fulfillment.find((f) => f.recipe_id == id) || null;
+	// Ready to cook, or missing some; a recipe with no ingredients is neither
+	const readyOf = (id) => { const f = fulfilOf(id); return !f || B.noIngredients(f) ? null : f.need_fulfilled == 1; };
 
 	async function loadRecipes()
 	{
@@ -54,7 +56,7 @@
 	// How ready a recipe is to cook, as a tag
 	function readyTag(f)
 	{
-		if (!f) return '';
+		if (!f || B.noIngredients(f)) return '';
 		if (f.need_fulfilled == 1) return `<span class="tag green">${icon('check', 'tiny')}Ready to cook</span>`;
 		const n = parseInt(f.missing_products_count, 10) || 0;
 		// What's missing is already on the shopping list
@@ -69,13 +71,14 @@
 	function renderRecipes(v)
 	{
 		const all = recipes();
-		const ready = all.filter((r) => (fulfilOf(r.id) || {}).need_fulfilled == 1).length;
+		const ready = all.filter((r) => readyOf(r.id) === true).length;
+		const missing = all.filter((r) => readyOf(r.id) === false).length;
 		const f = S.ui.recipeFilter || 'all';
 		v.innerHTML = `
 			${topbar('Recipes', links() ? `<a class="icon-btn" href="${U('/recipes')}" title="Recipes in Grocy">${icon('external')}</a>` : '')}
 			<label class="search" style="margin-bottom:10px">${icon('search')}<input id="recipe-q" autocomplete="off" placeholder="Search recipes or ingredients" value="${esc(S.ui.recipeQ || '')}"></label>
 			<div class="scroller" style="margin-bottom:12px">
-				${Object.entries(FILTERS).map(([k, l]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="recipe-filter" data-id="${k}">${esc(l)} (${k === 'all' ? all.length : k === 'ready' ? ready : all.length - ready})</button>`).join('')}
+				${Object.entries(FILTERS).map(([k, l]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="recipe-filter" data-id="${k}">${esc(l)} (${k === 'all' ? all.length : k === 'ready' ? ready : missing})</button>`).join('')}
 			</div>
 			<div id="recipe-list"></div>
 			<button class="fab" data-act="recipe-add" title="Add recipe" aria-label="Add recipe">${icon('plus')}</button>`;
@@ -91,16 +94,16 @@
 		const words = String(S.ui.recipeQ || '').toLowerCase().split(/\s+/).filter(Boolean);
 		const list = recipes().filter((r) =>
 		{
-			const ok = (fulfilOf(r.id) || {}).need_fulfilled == 1;
-			if (f === 'ready' && !ok) return false;
-			if (f === 'missing' && ok) return false;
+			const ok = readyOf(r.id);
+			if (f === 'ready' && ok !== true) return false;
+			if (f === 'missing' && ok !== false) return false;
 			if (!words.length) return true;
 			const hay = [r.name, B.stripHtml(r.description), (ingredientNames.get(String(r.id)) || []).join(' ')].join(' ').toLowerCase();
 			return words.every((w) => hay.includes(w));
 		}).sort((a, b) =>
 		{
 			const fa = fulfilOf(a.id) || {}, fb = fulfilOf(b.id) || {};
-			return (fb.need_fulfilled == 1) - (fa.need_fulfilled == 1) || (parseFloat(fb.due_score) || 0) - (parseFloat(fa.due_score) || 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+			return (readyOf(b.id) === true) - (readyOf(a.id) === true) || (parseFloat(fb.due_score) || 0) - (parseFloat(fa.due_score) || 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 		});
 		host.innerHTML = list.length ? `<div class="grid">${list.map((r) => `
 			<button class="card shop-item recipe-card" data-act="recipe" data-id="${r.id}">

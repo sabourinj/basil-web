@@ -158,7 +158,7 @@
 	{
 		let chip = '';
 		if (m.done == 1) chip = '<span class="tag green">Done</span>';
-		else if (info.fulfil) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
+		else if (info.fulfil && !B.noIngredients(info.fulfil)) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
 		else if (info.stock) chip = `<span class="tag ${info.stock.cls}">${esc(info.stock.text)}</span>`;
 		const open = S.ui.openMeal === m.id;
 		return `
@@ -817,7 +817,7 @@
 				return list.map((r) =>
 				{
 					const f = S.data.fulfillment.find((x) => x.recipe_id == r.id);
-					const sub = f ? (f.missing_products_count > 0 ? `Missing ${f.missing_products_count}` : 'In stock') : '';
+					const sub = f && !B.noIngredients(f) ? (f.missing_products_count > 0 ? `Missing ${f.missing_products_count}` : 'In stock') : '';
 					return `<button class="dlg-item ${st.id == r.id ? 'on' : ''}" data-pick="${r.id}">${recipeThumb(r, 'sm')}<span><b>${esc(r.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 				}).join('');
 			}

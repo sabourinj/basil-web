@@ -41,7 +41,7 @@
 	{
 		const ai = aiReady();
 		const recipe = (id) => S.data.recipes.find((r) => r.id == id);
-		const cookable = S.data.fulfillment.filter((f) => f.need_fulfilled == 1 && recipe(f.recipe_id) && recipe(f.recipe_id).type === 'normal')
+		const cookable = S.data.fulfillment.filter((f) => f.need_fulfilled == 1 && !B.noIngredients(f) && recipe(f.recipe_id) && recipe(f.recipe_id).type === 'normal')
 			.sort((a, b) => ((b.due_score || 0) > 0) - ((a.due_score || 0) > 0) || shuffled(a.recipe_id) - shuffled(b.recipe_id)).slice(0, 6);
 		const sec = slot.section ? slot.section.id : '';
 		const at = `data-day="${slot.day}" data-section="${sec}"`;

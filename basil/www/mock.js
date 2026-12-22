@@ -273,7 +273,7 @@
 			const mine = all.filter((x) => x.recipe_id == r.id);
 			return {
 				recipe_id: r.id, need_fulfilled: mine.every((x) => x.need_fulfilled) ? 1 : 0, need_fulfilled_with_shopping_list: mine.every((x) => x.need_fulfilled_with_shopping_list) ? 1 : 0,
-				missing_products_count: mine.filter((x) => !x.need_fulfilled).length, costs: mine.reduce((a, x) => a + x.costs, 0),
+				missing_products_count: mine.filter((x) => !x.need_fulfilled).length, product_names_comma_separated: mine.map((x) => x.product_name).join(',') || null, costs: mine.reduce((a, x) => a + x.costs, 0),
 				due_score: mine.filter((x) => entries.some((e) => e.product_id == x.product_id && e.best_before_date <= soon)).length * 10
 			};
 		});

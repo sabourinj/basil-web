@@ -4,6 +4,7 @@
 
 - On Plan, **What can I make?** goes under whichever column is shorter when today and Coming up sit side by side, and under today's meals when they're stacked.
 - Its recipe tiles come in a **new order each time you open Plan**, ones using things due soon still first; a refresh keeps the order.
+- A recipe with **no ingredients yet** no longer says it's all in stock or ready to cook: it has no stock tag on Plan or Recipes, isn't offered under What can I make?, and isn't counted in Ready to cook.
 
 ## 0.5.59
 

@@ -23,6 +23,8 @@
 	// pages: screens past the tabs (Recipes, Chores, custom entities), opened from More on phones
 	// and listed in the side menu. beforeStart: loads that must finish before the first route.
 	const B = window.Basil = { views: {}, loaders: [], hooks: {}, pages: [], beforeStart: [] };
+	// A recipe with no ingredients yet: Grocy calls it fulfilled, but there's nothing to have in stock
+	B.noIngredients = (f) => !!f && !f.product_names_comma_separated;
 	const on = (evt, fn) => (B.hooks[evt] = B.hooks[evt] || []).push(fn);
 	const emit = (evt, ...a) => (B.hooks[evt] || []).forEach((fn) => { try { fn(...a); } catch (e) { console.error(e); } });
 
