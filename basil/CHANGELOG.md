@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.68
+
+- **Tap a picture to change it.** On a custom list item, Edit product and Edit recipe, tapping the picture at the top offers Take photo, Choose picture and, on a list item that has one, Remove picture. The row of Take photo and Choose picture buttons under it is gone.
+
 ## 0.5.67
 
 - A custom list item's **first Picture field is its picture** at the top of its sheet, where Edit product has its photo: tap it, or Take photo or Choose picture under it, to change it. It's no longer shown again among the fields.

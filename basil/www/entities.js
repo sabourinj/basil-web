@@ -1054,7 +1054,7 @@
 			</div>`;
 	}
 
-	// The sheet header's picture: the item's first picture field, tapped to choose another, else a plain icon
+	// The sheet header's picture: the item's first picture field, tapped to take, choose or remove one, else a plain icon
 	function headPicture(e, st)
 	{
 		const f = iconField(e);
@@ -1062,20 +1062,7 @@
 		const pending = st.files[f.name];
 		const cur = pending === null ? '' : st.values[f.name];
 		const inner = pending ? `<img alt="" src="${preview(st, f.name, pending)}">` : cur ? imgTag(picturePath(cur, 160)) : icon('note');
-		return `<span data-pick-file="${esc(f.name)}" title="${esc(f.caption || f.name)}: change picture"><span class="thumb lg ${pending || cur ? '' : 'emoji'}">${inner}</span><i>${icon('camera')}</i></span>`;
-	}
-
-	// Under the header, as on Edit product: Take photo and Choose picture for that field, and Remove once it has one
-	function picButtons(e, st)
-	{
-		const f = iconField(e);
-		if (!f) return '';
-		const has = st.files[f.name] || (st.files[f.name] !== null && st.values[f.name]);
-		return `<div class="action-grid pic-actions">
-				<button type="button" class="btn" data-pick-file="${esc(f.name)}" data-capture="1">${icon('camera')}Take photo</button>
-				<button type="button" class="btn" data-pick-file="${esc(f.name)}">${icon('image')}Choose picture</button>
-			</div>
-			${has ? `<div class="pic-remove"><button type="button" class="chip" data-clear-file="${esc(f.name)}">${icon('x')}Remove picture</button></div>` : ''}`;
+		return `<span data-pick-file="${esc(f.name)}" data-menu="1" title="${esc(f.caption || f.name)}: change picture"><span class="thumb lg ${pending || cur ? '' : 'emoji'}">${inner}</span><i>${icon('camera')}</i></span>`;
 	}
 
 	// A picture picked but not saved yet, shown from this device
@@ -1132,7 +1119,6 @@
 					<div><h2 style="margin:0">${it ? esc(titleOf(e, it)) : 'Add to ' + esc(e.caption || e.name)}</h2><div class="muted">${esc(e.caption || e.name)}${st.code ? ` · <span class="item-code">${esc(st.code)}</span>` : ''}</div></div>
 					${it ? `<button class="icon-btn danger" data-act="item-delete" data-entity="${e.id}" data-id="${it.id}" title="Delete">${icon('trash')}</button>` : ''}
 				</div>
-				${picButtons(e, st)}
 				${formFields(e).filter((f) => f !== iconField(e)).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
 				${it ? labelSection(e, it, st) : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button>${!it && C.itemLabels && labels() ? `<button type="button" class="btn" data-act="item-save" data-print="1" data-entity="${e.id}" data-id="">${icon('printer')}Add &amp; print label</button>` : ''}<button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
@@ -1374,9 +1360,11 @@
 			else if (pick)
 			{
 				const f = fieldsOf(e).find((x) => x.name === pick.dataset.pickFile);
-				const file = f.type === 'image' ? await B.choosePhoto(!!pick.dataset.capture) : await chooseFile();
+				const has = st.files[f.name] || (st.files[f.name] !== null && st.values[f.name]);
+				const file = pick.dataset.menu ? await B.photoMenu({ title: f.caption || f.name, remove: !!has })
+					: f.type === 'image' ? await B.choosePhoto(!!pick.dataset.capture) : await chooseFile();
 				if (!file) return;
-				st.files[f.name] = file;
+				st.files[f.name] = file === 'remove' ? null : file;
 			}
 			else if (clear) st.files[clear.dataset.clearFile] = null;
 			else return;

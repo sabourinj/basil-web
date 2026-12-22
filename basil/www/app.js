@@ -183,7 +183,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.67';
+	const VERSION = '0.5.68';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -698,6 +698,19 @@
 			input.addEventListener('cancel', () => resolve(null));
 			input.click();
 		});
+	}
+
+	// Tapping a picture: Take photo, Choose picture, and Remove picture when it has one. Resolves the
+	// chosen file, 'remove', or null.
+	async function photoMenu(o)
+	{
+		const items = [
+			{ label: 'Take photo', value: 'take' },
+			{ label: 'Choose picture', value: 'choose' }
+		].concat(o.remove ? [{ label: 'Remove picture', value: 'remove', divider: true }] : []);
+		const r = await pickDialog({ title: o.title || 'Picture', items });
+		if (r === 'remove') return 'remove';
+		return r ? choosePhoto(r === 'take') : null;
 	}
 
 	// Full-size view of a picture; tap anywhere to close
@@ -1776,7 +1789,7 @@
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
 		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
-		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, choosePhoto, viewPhoto,
+		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, choosePhoto, photoMenu, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu
 	});

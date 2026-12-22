@@ -392,10 +392,6 @@
 				<div><h2 style="margin:0">Edit recipe</h2><div class="muted">${esc(r.name)}</div></div>
 				<button class="icon-btn danger" data-act="recipe-delete" data-id="${id}" title="Delete recipe">${icon('trash')}</button>
 			</div>
-			<div class="action-grid" style="margin-bottom:14px">
-				<button class="btn" data-act="recipe-photo" data-id="${id}" data-capture="1">${icon('camera')}Take photo</button>
-				<button class="btn" data-act="recipe-photo" data-id="${id}">${icon('image')}Choose picture</button>
-			</div>
 			<div class="field"><label>Name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
 			<label class="dlg-label">Makes</label>
 			<div class="stepper small"><div class="what"><div class="big" data-out="servings">${nf.format(st.servings)}</div><div class="muted">servings, as the amounts are written</div></div>
@@ -527,9 +523,9 @@
 		if (S.route === 'recipes') renderView();
 	}
 
-	async function recipePhoto(id, capture)
+	async function recipePhoto(id)
 	{
-		const file = await B.choosePhoto(capture);
+		const file = await B.photoMenu({ title: recipeOf(id)?.name });
 		if (!file) return;
 		try
 		{
@@ -679,7 +675,7 @@
 		'recipe-edit': (el) => { closeSheet(true); openEditor(el.dataset.id); },
 		'recipe-save': (el) => saveRecipe(el.dataset.id),
 		'recipe-delete': (el) => deleteRecipe(el.dataset.id),
-		'recipe-photo': (el) => recipePhoto(el.dataset.id, !!el.dataset.capture),
+		'recipe-photo': (el) => recipePhoto(el.dataset.id),
 		'ing-edit': (el) => editIngredient(el.dataset.id)
 	});
 	// The product sheet's picture action, for recipe pictures too

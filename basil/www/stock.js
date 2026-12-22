@@ -5,7 +5,7 @@
 	const { C, S, links, U, NEVER, get, post, put, del, esc, $, nf, byName, debounce, icon, groupIcon, thumb, iso, parseDay, today, addDays, daysUntil, fmtDay,
 		loc, grp, qu, amountText, loadStock, refresh, dueInfo, productRows, matchesQuery, realDate, stripHtml, putEntry, topbar, renderView,
 		openSheet, closeSheet, toast, actions, prefs, setPref, labels, printEntry, printProduct, confirmDialog, pickDialog, dialog, dateDialog,
-		productPictureUrl, viewPhoto, choosePhoto, setProductPicture, qrSvg, buzz, flag, LEFTOVERS, UNGROUPED, groupKey, groupLabel } = B;
+		productPictureUrl, viewPhoto, photoMenu, setProductPicture, qrSvg, buzz, flag, LEFTOVERS, UNGROUPED, groupKey, groupLabel } = B;
 
 	const SORTS = [
 		{ id: 'smart', label: 'Needs attention' },
@@ -786,10 +786,6 @@
 				<button class="icon-btn danger" data-act="edit-delete" data-id="${p.id}" title="Delete product">${icon('trash')}</button>
 			</div>
 			${B.flagged(p, 'do_not_buy') ? `<div class="banner red">${icon('alert')}Marked Do Not Buy</div>` : ''}
-			<div class="action-grid" style="margin-bottom:14px">
-				<button class="btn" data-act="edit-photo" data-id="${p.id}" data-capture="1">${icon('camera')}Take photo</button>
-				<button class="btn" data-act="edit-photo" data-id="${p.id}">${icon('image')}Choose picture</button>
-			</div>
 			<form id="edit-form">
 				<div class="field"><label>Item name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
 				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
@@ -913,10 +909,10 @@
 		}
 	}
 
-	async function editPhoto(id, capture)
+	async function editPhoto(id)
 	{
 		const p = S.data.productsById.get(String(id));
-		const file = await choosePhoto(capture);
+		const file = await photoMenu({ title: p.name });
 		if (!file) return;
 		toast(`Adding the photo to ${p.name}`);
 		try
@@ -987,7 +983,7 @@
 		'edit-delete': (el) => deleteProduct(el.dataset.id),
 		'edit-conv': (el) => editConv(el),
 		'edit-barcode': (el) => editBarcode(el),
-		'edit-photo': (el) => editPhoto(el.dataset.id, !!el.dataset.capture),
+		'edit-photo': (el) => editPhoto(el.dataset.id),
 		'close-sheet': () => closeSheet()
 	});
 
