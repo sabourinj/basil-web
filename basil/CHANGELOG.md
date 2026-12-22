@@ -2,6 +2,7 @@
 
 ## 0.5.68
 
+- **Pick-from-a-list fields fold up.** On a custom list item, a single or multiple pick field is one row saying what's chosen, like "Fiction" or "Signed, Favorite", or None. Tap it for its options; picking one of a single pick folds it again.
 - **Tap a picture to change it.** On a custom list item, Edit product and Edit recipe, tapping the picture at the top offers Take photo, Choose picture and, on a list item that has one, Remove picture. The row of Take photo and Choose picture buttons under it is gone.
 
 ## 0.5.67

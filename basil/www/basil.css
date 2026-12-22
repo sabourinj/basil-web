@@ -1219,6 +1219,33 @@ button.card:active {
 	outline: none;
 }
 
+.pick-sum {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 50px;
+	padding: 10px 14px;
+	border-radius: 14px;
+	border: 1px solid var(--border);
+	background: var(--sunken);
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.pick-sum svg {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	fill: var(--text-2);
+}
+
+.pick-field.open .pick-sum {
+	border-color: var(--border-strong);
+}
+
 .field input:focus,
 .field select:focus {
 	border-color: var(--border-strong);

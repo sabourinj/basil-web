@@ -972,6 +972,19 @@
 			${hint ? `<small class="${msg && msg.error ? 'bad' : 'faint'}" data-code-msg="${esc(f.name)}">${esc(hint)}</small>` : ''}</div>`;
 	}
 
+	// A pick-from-a-list field folds to one row saying what's chosen ("Fiction, Signed", or None);
+	// tapping it opens its options as chips. Picking one of a single pick folds it again.
+	function pickField(f, v, st, label)
+	{
+		const many = f.type === 'preset-checklist';
+		const on = many ? String(v || '').split(',').filter(Boolean) : v ? [v] : [];
+		const chosen = presets(f).filter((o) => on.includes(o)).concat(on.filter((o) => !presets(f).includes(o)));
+		const open = st.openPick === f.name;
+		return `<div class="field pick-field ${open ? 'open' : ''}"><label>${label}</label>
+			<button type="button" class="pick-sum" data-pick-open="${esc(f.name)}" aria-expanded="${open}"><span class="${chosen.length ? '' : 'faint'}">${chosen.length ? esc(chosen.join(', ')) : 'None'}</span>${icon(open ? 'chevU' : 'chevD')}</button>
+			${open ? `<div class="chips" ${many ? 'data-many' : 'data-one'}="${esc(f.name)}">${presets(f).map((o) => `<button type="button" class="chip ${on.includes(o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}</div>`;
+	}
+
 	function fieldInput(f, v, st)
 	{
 		const label = `${esc(f.caption || f.name)}${f.input_required == 1 ? ' *' : ''}`;
@@ -997,12 +1010,8 @@
 			case 'checkbox':
 				return `<label class="switch"><input type="checkbox" ${attrs} ${B.truthy(v) ? 'checked' : ''}><span>${label}</span></label>`;
 			case 'preset-list':
-				return `<label class="dlg-label">${label}</label><div class="chips" data-one="${esc(f.name)}">${presets(f).map((o) => `<button type="button" class="chip ${o === v ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
 			case 'preset-checklist':
-			{
-				const on = String(v || '').split(',');
-				return `<label class="dlg-label">${label}</label><div class="chips" data-many="${esc(f.name)}">${presets(f).map((o) => `<button type="button" class="chip ${on.includes(o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-			}
+				return pickField(f, v, st, label);
 			case 'link-with-title':
 			{
 				let j = {};
@@ -1346,10 +1355,13 @@
 		{
 			const one = ev.target.closest('[data-one] [data-v]'), many = ev.target.closest('[data-many] [data-v]');
 			const pick = ev.target.closest('[data-pick-file]'), clear = ev.target.closest('[data-clear-file]');
-			if (one)
+			const fold = ev.target.closest('[data-pick-open]');
+			if (fold) st.openPick = st.openPick === fold.dataset.pickOpen ? null : fold.dataset.pickOpen;
+			else if (one)
 			{
 				const n = one.parentNode.dataset.one;
 				st.values[n] = st.values[n] === one.dataset.v ? '' : one.dataset.v;
+				if (st.values[n]) st.openPick = null;
 			}
 			else if (many)
 			{
