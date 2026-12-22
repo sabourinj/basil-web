@@ -181,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.56';
+	const VERSION = '0.5.57';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device

@@ -3990,6 +3990,14 @@ body.dragging-meal * {
 	display: block;
 }
 
+/* A recipe tile can be dragged onto a meal */
+.shelf .lo[data-recipe] {
+	cursor: grab;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
 .shelf .lo.ask {
 	align-items: center;
 	justify-content: center;

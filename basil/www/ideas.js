@@ -28,9 +28,10 @@
 
 	// ---------------------------------------------------------------- the card on Plan
 
-	// What to make for the next open meal: the recipes stock covers now, the ones using what's due soon
-	// first, in a row of picture tiles to plan straight into that meal, led by a tile asking Gemini for
-	// ideas, so it's in sight however many recipes follow. With no recipe covered, the card is just the ask.
+	// What to make: the recipes stock covers now, the ones using what's due soon first, in a row of picture
+	// tiles, led by a tile asking Gemini for ideas so it's in sight however many recipes follow. Plan on a
+	// tile asks which day and meal; a tile can also be dragged onto a meal. With no recipe covered, the
+	// card is just the ask.
 	function ideasCard(slot)
 	{
 		const ai = aiReady();
@@ -41,16 +42,15 @@
 		const at = `data-day="${slot.day}" data-section="${sec}"`;
 		const working = I.state === 'loading';
 		const n = cookable.length;
-		const sub = n ? `${n} recipe${n === 1 ? '' : 's'} you can cook from stock${ai ? ', or ideas from Gemini' : ''}`
-			: ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas';
-		const head = `<div class="card-head">${icon('sparkle')}<div><b>What can I make?</b>${B.periodLabel ? `<small class="for">${esc(B.periodLabel(slot.day + '|' + sec))}</small>` : ''}<div class="muted">${sub}</div></div>
+		const sub = n ? '' : ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas';
+		const head = `<div class="card-head">${icon('sparkle')}<div><b>What can I make?</b>${sub ? `<div class="muted">${sub}</div>` : ''}</div>
 			${n ? '' : `<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" ${at} ${ai ? '' : 'disabled'}>${working ? 'Working…' : 'Suggest'}</button>`}</div>`;
 		if (!n) return `<div class="card ideas">${head}</div>`;
 		const tiles = cookable.map((f) =>
 		{
 			const r = recipe(f.recipe_id);
 			const pic = recipeThumb(r, 'lo-pic');
-			return `<div class="lo">${links() ? `<a href="${U('/recipes?recipe=' + r.id)}" title="Open ${esc(r.name)} in Grocy">${pic}</a>` : pic}
+			return `<div class="lo" data-recipe="${r.id}" title="Drag onto a meal to plan it">${links() ? `<a href="${U('/recipes?recipe=' + r.id)}" title="Open ${esc(r.name)} in Grocy">${pic}</a>` : pic}
 				<div class="lb"><b>${esc(r.name)}</b><small>${f.due_score > 0 ? 'Uses things due soon' : 'All in stock'}</small>
 				<button class="btn" data-act="make-plan" data-id="${r.id}" ${at}>${icon('calendar')}Plan</button></div></div>`;
 		}).join('');
@@ -58,18 +58,24 @@
 		return `<div class="card ideas">${head}<div class="shelf">${ask}${tiles}</div></div>`;
 	}
 
-	// A recipe from the card, into the meal the card is for
-	async function planCookable(el)
+	// A recipe from the card into a meal: the one asked for, starting from the next open one; or, dragged,
+	// the one it's dropped on (day and section given)
+	async function planCookable(id, day, section, picked)
 	{
-		const r = S.data.recipes.find((x) => x.id == el.dataset.id);
+		const r = S.data.recipes.find((x) => x.id == id);
 		if (!r) return;
-		const body = { day: el.dataset.day, type: 'recipe', recipe_id: r.id, recipe_servings: parseFloat(r.desired_servings || r.base_servings) || 1 };
-		if (el.dataset.section) body.section_id = parseInt(el.dataset.section, 10);
-		el.disabled = true;
+		let to = { day, section };
+		if (!picked)
+		{
+			to = await B.slotPicker({ title: `Plan ${r.name}`, day, section, ok: 'Plan' });
+			if (!to) return;
+		}
+		const body = { day: to.day, type: 'recipe', recipe_id: r.id, recipe_servings: parseFloat(r.desired_servings || r.base_servings) || 1 };
+		if (to.section) body.section_id = parseInt(to.section, 10);
 		try
 		{
 			await B.post('/objects/meal_plan', body);
-			toast(`Planned ${r.name} for ${B.when(el.dataset.day, el.dataset.section)}`);
+			toast(`Planned ${r.name} for ${B.when(to.day, to.section)}`);
 		}
 		catch (e) { toast('Failed to add to the meal plan: ' + e.message, { error: true }); }
 		await B.loadPlan().catch(() => {});
@@ -505,7 +511,7 @@
 	// ---------------------------------------------------------------- events
 
 	Object.assign(actions, {
-		'make-plan': (el) => planCookable(el),
+		'make-plan': (el) => planCookable(el.dataset.id, el.dataset.day, el.dataset.section),
 		'ideas-open': (el) =>
 		{
 			const sec = el.dataset.section ? B.sectionOf(el.dataset.section) : null;
@@ -534,5 +540,5 @@
 
 	B.on('route', (r) => { if (r === 'plan' && S.ui.planNews) { S.ui.planNews = false; renderNav(); } });
 
-	Object.assign(B, { ideasCard, saladToss });
+	Object.assign(B, { ideasCard, saladToss, planCookable });
 })(window.Basil);

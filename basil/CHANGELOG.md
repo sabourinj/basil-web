@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.57
+
+- What can I make? is quieter: no meal it's for and no count of recipes, just the Suggest tile and the recipes you can cook from stock.
+- **Plan** on a recipe asks which day and meal, as Plan on a leftover does.
+- Drag a recipe onto a meal still to come, or onto its add chip, to plan it there, as you drag a meal to move it.
+
 ## 0.5.56
 
 - Meals at the same time lead Plan together. Before noon, Lunch and Kids' lunch both show large at the top ("Lunch & Kids Lunch · next"), each labeled, rather than one at the top and the other under Later today. The two latest meal times both stay live, so at 12:30 the breakfasts aren't faded yet.

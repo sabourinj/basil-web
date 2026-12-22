@@ -229,21 +229,23 @@
 		const p = press;
 		press = null;
 		clearTimeout(p.timer);
-		const m = S.data.mealplan.find((x2) => x2.id == p.id);
-		const info = m && entryInfo(m);
+		// A meal on the plan, or a recipe tile from What can I make?
+		const r = p.recipe && S.data.recipes.find((x2) => x2.id == p.recipe);
+		const m = !p.recipe && S.data.mealplan.find((x2) => x2.id == p.id);
+		const info = r ? { title: r.name, th: recipeThumb(r, 'sm') } : m && entryInfo(m);
 		if (!info || S.route !== 'plan') return;
 		const rect = p.card.getBoundingClientRect();
-		drag = { id: p.id, from: p.from, pointerId: p.pointerId, card: p.card, grabX: p.x - rect.left, grabY: p.y - rect.top, x, y, target: null, title: info.title };
+		drag = { id: p.id, recipe: p.recipe, from: p.from, pointerId: p.pointerId, card: p.card, grabX: Math.min(p.x - rect.left, 40), grabY: Math.min(p.y - rect.top, 30), x, y, target: null, title: info.title };
 		swipeBlocked = true;
 		B.buzz(30);
 		document.body.classList.add('dragging-meal');
 		renderView();
 		// Keep the card the finger is on in the page: a touch's events go to where it started
-		const fresh = $(`#week-grid .meal[data-meal="${p.id}"]`);
+		const fresh = $(p.recipe ? `#week-grid .lo[data-recipe="${p.recipe}"]` : `#week-grid .meal[data-meal="${p.id}"]`);
 		if (fresh && fresh !== p.card) { p.card.className = fresh.className; fresh.replaceWith(p.card); }
 		const ghost = document.createElement('div');
 		ghost.className = 'card meal drag-ghost';
-		ghost.style.width = rect.width + 'px';
+		ghost.style.width = (p.recipe ? Math.max(rect.width, 280) : rect.width) + 'px';
 		ghost.innerHTML = `${info.th}<div class="body"><div class="title">${esc(info.title)}</div><div class="where muted"></div></div>`;
 		document.body.append(ghost);
 		drag.ghost = ghost;
@@ -263,7 +265,7 @@
 		drag.target = key;
 		document.querySelectorAll('#week-grid .drop-hot').forEach((el) => el.classList.remove('drop-hot'));
 		if (zone) { zone.classList.add('drop-hot'); B.buzz(8); }
-		drag.ghost.querySelector('.where').textContent = !key ? 'Drop on an upcoming meal' : key === drag.from ? 'Where it is now' : 'Move to ' + periodLabel(key);
+		drag.ghost.querySelector('.where').textContent = !key ? 'Drop on an upcoming meal' : key === drag.from ? 'Where it is now' : (drag.recipe ? 'Plan for ' : 'Move to ') + periodLabel(key);
 		drag.ghost.classList.toggle('armed', !!key && key !== drag.from);
 	}
 
@@ -290,6 +292,7 @@
 		setTimeout(() => window.removeEventListener('click', eat, true), 80);
 		if (!dropIt || !d.target || d.target === d.from) { renderView(); return; }
 		const [day, sec] = d.target.split('|');
+		if (d.recipe) { if (B.planCookable) B.planCookable(d.recipe, day, sec, true); return; }
 		moveMeal(d.id, day, sec ? parseInt(sec, 10) : unsortedId(), periodLabel(d.target));
 	}
 
@@ -302,10 +305,10 @@
 	document.addEventListener('pointerdown', (e) =>
 	{
 		if (drag || S.route !== 'plan' || (e.pointerType === 'mouse' && e.button !== 0)) return;
-		const card = e.target.closest('#week-grid .meal[data-meal]');
+		const card = e.target.closest('#week-grid .meal[data-meal], #week-grid .lo[data-recipe]');
 		if (!card || e.target.closest('button, a, [data-act="photo"], .instructions')) return;
 		cancelPress();
-		press = { id: card.dataset.meal, from: card.dataset.from, card, pointerId: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
+		press = { id: card.dataset.meal || null, recipe: card.dataset.recipe || null, from: card.dataset.from || '', card, pointerId: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
 		// A finger has to hold still a moment, so a swipe still scrolls; a mouse just drags
 		if (press.touch) press.timer = setTimeout(() => press && startDrag(press.x, press.y), 420);
 	});
@@ -322,7 +325,7 @@
 	// While a meal is held the finger moves it, not the page
 	document.addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
 	document.addEventListener('contextmenu', (e) => { if (drag || (press && press.touch)) e.preventDefault(); });
-	document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('#week-grid .meal')) e.preventDefault(); });
+	document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('#week-grid .meal, #week-grid .lo[data-recipe]')) e.preventDefault(); });
 	document.addEventListener('keydown', (e) => { if (drag && e.key === 'Escape') endDrag(false); });
 	B.on('leave', () => { cancelPress(); if (drag) endDrag(false); });
 
