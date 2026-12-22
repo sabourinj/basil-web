@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.67
+
+- A custom list item's **picture** (its list's first Picture field) shows on its card too, whether or not that field is ticked Show on cards, as it does at the top of the item's sheet.
+
 ## 0.5.66
 
 - On a **Log field**, only someone who **manages** the list picks who an entry is for (Basil Server 0.8.11). Anyone else logs as themselves, shown as "Logging as Sam", and History offers Delete only on their own entries.
