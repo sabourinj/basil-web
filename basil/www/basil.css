@@ -3335,6 +3335,14 @@ body.auditing .tabbar {
 	color: var(--text-2);
 }
 
+/* Leftovers to eat and What can I make?, moved as one to the shorter column */
+.now-extra {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+
 .now-col > .plan-h:first-child,
 .list-col > .plan-h:first-child {
 	margin-top: 0;

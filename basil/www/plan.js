@@ -494,20 +494,23 @@
 				if (earlier.length) nowCol += `<h2 class="plan-h">Earlier today</h2><div class="card pday lines">${earlier.map((x) => group(day0, x, mineIn(es0, x))).join('')}</div>`;
 			}
 
-			// Leftovers still good, as picture cards, for the next open meal; ideas for the one after
+			// Leftovers still good, as picture cards, for the next open meal; ideas for the one after.
+			// The two go together, leftovers first, under whichever column is shorter (placeExtras).
+			let extra = '';
 			const slots = openMeals(2);
 			const planned = new Set(S.data.mealplan.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
 			const leftovers = leftoversFor(slots.length ? slots[0].day : day0).filter((x) => !planned.has(x.p.name.toLowerCase()));
 			if (leftovers.length)
 			{
 				const slot = slots[0];
-				nowCol += `<h2 class="plan-h">Leftovers to eat${slot ? `<small>for ${esc(periodLabel(slotKey(slot)))}</small>` : ''}</h2>
+				extra += `<h2 class="plan-h">Leftovers to eat${slot ? `<small>for ${esc(periodLabel(slotKey(slot)))}</small>` : ''}</h2>
 					<div class="shelf">${leftovers.map((r) => `<div class="lo">${thumb(r.p, 320, 'lo-pic')}<div class="lb"><b>${esc(r.p.name)}</b><small>${esc(goodText(r))}</small>
 						<button class="btn" data-act="lo-plan" data-id="${r.p.id}" data-day="${slot ? slot.day : day0}" data-section="${slot && slot.section ? slot.section.id : ''}">${icon('calendar')}Plan</button></div></div>`).join('')}
 						${canSave ? `<button class="lo save" data-act="leftovers">${icon('takeout')}Save leftovers</button>` : ''}</div>`;
 			}
 			const ideaSlot = leftovers.length ? slots[1] || slots[0] : slots[0];
-			if (ideaSlot) nowCol += ideasCard(ideaSlot);
+			if (ideaSlot) extra += ideasCard(ideaSlot);
+			if (extra) nowCol += `<div class="now-extra">${extra}</div>`;
 		}
 
 		// ---- The days ahead: today's meals after the one it leads with, then the next days ----
@@ -537,17 +540,17 @@
 			</div>
 			${drag ? '' : `<button class="fab" data-act="plan-add" title="Add to the meal plan" aria-label="Add to the meal plan">${icon('plus')}</button>`}`;
 		attachSwipe($('#week-grid'));
-		placeIdeas();
+		placeExtras();
 	}
 
-	// What can I make? sits under whichever column is shorter when the two are side by side,
-	// and under today's meals when they're stacked
+	// Leftovers to eat and What can I make? sit under whichever column is shorter when the two are
+	// side by side, and under today's meals when they're stacked, so a wall tablet scrolls less
 	let ideasObs = null;
-	function placeIdeas()
+	function placeExtras()
 	{
 		if (ideasObs) { ideasObs.disconnect(); ideasObs = null; }
 		const grid = $('#week-grid');
-		const card = grid && grid.querySelector('.now-col > .ideas');
+		const card = grid && grid.querySelector('.now-col > .now-extra');
 		const now = grid && grid.querySelector('.now-col'), list = grid && grid.querySelector('.list-col');
 		if (!card || !list) return;
 		const place = () =>

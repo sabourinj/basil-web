@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.62
+
+- On Plan, **Leftovers to eat** goes with **What can I make?**, just above it, under whichever column is shorter when today and Coming up sit side by side. On a wide screen such as a wall tablet the page is shorter, with less to scroll.
+
 ## 0.5.61
 
 - A school meal shows just the school icon, without "School menu" under it, and no Done tag: Basil Server 0.8.8 marks it done once it's eaten, and its name is struck through like any meal that's done.
