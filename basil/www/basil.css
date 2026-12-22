@@ -50,7 +50,7 @@
 	--text-2: rgba(251, 246, 249, .72);
 	--text-3: rgba(251, 246, 249, .5);
 	--accent: #a5d6a7;
-	--scroll-thumb: rgba(251, 246, 249, .28);
+	--scroll-thumb: rgba(251, 246, 249, .36);
 	--scroll-thumb-hover: rgba(251, 246, 249, .5);
 	--accent-ink: #1f3d22;
 	--accent-soft: rgba(165, 214, 167, .16);
@@ -79,8 +79,8 @@
 	--text-2: #6b5463;
 	--text-3: #9a8593;
 	--accent: #2e7d32;
-	--scroll-thumb: rgba(93, 58, 80, .32);
-	--scroll-thumb-hover: rgba(93, 58, 80, .6);
+	--scroll-thumb: rgba(93, 58, 80, .45);
+	--scroll-thumb-hover: rgba(93, 58, 80, .7);
 	--accent-ink: #ffffff;
 	--accent-soft: #e5f3e6;
 	--warn: #a15c00;
@@ -469,16 +469,19 @@ svg.i {
 	color: var(--accent);
 }
 
-/* Scroll bars: a thin, rounded plum thumb (light on the dark theme) on no track. Firefox and
-   Chrome read scrollbar-color; Safari reads the -webkit- rules. */
-* {
-	scrollbar-width: thin;
-	scrollbar-color: var(--scroll-thumb) transparent;
+/* Scroll bars: a thin, rounded plum thumb (light on the dark theme) on no track. Chrome and
+   Safari draw the -webkit- rules; Firefox reads scrollbar-color. Only Firefox gets that one:
+   Chrome drops its -webkit- rules for a plain thin bar once scrollbar-color is set. */
+@supports not selector(::-webkit-scrollbar) {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--scroll-thumb) transparent;
+	}
 }
 
 ::-webkit-scrollbar {
-	width: 10px;
-	height: 10px;
+	width: 12px;
+	height: 12px;
 }
 
 ::-webkit-scrollbar-track,

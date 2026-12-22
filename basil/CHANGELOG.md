@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.63
+
+- The plum **scroll bars** show in Chrome too, not just Safari: Chrome was drawing its own plain thin bar instead. They're a little wider and a little darker, so they're easier to see and grab.
+
 ## 0.5.62
 
 - On Plan, **Leftovers to eat** goes with **What can I make?**, just above it, under whichever column is shorter when today and Coming up sit side by side. On a wide screen such as a wall tablet the page is shorter, with less to scroll.
