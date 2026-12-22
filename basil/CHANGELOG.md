@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.60
+
+- On Plan, **What can I make?** goes under whichever column is shorter when today and Coming up sit side by side, and under today's meals when they're stacked.
+- Its recipe tiles come in a **new order each time you open Plan**, ones using things due soon still first; a refresh keeps the order.
+
 ## 0.5.59
 
 - A school meal's menu is just **Hide** for its day: no Mark done, since it's eaten at school. School meals never wait among yesterday's meals not marked done.

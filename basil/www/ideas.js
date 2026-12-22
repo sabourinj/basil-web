@@ -28,16 +28,21 @@
 
 	// ---------------------------------------------------------------- the card on Plan
 
-	// What to make: the recipes stock covers now, the ones using what's due soon first, in a row of picture
+	// What to make: the recipes stock covers now, the ones using what's due soon first and each group shuffled, in a row of picture
 	// tiles, led by a tile asking Gemini for ideas so it's in sight however many recipes follow. Plan on a
 	// tile asks which day and meal; a tile can also be dragged onto a meal. With no recipe covered, the
 	// card is just the ask.
+	// A fresh order for the recipe tiles each time you come to the page, steady while you're on it
+	let shuffle = {};
+	window.addEventListener('hashchange', () => { shuffle = {}; });
+	const shuffled = (id) => (id in shuffle ? shuffle[id] : (shuffle[id] = Math.random()));
+
 	function ideasCard(slot)
 	{
 		const ai = aiReady();
 		const recipe = (id) => S.data.recipes.find((r) => r.id == id);
 		const cookable = S.data.fulfillment.filter((f) => f.need_fulfilled == 1 && recipe(f.recipe_id) && recipe(f.recipe_id).type === 'normal')
-			.sort((a, b) => (b.due_score || 0) - (a.due_score || 0)).slice(0, 6);
+			.sort((a, b) => ((b.due_score || 0) > 0) - ((a.due_score || 0) > 0) || shuffled(a.recipe_id) - shuffled(b.recipe_id)).slice(0, 6);
 		const sec = slot.section ? slot.section.id : '';
 		const at = `data-day="${slot.day}" data-section="${sec}"`;
 		const working = I.state === 'loading';

@@ -533,6 +533,39 @@
 			</div>
 			${drag ? '' : `<button class="fab" data-act="plan-add" title="Add to the meal plan" aria-label="Add to the meal plan">${icon('plus')}</button>`}`;
 		attachSwipe($('#week-grid'));
+		placeIdeas();
+	}
+
+	// What can I make? sits under whichever column is shorter when the two are side by side,
+	// and under today's meals when they're stacked
+	let ideasObs = null;
+	function placeIdeas()
+	{
+		if (ideasObs) { ideasObs.disconnect(); ideasObs = null; }
+		const grid = $('#week-grid');
+		const card = grid && grid.querySelector('.now-col > .ideas');
+		const now = grid && grid.querySelector('.now-col'), list = grid && grid.querySelector('.list-col');
+		if (!card || !list) return;
+		const place = () =>
+		{
+			if (!card.isConnected) return;
+			const gap = parseFloat(getComputedStyle(now).rowGap) || 0;
+			const without = (col) => col.offsetHeight - (card.parentNode === col ? card.offsetHeight + gap : 0);
+			const sideBySide = now.offsetTop === list.offsetTop;
+			const to = sideBySide && without(list) < without(now) ? list : now;
+			if (card.parentNode !== to) to.appendChild(card);
+		};
+		place();
+		if (!window.ResizeObserver) return;
+		let queued = false;
+		ideasObs = new ResizeObserver(() =>
+		{
+			if (queued) return;
+			queued = true;
+			requestAnimationFrame(() => { queued = false; place(); });
+		});
+		ideasObs.observe(now);
+		ideasObs.observe(list);
 	}
 
 	// Change week by swiping sideways on a touch screen
