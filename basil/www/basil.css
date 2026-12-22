@@ -5248,3 +5248,129 @@ a.dlg-item {
 	border-color: var(--accent);
 	color: var(--accent);
 }
+
+/* A Log field on an item: its total and History, who's logging, how much, and Log */
+.log-field .log-top {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.log-total {
+	flex: 1;
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+
+.log-total b {
+	font-size: 28px;
+	font-weight: 800;
+}
+
+.log-total span {
+	color: var(--text-2);
+}
+
+.log-field .log-hist {
+	height: 36px;
+	padding: 0 12px;
+	gap: 6px;
+}
+
+.log-field .log-who {
+	margin: 10px 0 8px;
+}
+
+.log-field .log-add input {
+	flex: 0 0 96px;
+	width: 96px;
+}
+
+.log-field .log-add .btn {
+	margin-left: auto;
+}
+
+/* History and Report */
+.log-dlg .log-list {
+	display: flex;
+	flex-direction: column;
+	max-height: min(50vh, 420px);
+	overflow-y: auto;
+}
+
+.log-dlg .log-entry {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 2px;
+	border-top: 1px solid var(--border);
+}
+
+.log-dlg .log-entry > div {
+	flex: 1;
+	min-width: 0;
+}
+
+.log-dlg .log-entry small {
+	display: block;
+	color: var(--text-2);
+}
+
+.log-dlg .log-h {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin: 16px 0 8px;
+	font-size: 15px;
+}
+
+.log-dlg .log-h .faint {
+	font-weight: 500;
+	font-size: 13px;
+}
+
+.log-dlg .log-sub {
+	margin: 12px 0 6px;
+	font-size: 13px;
+}
+
+.log-bars {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.log-bar {
+	display: grid;
+	grid-template-columns: minmax(70px, 30%) 1fr auto;
+	align-items: center;
+	gap: 10px;
+	font-size: 14px;
+}
+
+.log-bar .nm {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.log-bar .track {
+	height: 12px;
+	border-radius: 999px;
+	background: var(--sunken, rgba(127, 127, 127, .15));
+	overflow: hidden;
+}
+
+.log-bar .track span {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--accent);
+}
+
+.log-bar b {
+	font-size: 13px;
+	white-space: nowrap;
+}

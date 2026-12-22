@@ -29,7 +29,7 @@
 		{ id: 'image', label: 'Picture' },
 		{ id: 'file', label: 'File' }
 	];
-	const typeLabel = (t) => (TYPES.find((x) => x.id === t) || { label: t }).label;
+	const typeLabel = (t) => (t === 'log' ? 'Log' : (TYPES.find((x) => x.id === t) || { label: t }).label);
 	const presets = (f) => String(f.config || '').split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
 
 	// ---------------------------------------------------------------- suggestions while typing
@@ -336,6 +336,14 @@
 	const pageId = (e) => 'entity/' + e.id;
 	// The add and edit form's order: fields a barcode is scanned into first, to scan straight away,
 	// then the rest, each in the entity's own order
+	// A Log field (Basil Server's field_log): a number that adds up what was logged, with who and when.
+	// Its setting is {unit, step}: what an entry counts and how much one tap logs.
+	function logOf(f)
+	{
+		if (!C.fieldLog || !f || !f.log) return null;
+		try { const v = typeof f.log === 'string' ? JSON.parse(f.log) : f.log; return v && typeof v === 'object' ? { unit: v.unit || '', step: parseFloat(v.step) || 1 } : null; }
+		catch (e) { return null; }
+	}
 	const formFields = (e) => fieldsOf(e).filter(scans).concat(fieldsOf(e).filter((f) => !scans(f)));
 
 	async function loadEntities()
@@ -602,6 +610,8 @@
 	function shown(f, v)
 	{
 		if (v == null || v === '') return '';
+		const lg = logOf(f);
+		if (lg) return `${nf.format(parseFloat(v) || 0)}${lg.unit ? ' ' + lg.unit : ''}`;
 		switch (f.type)
 		{
 			case 'checkbox': return B.truthy(v) ? f.caption || f.name : '';
@@ -638,7 +648,8 @@
 	{
 		const fields = fieldsOf(e);
 		const text = fields.find((f) => (f.type === 'text-single-line' || f.type === 'preset-list') && item.values[f.name]);
-		const any = text || fields.find((f) => f.type !== 'image' && f.type !== 'checkbox' && shown(f, item.values[f.name]));
+		// A log's total ("57 minutes") names nothing
+		const any = text || fields.find((f) => f.type !== 'image' && f.type !== 'checkbox' && !logOf(f) && shown(f, item.values[f.name]));
 		return any ? shown(any, item.values[any.name]) : `${e.caption || e.name} #${item.id}`;
 	}
 
@@ -659,7 +670,7 @@
 		// A redraw while typing (Sync finishing) keeps the search box focused where it was
 		const typing = document.activeElement && document.activeElement.id === 'entity-q' ? document.activeElement.selectionStart : null;
 		v.innerHTML = `
-			${topbar(e.caption || e.name, links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : '', entityIcon(e))}
+			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="Report" aria-label="Report">${icon('journal')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span></label>` : ''}
 			<div class="entity-bar">
@@ -962,6 +973,7 @@
 	{
 		const label = `${esc(f.caption || f.name)}${f.input_required == 1 ? ' *' : ''}`;
 		const attrs = `data-uf="${esc(f.name)}"`;
+		if (logOf(f)) return logInput(f, v, st, label);
 		if (scans(f) || lookupOf(f)) return codeInput(f, v, st, label, attrs);
 		switch (f.type)
 		{
@@ -1106,6 +1118,7 @@
 		};
 		sheet._draw = draw;
 		draw();
+		if (it && fieldsOf(e).some(logOf)) loadItemLog(e, st).then(() => { if (sheet.isConnected) draw(); }).catch(() => {});
 
 		const setMsg = (name, text, error) =>
 		{
@@ -1365,6 +1378,203 @@
 		return btoa(stored) + '_' + b64(String(file.name || 'file').replace(/[^\w .-]/g, '').trim() || 'file');
 	}
 
+	// ---------------------------------------------------------------- log fields
+
+	const logWhoKey = (f) => 'basil.logWho.' + f.id;
+	const amountText = (n, lg) => `${nf.format(n)}${lg.unit ? ' ' + lg.unit : ''}`;
+	const personName = (log, id) => (id == null ? 'Before the log' : ((log.people || []).find((p) => p.id == id) || { name: 'Someone' }).name);
+	const startOfWeek = () => { const d = B.today(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return B.iso(d); };
+	const sumOf = (list) => list.reduce((t, x) => t + x.amount, 0);
+	const canLog = (e) => !B.can || B.can(`entity:${e.id}`, 'edit');
+
+	// Who a tap logs for: the last one picked on this field, else the signed-in user. On a wall tablet
+	// everyone shares one sign-in, so it's picked rather than taken from who's signed in.
+	function logWho(f, log)
+	{
+		const saved = localStorage.getItem(logWhoKey(f));
+		const ids = (log.people || []).map((p) => String(p.id));
+		if (saved && ids.includes(saved)) return parseInt(saved, 10);
+		const me = log.me != null ? log.me : C.userId;
+		return ids.includes(String(me)) ? me : (log.people[0] || {}).id;
+	}
+
+	async function loadItemLog(e, st)
+	{
+		st.log = await get(`/basil/field-log/${e.id}?object_id=${st.id}`);
+	}
+
+	// A log on an item: its total and History, who's logging, how much, and Log
+	function logInput(f, v, st, label)
+	{
+		const lg = logOf(f);
+		if (!st.id) return `<div class="field"><label>${label}</label><p class="faint" style="margin:4px 0 0">Log ${esc(lg.unit || 'entries')} here once it’s added.</p></div>`;
+		const log = st.log;
+		const e = entityOf(st.entity);
+		const mine = log ? log.entries.filter((x) => x.field_id == f.id) : [];
+		const week = mine.filter((x) => x.user_id != null && x.at >= startOfWeek());
+		const who = log ? logWho(f, log) : null;
+		const amount = st.logAmount && st.logAmount[f.name] != null ? st.logAmount[f.name] : lg.step;
+		return `<div class="field log-field"><label>${label}</label>
+			<div class="log-top"><div class="log-total"><b>${esc(nf.format(parseFloat(v) || 0))}</b>${lg.unit ? `<span>${esc(lg.unit)}</span>` : ''}</div>
+				${log ? `<button type="button" class="btn log-hist" data-log-history="${f.id}">${icon('clock')}History${week.length ? ` · ${esc(amountText(sumOf(week), lg))} this week` : ''}</button>` : ''}</div>
+			${!log ? '<p class="faint" style="margin:4px 0 0">Loading the log…</p>' : !canLog(e) ? '' : `
+			<div class="chips log-who" role="group" aria-label="Who">${log.people.map((p) => `<button type="button" class="chip ${p.id == who ? 'on' : ''}" data-log-who="${f.id}" data-v="${p.id}" aria-pressed="${p.id == who}">${esc(p.name)}</button>`).join('')}</div>
+			<div class="code-row log-add"><input type="number" step="${f.type === 'number-integral' ? '1' : 'any'}" inputmode="decimal" data-log-amount="${esc(f.name)}" value="${esc(amount)}" aria-label="How much">
+				${lg.unit ? `<span class="muted">${esc(lg.unit)}</span>` : ''}
+				<button type="button" class="btn primary" data-log-add="${f.id}">${icon('plus')}Log</button></div>`}</div>`;
+	}
+
+	// The item sheet's log buttons: who, Log, History
+	document.addEventListener('click', async (ev) =>
+	{
+		const sheet = ev.target.closest('.sheet.item-edit');
+		if (!sheet || !sheet._st || !sheet._st.log) return;
+		const st = sheet._st, e = entityOf(st.entity);
+		const fOf = (id) => fieldsOf(e).find((x) => x.id == id);
+		const whoBtn = ev.target.closest('[data-log-who]'), add = ev.target.closest('[data-log-add]'), hist = ev.target.closest('[data-log-history]');
+		if (whoBtn)
+		{
+			localStorage.setItem(logWhoKey(fOf(whoBtn.dataset.logWho)), whoBtn.dataset.v);
+			sheet._draw();
+		}
+		if (add)
+		{
+			const f = fOf(add.dataset.logAdd), lg = logOf(f);
+			const input = sheet.querySelector(`[data-log-amount="${CSS.escape(f.name)}"]`);
+			const amount = parseFloat(String(input ? input.value : lg.step).replace(',', '.'));
+			if (!amount) return toast('Give how much to log.', { error: true });
+			const who = logWho(f, st.log);
+			add.disabled = true;
+			try
+			{
+				const r = await post('/basil/field-log', { field_id: f.id, object_id: parseInt(st.id, 10), user_id: who, amount });
+				st.values[f.name] = String(r.total);
+				st.log.entries.unshift(r.entry);
+				if (st.logAmount) delete st.logAmount[f.name];
+				toast(`Logged ${amountText(amount, lg)} for ${personName(st.log, who)}`);
+				afterLog(e, st.id);
+			}
+			catch (err) { toast(err.message, { error: true }); }
+			add.disabled = false;
+			if (sheet.isConnected) sheet._draw();
+		}
+		if (hist) logHistory(e, st, fOf(hist.dataset.logHistory));
+	});
+	document.addEventListener('input', (ev) =>
+	{
+		const t = ev.target;
+		const sheet = t.dataset && t.dataset.logAmount != null && t.closest('.sheet.item-edit');
+		if (!sheet) return;
+		sheet._st.logAmount = Object.assign({}, sheet._st.logAmount, { [t.dataset.logAmount]: t.value });
+	});
+
+	// The list's cards show the new total
+	function afterLog(e, id)
+	{
+		refreshItem(e, id).then(() => { if (sameEntity(e)) drawItems(); }).catch(() => {});
+	}
+
+	const whenText = (at) => new Date(String(at).replace(' ', 'T')).toLocaleString(C.locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+	// Everything logged on an item's field, newest first, each with who and when; one logged by
+	// mistake can be deleted
+	function logHistory(e, st, f)
+	{
+		const lg = logOf(f);
+		const rows = () =>
+		{
+			const mine = st.log.entries.filter((x) => x.field_id == f.id);
+			if (!mine.length) return '<p class="faint">Nothing logged yet.</p>';
+			const by = new Map();
+			mine.forEach((x) => by.set(x.user_id, (by.get(x.user_id) || 0) + x.amount));
+			return `<div class="chips" style="margin-bottom:10px">${[...by].map(([id, n]) => `<span class="chip">${esc(personName(st.log, id))} · ${esc(amountText(n, lg))}</span>`).join('')}</div>
+				<div class="log-list">${mine.map((x) => `<div class="log-entry"><div><b>${esc(personName(st.log, x.user_id))}</b> · ${esc(amountText(x.amount, lg))}<small>${esc(whenText(x.at))}${x.note && x.user_id != null ? ' · ' + esc(x.note) : ''}</small></div>
+					${canLog(e) ? `<button type="button" class="icon-btn" data-log-del="${x.id}" title="Delete" aria-label="Delete">${icon('trash')}</button>` : ''}</div>`).join('')}</div>`;
+		};
+		dialog(`<h3>${esc(f.caption || f.name)}</h3><div data-rows>${rows()}</div><div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, (box) =>
+		{
+			box.classList.add('log-dlg');
+			box.addEventListener('click', async (ev) =>
+			{
+				const b = ev.target.closest('[data-log-del]');
+				if (!b) return;
+				b.disabled = true;
+				try
+				{
+					const r = await del(`/basil/field-log/${b.dataset.logDel}`);
+					st.log.entries = st.log.entries.filter((x) => x.id != b.dataset.logDel);
+					if (r && r.total != null) st.values[f.name] = String(r.total);
+					box.querySelector('[data-rows]').innerHTML = rows();
+					const sheet = $('.sheet.open.item-edit');
+					if (sheet && sheet._draw) sheet._draw();
+					afterLog(e, st.id);
+				}
+				catch (err) { b.disabled = false; toast(err.message, { error: true }); }
+			});
+		});
+	}
+
+	// The list's Report: each log field added up by person and by item, for this week, month or year,
+	// or all time
+	async function logReport(entityId)
+	{
+		const e = entityOf(entityId);
+		if (!e) return;
+		let log;
+		try { log = await get(`/basil/field-log/${e.id}`); }
+		catch (err) { return toast(err.message, { error: true }); }
+		const items = cachedItems(e) || [];
+		const nameOf = (id) => { const it = items.find((x) => x.id == id); return it ? titleOf(e, it) : `#${id}`; };
+		const PERIODS = [['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['all', 'All time']];
+		let period = S.ui.logPeriod || 'week';
+		const since = () =>
+		{
+			const d = B.today();
+			if (period === 'week') return startOfWeek();
+			if (period === 'month') return B.iso(new Date(d.getFullYear(), d.getMonth(), 1));
+			if (period === 'year') return B.iso(new Date(d.getFullYear(), 0, 1));
+			return '';
+		};
+		const bars = (pairs, lg) =>
+		{
+			const max = Math.max(...pairs.map((x) => x[1]), 0);
+			return `<div class="log-bars">${pairs.map(([name, n]) => `<div class="log-bar"><span class="nm">${esc(name)}</span><span class="track"><span style="width:${max ? Math.max(3, n / max * 100) : 0}%"></span></span><b>${esc(amountText(n, lg))}</b></div>`).join('')}</div>`;
+		};
+		const body = () =>
+		{
+			const from = since();
+			return log.fields.map((lf) =>
+			{
+				const lg = { unit: lf.unit };
+				// What a number held before it became a log isn't anyone's, nor in any period
+				const mine = log.entries.filter((x) => x.field_id === lf.id && x.user_id != null && (!from || x.at >= from));
+				if (!mine.length) return `<h4 class="log-h">${esc(lf.caption)}</h4><p class="faint">Nothing logged ${period === 'all' ? 'yet' : PERIODS.find((p) => p[0] === period)[1].toLowerCase()}.</p>`;
+				const byPerson = new Map(), byItem = new Map();
+				mine.forEach((x) => { byPerson.set(x.user_id, (byPerson.get(x.user_id) || 0) + x.amount); byItem.set(x.object_id, (byItem.get(x.object_id) || 0) + x.amount); });
+				const people = [...byPerson].map(([id, n]) => [personName(log, id), n]).sort((a, b) => b[1] - a[1]);
+				const top = [...byItem].map(([id, n]) => [nameOf(id), n]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+				return `<h4 class="log-h">${esc(lf.caption)}<span class="faint">${esc(amountText(sumOf(mine), lg))} in all</span></h4>
+					${bars(people, lg)}
+					${byItem.size > 1 ? `<div class="faint log-sub">By item</div>${bars(top, lg)}` : ''}`;
+			}).join('');
+		};
+		dialog(`<h3>${esc(e.caption || e.name)}</h3>
+			<div class="chips" data-periods>${PERIODS.map(([id, label]) => `<button class="chip ${id === period ? 'on' : ''}" data-period="${id}">${label}</button>`).join('')}</div>
+			<div data-body>${body()}</div>
+			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, (box) =>
+		{
+			box.classList.add('log-dlg');
+			box.addEventListener('click', (ev) =>
+			{
+				const b = ev.target.closest('[data-period]');
+				if (!b) return;
+				period = S.ui.logPeriod = b.dataset.period;
+				box.querySelectorAll('[data-period]').forEach((x) => x.classList.toggle('on', x === b));
+				box.querySelector('[data-body]').innerHTML = body();
+			});
+		});
+	}
+
 	async function saveItem(entityId, id, print)
 	{
 		const sheet = $('.sheet.open.item-edit');
@@ -1379,6 +1589,7 @@
 		try
 		{
 			const values = Object.assign({}, st.values);
+			for (const f of fieldsOf(e)) if (logOf(f)) delete values[f.name];
 			for (const f of fieldsOf(e))
 			{
 				if (!(f.name in st.files)) continue;
@@ -1505,7 +1716,7 @@
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
 						${fields.length > 1 ? `<span class="drag-handle" tabindex="0" role="button" aria-label="Move ${esc(f.caption || f.name)}: drag, or use the arrow keys" title="Drag to reorder">${icon('grip')}</span>` : ''}
-						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(f.type), !onCards(f) && 'Not on cards', scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
+						<button type="button" class="what" data-act="field-edit" data-entity="${e.id}" data-id="${f.id}" style="text-align:left"><b>${esc(f.caption || f.name)}${f.input_required == 1 ? ' <span class="faint">· Required</span>' : ''}</b><small>${esc([typeLabel(logOf(f) ? 'log' : f.type), !onCards(f) && 'Not on cards', scans(f) && 'Scanned', C.itemLabels && B.truthy(f.on_label) && !NOT_ON_LABEL.includes(f.type) && 'On label', lookupOf(f) && 'Looks up ' + ((sourceOf(lookupOf(f).source) || {}).name || lookupOf(f).source).toLowerCase()].filter(Boolean).join(' · '))}</small></button>
 					</div>`).join('') || '<p class="faint" style="margin:4px">None yet: add the first</p>'}</div>
 				<button type="button" class="btn block" data-act="field-edit" data-entity="${e.id}" data-id="" style="margin:8px 0 14px">${icon('plus')}Add field</button>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="entity-save" data-id="${e ? e.id : ''}">${e ? 'Save changes' : 'Next: fields'}</button></div>`;
@@ -1622,7 +1833,8 @@
 		const e = entityOf(entityId);
 		if (!e) return;
 		const f = fieldId ? fieldsOf(e).find((x) => x.id == fieldId) : null;
-		const st = { caption: f ? f.caption || f.name : '', type: f ? f.type : 'text-single-line', options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false,
+		const savedLog = logOf(f);
+		const st = { caption: f ? f.caption || f.name : '', type: savedLog ? 'log' : f ? f.type : 'text-single-line', unit: savedLog ? savedLog.unit : '', step: savedLog ? savedLog.step : 1, options: f ? presets(f).join('\n') : '', required: f ? f.input_required == 1 : false,
 			onLabel: f ? B.truthy(f.on_label) : false, onCards: f ? onCards(f) : true };
 		// Scanning a barcode in, and looking the code up (Basil Server)
 		const saved = f ? lookupOf(f) : null;
@@ -1663,7 +1875,12 @@
 			${B.dlgTitle(f ? 'Change field' : 'Add field', f && 'Delete field')}
 			<div class="field"><label>Name</label><input data-caption maxlength="100" value="${esc(st.caption)}" placeholder="Expires" aria-describedby="field-name-err"><small class="bad" id="field-name-err" data-name-err hidden></small></div>
 			<label class="dlg-label">Kind</label>
-			<div class="chips" data-types>${TYPES.map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
+			<div class="chips" data-types>${TYPES.concat(C.fieldLog ? [{ id: 'log', label: 'Log' }] : []).map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
+			<div data-log-opts ${st.type === 'log' ? '' : 'hidden'}>
+				<p class="faint" style="margin:0 0 10px">Each time is logged with who and when, like minutes read or a tool used, and the field shows the total. The list’s Report adds them up by person.</p>
+				<div class="field-grid"><div class="field"><label>Counts</label><input data-unit maxlength="24" placeholder="minutes" value="${esc(st.unit)}"></div>
+				<div class="field"><label>Each tap adds</label><input data-step type="number" min="0" step="any" inputmode="decimal" value="${esc(st.step)}"></div></div>
+			</div>
 			<div class="field" data-opts ${/^preset/.test(st.type) ? '' : 'hidden'}><label>Choices, one a line</label><textarea data-options rows="4">${esc(st.options)}</textarea></div>
 			<label class="switch"><input type="checkbox" data-required ${st.required ? 'checked' : ''}><span>Required</span></label>
 			<label class="switch"><input type="checkbox" data-on-cards ${st.onCards ? 'checked' : ''}><span>Show on cards<small class="faint" style="display:block;font-weight:400">Off, it shows only when an item is opened. Search still finds it.</small></span></label>
@@ -1693,6 +1910,7 @@
 				st.type = t.dataset.t;
 				box.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === t));
 				box.querySelector('[data-opts]').hidden = !/^preset/.test(st.type);
+				box.querySelector('[data-log-opts]').hidden = st.type !== 'log';
 				const lbl = box.querySelector('[data-label-opt]');
 				if (lbl) lbl.hidden = NOT_ON_LABEL.includes(st.type);
 				sync();
@@ -1713,6 +1931,8 @@
 				st.options = box.querySelector('[data-options]').value;
 				st.required = box.querySelector('[data-required]').checked;
 				st.onCards = box.querySelector('[data-on-cards]').checked;
+				st.unit = box.querySelector('[data-unit]').value.trim();
+				st.step = parseFloat(String(box.querySelector('[data-step]').value).replace(',', '.'));
 				const onLabel = box.querySelector('[data-on-label]');
 				if (onLabel) st.onLabel = onLabel.checked;
 				const scan = box.querySelector('[data-scan]'), sel = box.querySelector('[data-source]');
@@ -1758,11 +1978,16 @@
 			if (fieldsOf(e).some((x) => (!f || x.id != f.id) && String(x.caption || x.name).trim().toLowerCase() === st.caption.toLowerCase())) return { text: `${e.caption || e.name} already has a field called ${st.caption}.`, onName: true };
 			const options = st.options.split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
 			if (/^preset/.test(st.type) && !options.length) return { text: 'Add at least one choice.' };
-			const body = { caption: st.caption, type: st.type, input_required: st.required ? 1 : 0, show_as_column_in_tables: st.onCards ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
-			if (C.fieldScan) body.scan_barcode = codeType(st.type) && st.scan ? 1 : 0;
+			const isLog = st.type === 'log';
+			if (isLog && !(st.step > 0)) return { text: 'Each tap must add more than 0.' };
+			// A log is a number field, whole when its step is
+			const type = isLog ? (Number.isInteger(st.step) ? 'number-integral' : 'number-decimal') : st.type;
+			const body = { caption: st.caption, type, input_required: st.required ? 1 : 0, show_as_column_in_tables: st.onCards ? 1 : 0, config: /^preset/.test(st.type) ? options.join('\n') : null };
+			if (C.fieldScan) body.scan_barcode = !isLog && codeType(st.type) && st.scan ? 1 : 0;
 			if (C.itemLabels) body.on_label = st.onLabel && !NOT_ON_LABEL.includes(st.type) ? 1 : 0;
 			// No lookup on a field that isn't scanned
-			if (C.fieldLookup) body.lookup = codeType(st.type) && (!C.fieldScan || st.scan) && st.source ? { source: st.source, fill: st.fill } : null;
+			if (C.fieldLog) body.log = isLog ? { unit: st.unit, step: st.step } : null;
+			if (C.fieldLookup) body.lookup = !isLog && codeType(st.type) && (!C.fieldScan || st.scan) && st.source ? { source: st.source, fill: st.fill } : null;
 			if (f) await put(`/objects/userfields/${f.id}`, body);
 			else
 			{
@@ -1925,6 +2150,7 @@
 		'entity-icon': (el) => entityIconPick(el.dataset.icon || null),
 		'entity-delete': (el) => deleteEntity(el.dataset.id),
 		'field-edit': (el) => editField(el.dataset.entity, el.dataset.id),
+		'log-report': (el) => logReport(el.dataset.entity),
 		'entity-filter': (el) => editFilter(el.dataset.entity, el.dataset.field),
 		'entity-filters-clear': (el) =>
 		{

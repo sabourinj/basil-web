@@ -1792,6 +1792,7 @@
 		// public database to fill the entity's other fields (field_lookup)
 		C.fieldScan = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_scan'));
 		C.fieldLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_lookup'));
+		C.fieldLog = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_log'));
 		// Item labels for custom entities: each item's own code (a sticker or the entity's next number), printed
 		// on a label and scanned to find the item again
 		C.itemLabels = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('item_labels'));
