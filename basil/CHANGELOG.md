@@ -3,6 +3,7 @@
 ## 0.5.66
 
 - On a **Log field**, only someone who **manages** the list picks who an entry is for (Basil Server 0.8.11). Anyone else logs as themselves, shown as "Logging as Sam", and History offers Delete only on their own entries.
+- A custom list item's **first Picture field is its picture** at the top of its sheet, where Edit product has its photo: tap it, or Take photo or Choose picture under it, to change it. It's no longer shown again among the fields.
 
 ## 0.5.65
 

@@ -2741,6 +2741,16 @@ body.auditing .tabbar {
 	text-align: left;
 }
 
+.pic-actions {
+	margin-bottom: 14px;
+}
+
+.pic-remove {
+	display: flex;
+	justify-content: flex-end;
+	margin: -6px 0 12px;
+}
+
 .qr {
 	/* Square, as wide as fits: 240px, or less on a narrow screen. The code itself brings its quiet zone. */
 	width: min(240px, 100%, 70vw);
