@@ -968,6 +968,10 @@
 			case 'text-multi-line':
 				return `<div class="field"><label>${label}</label><textarea ${attrs} rows="3">${esc(v)}</textarea></div>`;
 			case 'number-integral':
+				// A whole number counts up and down with − and + at the end of the field
+				return `<div class="field"><label>${label}</label><div class="code-row num-row"><input ${attrs} type="number" step="1" inputmode="numeric" value="${esc(v)}">
+					<button type="button" class="round" data-step-into="${esc(f.name)}" data-step="-1" title="One less" aria-label="One less">${icon('minus')}</button>
+					<button type="button" class="round" data-step-into="${esc(f.name)}" data-step="1" title="One more" aria-label="One more">${icon('plus')}</button></div></div>`;
 			case 'number-decimal':
 			case 'number-currency':
 				return `<div class="field"><label>${label}${f.type === 'number-currency' ? ` (${esc(C.currency || 'USD')})` : ''}</label><input ${attrs} type="number" ${f.type === 'number-integral' ? 'step="1" inputmode="numeric"' : 'step="any" inputmode="decimal"'} value="${esc(v)}"></div>`;
@@ -1247,6 +1251,17 @@
 			const input = sheet.querySelector(`[data-uf="${CSS.escape(f.name)}"]`);
 			if (input) input.value = code;
 			if (lookupOf(f)) { delete st.looked[f.name]; runLookup(f, code); }
+		});
+
+		// − and + on a whole number: as if it were typed, so everything that watches typing sees it
+		sheet.addEventListener('click', (ev) =>
+		{
+			const b = ev.target.closest('[data-step-into]');
+			if (!b) return;
+			const input = sheet.querySelector(`[data-uf="${CSS.escape(b.dataset.stepInto)}"]`);
+			if (!input) return;
+			input.value = String((parseInt(input.value, 10) || 0) + parseInt(b.dataset.step, 10));
+			input.dispatchEvent(new Event('input', { bubbles: true }));
 		});
 
 		sheet.addEventListener('input', (ev) =>

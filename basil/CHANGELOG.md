@@ -3,6 +3,7 @@
 ## 0.5.62
 
 - On Plan, **Leftovers to eat** goes with **What can I make?**, just above it, under whichever column is shorter when today and Coming up sit side by side. On a wide screen such as a wall tablet the page is shorter, with less to scroll.
+- On a custom list, a **whole number** field has **− and +** at its end, to count up or down without the keyboard.
 
 ## 0.5.61
 

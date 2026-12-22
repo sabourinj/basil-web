@@ -2055,6 +2055,18 @@ textarea.notes:focus {
 	min-width: 0;
 }
 
+/* A whole number, with − and + at its end */
+.num-row .round {
+	flex: none;
+	width: 44px;
+	height: 44px;
+}
+
+.num-row .round svg {
+	width: 20px;
+	height: 20px;
+}
+
 /* Which field each of a lookup's attributes fills */
 .fill-map {
 	display: grid;
