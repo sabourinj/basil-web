@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.56
+
+- Meals at the same time lead Plan together. Before noon, Lunch and Kids' lunch both show large at the top ("Lunch & Kids Lunch · next"), each labeled, rather than one at the top and the other under Later today. The two latest meal times both stay live, so at 12:30 the breakfasts aren't faded yet.
+- **Save leftovers** on the meal at the top lines up with the meal's name, not its picture.
+- A day with nothing planned keeps its add chips together on a row of their own, rather than one beside "Nothing planned" and the rest below.
+- What can I make? is one row: a **Suggest** tile for Gemini's ideas, then the recipes you can cook from stock as picture tiles, those using things due soon first. **Plan** on a recipe puts it straight into the meal the card is for.
+- Meal ideas ask **How many servings?** and list every ingredient with its amount for that many (6 eggs, 100 g spinach), marking what's expiring, what to buy and what's from the pantry. The steps carry the amounts too, and so does the note an idea leaves in your plan.
+- **Pantry staples** in the ideas sheet: salt, oil, flour and the like, which you can edit. Gemini assumes you have them, doesn't plan meals around them, and doesn't list them as missing.
+- Each idea's **Add to plan** asks which day and meal, starting from the last one picked, so four ideas no longer all go to the first one's meal.
+
 ## 0.5.55
 
 - Plan leads with tonight. Today's meal under way (or, nearer its time, the next one) is a large card at the top, with its picture, a green dot when it's under way, and **Save leftovers**. With nothing planned, it says so with an **Add** button.

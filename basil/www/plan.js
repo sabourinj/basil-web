@@ -58,13 +58,16 @@
 		return t != null && t <= nowMinutes();
 	}
 
-	// Today's two latest meals whose time has passed: the one under way and the one before it. Of two
-	// meals at the same time, the later one in the day's order is the one under way.
+	// Today's meals at the two latest times that have passed: the one under way and the one before it,
+	// each with every meal at its time (Lunch and Kids Lunch at noon are one). The later one in the
+	// day's order comes first.
 	function recentSections()
 	{
 		const now = nowMinutes();
-		return named().map((s, i) => ({ id: s.id, i, t: parseMealTime(s.time_info) })).filter((x) => x.t != null && x.t <= now)
-			.sort((a, b) => b.t - a.t || b.i - a.i).slice(0, 2).map((x) => x.id);
+		const passed = named().map((s, i) => ({ id: s.id, i, t: parseMealTime(s.time_info) })).filter((x) => x.t != null && x.t <= now)
+			.sort((a, b) => b.t - a.t || b.i - a.i);
+		const times = [...new Set(passed.map((x) => x.t))].slice(0, 2);
+		return passed.filter((x) => times.includes(x.t)).map((x) => x.id);
 	}
 
 	// A meal that's over: passed, and not one of today's two latest. Those stay at full strength
@@ -343,8 +346,15 @@
 		const cur = sectionOf(recentSections()[0]);
 		const day = iso(today());
 		const nextOne = sections.find((s) => !sectionPassed(day, s) && parseMealTime(s.time_info) > now);
-		if (cur && !(nextOne && now - parseMealTime(cur.time_info) > parseMealTime(nextOne.time_info) - now)) return { sec: cur, state: 'now' };
-		return { sec: nextOne || sections.find((s) => !sectionPassed(day, s)) || sections[0], state: 'next' };
+		// With it, every meal at the same time: Lunch and Kids Lunch at noon lead together
+		const withSameTime = (sec) =>
+		{
+			const t = parseMealTime(sec.time_info);
+			return t == null ? [sec] : sections.filter((s) => s.id == sec.id || parseMealTime(s.time_info) === t);
+		};
+		if (cur && !(nextOne && now - parseMealTime(cur.time_info) > parseMealTime(nextOne.time_info) - now)) return { sec: cur, secs: withSameTime(cur), state: 'now' };
+		const sec = nextOne || sections.find((s) => !sectionPassed(day, s)) || sections[0];
+		return { sec, secs: withSameTime(sec), state: 'next' };
 	}
 
 	const slotKey = (slot) => slot.day + '|' + (slot.section ? slot.section.id : '');
@@ -366,8 +376,7 @@
 		return `
 			<div class="card meal hero ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
 				${big ? `<div class="hero-pic" data-act="photo" data-path="${esc(info.path)}">${imgTag(big)}</div>` : ''}
-				<div class="hero-body">${big ? '' : info.th}${mealBody(m, info)}${mealTail(m, info)}</div>
-				${save}
+				<div class="hero-body">${big ? '' : info.th}<div class="hero-main">${mealBody(m, info)}${save}</div>${mealTail(m, info)}</div>
 			</div>`;
 	}
 
@@ -397,11 +406,11 @@
 		};
 		const mineIn = (es, sec) => es.filter((m) => (sec ? m.section_id == sec.id : inSection(m, null)) && entryInfo(m)).sort((a, b) => a.id - b.id);
 
-		// A day as a card of compact lines, from the meal after [from] (an index into the meals of the
-		// day) on. A day with nothing planned is one dashed line. Each meal still to come has a chip to add
-		// to it, which also takes a dragged meal: nothing changes shape while a meal is dragged.
+		// A day as a card of compact lines, of its meals but those [skip] leaves out (given the meal and
+		// its index in the day). A day with nothing planned is one dashed line. Each meal still to come has
+		// a chip to add to it, which also takes a dragged meal: nothing changes shape while a meal is dragged.
 		let any = false;
-		const dayCard = (day, from, title) =>
+		const dayCard = (day, skip, title) =>
 		{
 			const es = entriesOn(day);
 			const diff = daysUntil(day);
@@ -415,7 +424,7 @@
 			else if (!sections.length && upcoming(day, null)) open.push(null);
 			sections.forEach((sec, i) =>
 			{
-				if (i <= from) return;
+				if (skip && skip(sec, i)) return;
 				const mine = mineIn(es, sec);
 				if (mine.length) groups.push(group(day, sec, mine));
 				else if (upcoming(day, sec)) open.push(sec);
@@ -425,7 +434,8 @@
 			if (!groups.length)
 			{
 				if (title && !open.length) return '';
-				return `<div class="pday bare ${diff < 0 ? 'past' : ''}">${head}<span class="none">Nothing planned</span>${open.map((sec) => addChip(day, sec)).join('')}</div>`;
+				const chips = open.length ? `<span class="adds ${open.length > 1 ? 'many' : ''}">${open.map((sec) => addChip(day, sec)).join('')}</span>` : '';
+				return `<div class="pday bare ${diff < 0 ? 'past' : ''}">${head}<span class="none">Nothing planned</span>${chips}</div>`;
 			}
 			const adds = open.length ? `<div class="adds">${open.map((sec) => addChip(day, sec)).join('')}</div>` : '';
 			return `<section class="card pday ${diff === 0 ? 'today' : ''} ${diff < 0 ? 'past' : ''}">${head}${groups.join('')}${adds}</section>`;
@@ -433,26 +443,33 @@
 
 		// ---- Today: the meal it leads with, the meals before it, the leftovers and ideas ----
 		let nowCol = '';
-		let fromIdx = -1;
+		let later = null; // which of today's meals Later today leaves out
 		if (onToday)
 		{
 			const es0 = entriesOn(day0);
 			const focus = focusMeal();
-			const sec = focus.sec;
-			fromIdx = sec ? sections.findIndex((x) => x.id == sec.id) : sections.length;
-			const key = day0 + '|' + (sec ? sec.id : '');
-			const mine = mineIn(es0, sec);
-			if (mine.length) any = true;
-			const label = sec ? sec.name : 'Today';
-			nowCol += `<h2 class="plan-h">${focus.state === 'now' ? '<span class="nowdot"></span>' : ''}${esc(label)}${focus.state === 'now' ? ' · now' : focus.state === 'next' ? ' · next' : ''}<span class="sp"></span>${sec ? `<span class="t">${esc(timeLabel(sec))}</span>` : ''}</h2>`;
-			const body = mine.length ? mine.map((m) => heroCard(m, key)).join('')
-				: `<div class="card hero-empty">${icon('utensils')}<span>Nothing planned for ${esc(sec ? sec.name.toLowerCase() : 'today')}</span><button class="btn" data-act="plan-add" data-day="${day0}" data-section="${sec ? sec.id : ''}">${icon('plus')}Add</button></div>`;
-			nowCol += `<div class="hero-slot" ${upcoming(day0, sec) ? `data-drop="${key}"` : ''}>${body}</div>`;
+			const lead = focus.secs || [];
+			const leadIds = new Set(lead.map((x) => x.id));
+			const firstIdx = lead.length ? sections.findIndex((x) => leadIds.has(x.id)) : sections.length;
+			later = (x, i) => i <= firstIdx || leadIds.has(x.id);
+			const several = lead.length > 1;
+			const label = lead.length ? lead.map((x) => x.name).join(' & ') : 'Today';
+			nowCol += `<h2 class="plan-h">${focus.state === 'now' ? '<span class="nowdot"></span>' : ''}${esc(label)}${focus.state === 'now' ? ' · now' : focus.state === 'next' ? ' · next' : ''}<span class="sp"></span>${focus.sec ? `<span class="t">${esc(timeLabel(focus.sec))}</span>` : ''}</h2>`;
+			// Each meal it leads with, large; of several at its time, each says which it is
+			(lead.length ? lead : [null]).forEach((sec) =>
+			{
+				const key = day0 + '|' + (sec ? sec.id : '');
+				const mine = mineIn(es0, sec);
+				if (mine.length) any = true;
+				const body = mine.length ? mine.map((m) => heroCard(m, key)).join('')
+					: `<div class="card hero-empty">${icon('utensils')}<span>Nothing planned for ${esc(sec ? sec.name.toLowerCase() : 'today')}</span><button class="btn" data-act="plan-add" data-day="${day0}" data-section="${sec ? sec.id : ''}">${icon('plus')}Add</button></div>`;
+				nowCol += `<div class="hero-slot" ${upcoming(day0, sec) ? `data-drop="${key}"` : ''}>${several ? `<div class="hero-sec">${esc(sec.name)}</div>` : ''}${body}</div>`;
+			});
 
 			// The meals before it, the latest first; the one just before stays at full strength
-			if (sec)
+			if (lead.length)
 			{
-				const earlier = sections.slice(0, fromIdx).filter((x) => mineIn(es0, x).length).reverse();
+				const earlier = sections.slice(0, firstIdx).filter((x) => !leadIds.has(x.id) && mineIn(es0, x).length).reverse();
 				if (earlier.length) nowCol += `<h2 class="plan-h">Earlier today</h2><div class="card pday lines">${earlier.map((x) => group(day0, x, mineIn(es0, x))).join('')}</div>`;
 			}
 
@@ -474,8 +491,8 @@
 
 		// ---- The days ahead: today's meals after the one it leads with, then the next days ----
 		const days = Array.from({ length: n }, (_, i) => iso(addDays(s, i)));
-		const list = (onToday ? [dayCard(day0, fromIdx, 'Later today')] : [])
-			.concat(days.filter((day) => !onToday || day !== day0).map((day) => dayCard(day, -1))).join('');
+		const list = (onToday ? [dayCard(day0, later, 'Later today')] : [])
+			.concat(days.filter((day) => !onToday || day !== day0).map((day) => dayCard(day, null))).join('');
 
 		const yesterday = onToday ? entriesOn(iso(addDays(today(), -1))).filter((m) => m.done != 1 && entryInfo(m)) : [];
 		const leftoversBtn = canSave ? `<button class="icon-btn" data-act="leftovers" title="Save leftovers">${icon('takeout')}</button>` : '';

@@ -8,30 +8,72 @@
 
 	const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert'];
 	const EATERS = ['Everyone', 'Kids', 'Adults'];
+	const SERVINGS = [1, 2, 3, 4, 6, 8];
+	// What the household always has: Gemini assumes them and doesn't plan around them, and they stay out
+	// of the stock it's shown. This browser keeps the list, as it keeps the Gemini key.
+	const STAPLES = 'salt, pepper, oil, butter, flour, sugar, vinegar, baking powder, baking soda, herbs and spices';
+	const servings = () => (SERVINGS.includes(+B.prefs.ideaServings) ? +B.prefs.ideaServings : 4);
+	const staplesText = () => (B.prefs.pantryStaples == null ? STAPLES : String(B.prefs.pantryStaples));
+	const stapleTerms = () => staplesText().toLowerCase().split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
+
+	// A stock item that's one of them: "Olive oil", "Sea salt", "Flour, all-purpose"; not "Flour tortillas"
+	// or "Sugar snap peas", which only start with one
+	function isStaple(name, terms)
+	{
+		const core = String(name || '').toLowerCase().split(/[,(]/)[0].trim();
+		return terms.some((t) => [t, t + 's', t + 'es'].some((w) => core === w || core.endsWith(' ' + w)));
+	}
 	// One request at a time; it keeps going while you look at other tabs
 	const I = { req: null, slot: null, state: 'ask', ideas: [], error: '', loadingText: '', adding: null, confirmed: null, planned: {} };
 
 	// ---------------------------------------------------------------- the card on Plan
 
+	// What to make for the next open meal: the recipes stock covers now, the ones using what's due soon
+	// first, in a row of picture tiles to plan straight into that meal, led by a tile asking Gemini for
+	// ideas, so it's in sight however many recipes follow. With no recipe covered, the card is just the ask.
 	function ideasCard(slot)
 	{
 		const ai = aiReady();
 		const recipe = (id) => S.data.recipes.find((r) => r.id == id);
 		const cookable = S.data.fulfillment.filter((f) => f.need_fulfilled == 1 && recipe(f.recipe_id) && recipe(f.recipe_id).type === 'normal')
 			.sort((a, b) => (b.due_score || 0) - (a.due_score || 0)).slice(0, 6);
-		return `
-			<div class="card ideas" data-day="${slot.day}" data-section="${slot.section ? slot.section.id : ''}">
-				<div class="card-head">${icon('sparkle')}<div><b>What can I make?</b>${B.periodLabel ? `<small class="for">${esc(B.periodLabel(slot.day + '|' + (slot.section ? slot.section.id : '')))}</small>` : ''}<div class="muted">${ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas'}</div></div>
-					<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" data-day="${slot.day}" data-section="${slot.section ? slot.section.id : ''}" ${ai ? '' : 'disabled'}>${I.state === 'loading' ? 'Working…' : 'Suggest'}</button></div>
-				${cookable.length ? `
-				<button class="btn ghost" data-act="make">${S.ui.makeOpen ? 'Hide' : 'Show'} ${cookable.length} recipe${cookable.length === 1 ? '' : 's'} you can cook from stock</button>
-				${S.ui.makeOpen ? `<div class="stack">${cookable.map((f) =>
-				{
-					const r = recipe(f.recipe_id);
-					const inner = `${recipeThumb(r, 'sm')}<div><div class="title">${esc(r.name)}</div><div class="muted">${f.due_score > 0 ? 'Uses things due soon' : 'All ingredients in stock'}</div></div>`;
-					return links() ? `<a class="card meal clickable" href="${U('/recipes?recipe=' + r.id)}">${inner}</a>` : `<div class="card meal">${inner}</div>`;
-				}).join('')}</div>` : ''}` : ''}
-			</div>`;
+		const sec = slot.section ? slot.section.id : '';
+		const at = `data-day="${slot.day}" data-section="${sec}"`;
+		const working = I.state === 'loading';
+		const n = cookable.length;
+		const sub = n ? `${n} recipe${n === 1 ? '' : 's'} you can cook from stock${ai ? ', or ideas from Gemini' : ''}`
+			: ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas';
+		const head = `<div class="card-head">${icon('sparkle')}<div><b>What can I make?</b>${B.periodLabel ? `<small class="for">${esc(B.periodLabel(slot.day + '|' + sec))}</small>` : ''}<div class="muted">${sub}</div></div>
+			${n ? '' : `<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" ${at} ${ai ? '' : 'disabled'}>${working ? 'Working…' : 'Suggest'}</button>`}</div>`;
+		if (!n) return `<div class="card ideas">${head}</div>`;
+		const tiles = cookable.map((f) =>
+		{
+			const r = recipe(f.recipe_id);
+			const pic = recipeThumb(r, 'lo-pic');
+			return `<div class="lo">${links() ? `<a href="${U('/recipes?recipe=' + r.id)}" title="Open ${esc(r.name)} in Grocy">${pic}</a>` : pic}
+				<div class="lb"><b>${esc(r.name)}</b><small>${f.due_score > 0 ? 'Uses things due soon' : 'All in stock'}</small>
+				<button class="btn" data-act="make-plan" data-id="${r.id}" ${at}>${icon('calendar')}Plan</button></div></div>`;
+		}).join('');
+		const ask = ai ? `<button class="lo ask" data-act="ideas-open" ${at}>${icon('sparkle')}<b>${working ? 'Working…' : 'Suggest'}</b><small>New ideas from Gemini</small></button>` : '';
+		return `<div class="card ideas">${head}<div class="shelf">${ask}${tiles}</div></div>`;
+	}
+
+	// A recipe from the card, into the meal the card is for
+	async function planCookable(el)
+	{
+		const r = S.data.recipes.find((x) => x.id == el.dataset.id);
+		if (!r) return;
+		const body = { day: el.dataset.day, type: 'recipe', recipe_id: r.id, recipe_servings: parseFloat(r.desired_servings || r.base_servings) || 1 };
+		if (el.dataset.section) body.section_id = parseInt(el.dataset.section, 10);
+		el.disabled = true;
+		try
+		{
+			await B.post('/objects/meal_plan', body);
+			toast(`Planned ${r.name} for ${B.when(el.dataset.day, el.dataset.section)}`);
+		}
+		catch (e) { toast('Failed to add to the meal plan: ' + e.message, { error: true }); }
+		await B.loadPlan().catch(() => {});
+		renderView();
 	}
 
 	// ---------------------------------------------------------------- the request
@@ -56,12 +98,14 @@
 		return { meal: name, eaters: prev.eaters, note: prev.note };
 	}
 
-	const reqLabel = (r) => (r.eaters && r.eaters !== 'Everyone' ? `${r.eaters} · ${r.meal}` : r.meal);
+	const reqLabel = (r) => `${r.eaters && r.eaters !== 'Everyone' ? `${r.eaters} · ${r.meal}` : r.meal} · ${r.servings || servings()} serving${(r.servings || servings()) === 1 ? '' : 's'}`;
 
 	function stockLines()
 	{
+		const terms = stapleTerms();
 		const rows = B.productRows().filter((r) => r.amount > 0 && r.p.name.trim())
-			.filter((r) => !(flagged(r.p, 'leftover') && r.due && r.due.days < 0));
+			.filter((r) => !(flagged(r.p, 'leftover') && r.due && r.due.days < 0))
+			.filter((r) => flagged(r.p, 'leftover') || !isStaple(r.p.name, terms));
 		const line = (r) =>
 		{
 			let s = `- ${r.p.name} (${nf.format(r.amount)} ${quName(r.p.qu_id_stock, r.amount)}${flagged(r.p, 'leftover') ? ', a cooked leftover' : ''}`;
@@ -82,23 +126,30 @@
 	{
 		const meal = req.meal.toLowerCase();
 		const who = { Everyone: 'the whole household', Kids: 'kids', Adults: 'adults' }[req.eaters] || req.eaters;
+		const n = req.servings || servings();
+		const staples = staplesText().trim();
 		const lines = [
 			'You are helping a household decide what to cook from what they already have.',
 			'Suggest 4 different meals that can be made mostly from the stock below.',
-			`They're planning ${meal} for ${who}.`,
-			`Every suggestion must suit that: a real ${meal} dish, at the size and effort that meal usually takes.`
+			`They're planning ${meal} for ${who}, ${n} serving${n === 1 ? '' : 's'}.`,
+			`Every suggestion must suit that: a real ${meal} dish, at the size and effort that meal usually takes.`,
+			`Give every ingredient with the amount needed for ${n} serving${n === 1 ? '' : 's'}, in everyday kitchen units (6 eggs, 200 g spinach, 1 tbsp oil),`,
+			'and never more of a stock item than is listed. Put the amounts in the steps too where they matter.'
 		];
 		if (req.eaters === 'Kids') lines.push('Make them kid-friendly: familiar flavours, mild rather than spicy, easy to eat.');
 		if (req.eaters === 'Adults') lines.push('They can be more grown-up in flavour; no need to keep them kid-friendly.');
 		if (req.note) lines.push(`Also keep this in mind: ${req.note}`);
 		lines.push('Use up the expiring items first: every suggestion should use at least one of them if any are listed,', 'and together the suggestions should cover as many of them as is sensible.');
 		if (s.leftovers) lines.push('Items marked as a cooked leftover are dishes already made: suggest eating them up first,', 'warmed up as they are or with a simple side from stock, rather than as raw ingredients.');
-		lines.push('Assume basic pantry staples (salt, pepper, cooking oil, water) are available.', 'Keep the missing ingredients to a short list, and none at all where you can.',
+		lines.push(staples ? `Pantry staples are always on hand and aren't listed below: ${staples}, and water.` : 'Water is always on hand.',
+			"Use staples freely where a dish needs them, but don't build a suggestion around one or count it as using up stock,",
+			'and leave them out of "uses", "uses_expiring" and "missing". List them in "ingredients" with "from": "staple".',
+			'Keep the missing ingredients to a short list, and none at all where you can.',
 			"Ignore non-food items. Don't suggest using expired items that would be unsafe to eat.", '',
 			'Expiring soon or already expired:', ...(s.expiring.length ? s.expiring : ['(none)']), '',
 			'Everything else in stock:', ...(s.others.length ? s.others : ['(none)']), '',
 			'Answer only with JSON in exactly this shape:',
-			'{"suggestions": [{ "title": "short dish name", "summary": "one sentence: what it is and which expiring items it uses up", "uses": ["stock item names exactly as listed above"], "uses_expiring": ["the expiring item names it uses, exactly as listed above"], "missing": ["ingredients not in stock"], "steps": ["3 to 5 short steps"] }]}');
+			'{"suggestions": [{ "title": "short dish name", "summary": "one sentence: what it is and which expiring items it uses up", "ingredients": [{ "amount": "6", "name": "eggs", "from": "stock | staple | buy" }], "uses": ["stock item names exactly as listed above"], "uses_expiring": ["the expiring item names it uses, exactly as listed above"], "missing": ["ingredients not in stock and not staples"], "steps": ["3 to 5 short steps"] }]}');
 		return lines.join('\n');
 	}
 
@@ -107,7 +158,10 @@
 		const list = Array.isArray(j) ? j : (j && j.suggestions) || [];
 		const clean = (a) => (Array.isArray(a) ? a.map((x) => String(x || '').trim()).filter(Boolean) : []);
 		const seen = new Set();
-		return list.map((x) => ({ title: String(x.title || '').trim(), summary: String(x.summary || '').trim(), uses: clean(x.uses), usesExpiring: clean(x.uses_expiring), missing: clean(x.missing), steps: clean(x.steps) }))
+		const ings = (a) => (Array.isArray(a) ? a : []).map((g) => (g && typeof g === 'object'
+			? { amount: String(g.amount || '').trim(), name: String(g.name || '').trim(), from: ['stock', 'staple', 'buy'].includes(g.from) ? g.from : 'stock' }
+			: { amount: '', name: String(g || '').trim(), from: 'stock' })).filter((g) => g.name);
+		return list.map((x) => ({ title: String(x.title || '').trim(), summary: String(x.summary || '').trim(), ingredients: ings(x.ingredients), uses: clean(x.uses), usesExpiring: clean(x.uses_expiring), missing: clean(x.missing), steps: clean(x.steps) }))
 			.filter((x) => x.title && !seen.has(x.title.toLowerCase()) && seen.add(x.title.toLowerCase()));
 	}
 
@@ -127,6 +181,7 @@
 	async function suggest()
 	{
 		const req = I.req;
+		req.servings = req.servings || servings();
 		if (I.slot && I.slot.section && I.slot.section.name.toLowerCase() !== req.meal.toLowerCase()) I.slot = slotForMeal(req.meal);
 		else if (!I.slot || !I.slot.section) I.slot = slotForMeal(req.meal) || I.slot;
 		I.confirmed = null;
@@ -182,6 +237,7 @@
 		{
 			const sec = slot && slot.section;
 			I.req = sec ? forSection(sec.name) : { meal: defaultMeal(null), eaters: (I.req || {}).eaters || 'Everyone', note: (I.req || {}).note || '' };
+			I.req.servings = servings();
 			if (I.state !== 'loading') I.state = 'ask';
 		}
 		const sheet = openSheet('');
@@ -209,11 +265,18 @@
 				<div class="chips">${meals.map((m) => `<button class="chip ${m === req.meal ? 'on' : ''}" data-act="ideas-meal" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
 				<label class="dlg-label">Who's eating?</label>
 				<div class="chips">${EATERS.map((e) => `<button class="chip ${e === req.eaters ? 'on' : ''}" data-act="ideas-eaters" data-v="${e}">${e}</button>`).join('')}</div>
+				<label class="dlg-label">How many servings?</label>
+				<div class="chips">${SERVINGS.map((n) => `<button class="chip ${n === req.servings ? 'on' : ''}" data-act="ideas-servings" data-v="${n}">${n}</button>`).join('')}</div>
 				<div class="field"><label for="ideas-note">Anything else? (optional)</label><input id="ideas-note" maxlength="200" placeholder="e.g. quick, vegetarian, no nuts" value="${esc(req.note || '')}"></div>
+				<details class="ideas-staples"><summary>Pantry staples <span class="faint">${esc(staplesText().trim() || 'none')}</span></summary>
+					<div class="field"><label for="ideas-staples">Always on hand, so Gemini doesn’t plan around them or count them as missing</label>
+					<textarea id="ideas-staples" rows="2" maxlength="500" placeholder="${esc(STAPLES)}">${esc(staplesText())}</textarea></div></details>
 				<button class="btn primary block" data-act="ideas-go">✨ Suggest ${esc(req.meal.toLowerCase())} ideas</button>`;
 			const note = $('#ideas-note', sheet);
 			note.addEventListener('input', () => { req.note = note.value; });
 			note.addEventListener('keydown', (e) => { if (e.key === 'Enter') suggest(); });
+			const st = $('#ideas-staples', sheet);
+			st.addEventListener('change', () => { B.setPref('pantryStaples', st.value.trim()); draw(); });
 			return;
 		}
 		if (I.state === 'loading')
@@ -237,8 +300,9 @@
 					${x.url ? `<img class="idea-pic" alt="" src="${x.url}">` : ''}
 					<h3>${esc(x.title)}</h3>
 					<p class="muted">${esc(x.summary)}</p>
-					${x.uses.length ? `<div class="chips">${x.uses.map((u) => `<span class="chip static ${exp.has(u.toLowerCase()) ? 'red' : ''}">${esc(u)}</span>`).join('')}</div>` : ''}
-					${x.missing.length ? `<p class="faint">Also needs: ${esc(x.missing.join(', '))}</p>` : ''}
+					${x.ingredients.length ? ingredientsHtml(x, exp)
+						: `${x.uses.length ? `<div class="chips">${x.uses.map((u) => `<span class="chip static ${exp.has(u.toLowerCase()) ? 'red' : ''}">${esc(u)}</span>`).join('')}</div>` : ''}
+					${x.missing.length ? `<p class="faint">Also needs: ${esc(x.missing.join(', '))}</p>` : ''}`}
 					${x.steps.length ? `<details><summary>How to make it</summary><ol>${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}
 					${planned ? `<div class="green-text">${icon('check')}Planned for ${esc(planned)}</div>`
 						: adding ? `<div class="faint"><span class="spinner"></span>Adding to the plan…</div>`
@@ -248,7 +312,20 @@
 		}).join('')}</div>`;
 	}
 
-	// Which day and meal, the first time; later adds go straight there
+	// What an idea takes, with amounts: stock first, then what to buy, then the staples
+	function ingredientsHtml(x, exp)
+	{
+		const expiring = (g) => exp.has(g.name.toLowerCase()) || [...exp].some((u) => g.name.toLowerCase().includes(u) || u.includes(g.name.toLowerCase()));
+		const order = { stock: 0, buy: 1, staple: 2 };
+		const rows = x.ingredients.slice().sort((a, b) => order[a.from] - order[b.from]).map((g) => `<li class="${g.from}">
+			<span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span>
+			${g.from === 'buy' ? '<span class="tag amber">To buy</span>' : g.from === 'staple' ? '<span class="tag">Pantry</span>' : expiring(g) ? '<span class="tag red">Expiring</span>' : ''}</li>`).join('');
+		return `<div class="idea-ings"><b>Serves ${I.req.servings || servings()}</b><ul>${rows}</ul></div>`;
+	}
+
+	const ingredientLines = (x) => x.ingredients.map((g) => `- ${g.amount ? g.amount + ' ' : ''}${g.name}${g.from === 'buy' ? ' (to buy)' : ''}`);
+
+	// Which day and meal, each time
 	function choiceHtml(i)
 	{
 		const c = I.choice;
@@ -283,7 +360,10 @@
 		{
 			let pic = x.picture;
 			if (!pic) pic = await B.ai.image(picturePrompt(x)).catch(() => null);
-			const instructions = [x.summary, x.uses.length ? `Uses: ${x.uses.join(', ')}` : '', x.missing.length ? `Also needs: ${x.missing.join(', ')}` : '', '', ...x.steps.map((s, n) => `${n + 1}. ${s}`)]
+			const n = I.req.servings || servings();
+			const what = x.ingredients.length ? ['', `Serves ${n}`, ...ingredientLines(x)]
+				: [x.uses.length ? `Uses: ${x.uses.join(', ')}` : '', x.missing.length ? `Also needs: ${x.missing.join(', ')}` : ''];
+			const instructions = [x.summary, ...what, '', ...x.steps.map((s, k) => `${k + 1}. ${s}`)]
 				.filter((l, n, a) => l || (n > 0 && a[n - 1])).join('\n').trim();
 			const r = await B.addPlanNote({ day: slot.day, section: slot.section, title: x.title, instructions, picture: pic, ai: true });
 			I.planned[i] = B.when(slot.day, slot.section);
@@ -425,7 +505,7 @@
 	// ---------------------------------------------------------------- events
 
 	Object.assign(actions, {
-		make: () => { S.ui.makeOpen = !S.ui.makeOpen; renderView(); },
+		'make-plan': (el) => planCookable(el),
 		'ideas-open': (el) =>
 		{
 			const sec = el.dataset.section ? B.sectionOf(el.dataset.section) : null;
@@ -433,16 +513,17 @@
 		},
 		'ideas-meal': (el) => { Object.assign(I.req, forSection(el.dataset.v), { note: I.req.note }); draw(); },
 		'ideas-eaters': (el) => { I.req.eaters = el.dataset.v; draw(); },
+		'ideas-servings': (el) => { I.req.servings = parseInt(el.dataset.v, 10); B.setPref('ideaServings', I.req.servings); draw(); },
 		'ideas-go': () => suggest(),
 		'ideas-again': () => suggest(),
 		'ideas-change': () => { I.state = 'ask'; draw(); },
+		// Every idea asks which day and meal, starting from the last one picked: four ideas aren't one meal
 		'idea-add': (el) =>
 		{
-			const i = parseInt(el.dataset.i, 10);
-			if (I.confirmed) return addIdea(i, I.confirmed);
-			I.choosing = i;
+			I.choosing = parseInt(el.dataset.i, 10);
 			const near = I.slot && daysUntil(I.slot.day) >= 0 && daysUntil(I.slot.day) <= 2;
-			I.choice = { day: near ? I.slot.day : '', section: near && I.slot.section ? I.slot.section.id : '' };
+			I.choice = I.confirmed && daysUntil(I.confirmed.day) >= 0 ? Object.assign({}, I.confirmed)
+				: { day: near ? I.slot.day : '', section: near && I.slot.section ? I.slot.section.id : '' };
 			draw();
 		},
 		'idea-day': (el) => { I.choice.day = el.dataset.v; draw(); },

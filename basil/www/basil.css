@@ -3333,6 +3333,14 @@ body.auditing .tabbar {
 	gap: 12px;
 }
 
+/* Of several meals at the same time on top, which one this is */
+.hero-sec {
+	margin: 0 2px -6px;
+	font-size: 13.5px;
+	font-weight: 650;
+	color: var(--text-3);
+}
+
 .meal.hero {
 	display: block;
 	padding: 0;
@@ -3366,11 +3374,16 @@ body.auditing .tabbar {
 	line-height: 1.2;
 }
 
+/* The meal's text with Save leftovers under it, so the button lines up with the name, not the picture */
+.hero-main {
+	flex: 1;
+	min-width: 0;
+}
+
 .hero-acts {
 	display: flex;
 	gap: 8px;
-	margin-top: -4px;
-	padding: 0 18px 16px;
+	margin-top: 12px;
 }
 
 .hero-acts .btn {
@@ -3441,6 +3454,7 @@ body.auditing .tabbar {
 }
 
 .shelf .lb small {
+	margin-bottom: 8px;
 	color: var(--text-2);
 	font-size: 12.5px;
 }
@@ -3451,10 +3465,6 @@ body.auditing .tabbar {
 	margin-top: auto;
 	padding: 0 12px;
 	gap: 6px;
-}
-
-.shelf .lb small + .btn {
-	margin-top: 8px;
 }
 
 .shelf .lo.save {
@@ -3636,8 +3646,13 @@ body.auditing .tabbar {
 	font-size: 14px;
 }
 
-.pday.bare .none + .chip {
-	margin-left: auto;
+/* One meal to add sits at the end of the line; more go on a line of their own, as on a day with meals */
+.pday.bare .adds {
+	padding-top: 0;
+}
+
+.pday.bare .adds.many {
+	flex-basis: 100%;
 }
 
 @media (max-width: 600px) {
@@ -3649,10 +3664,6 @@ body.auditing .tabbar {
 		font-size: 20px;
 	}
 
-	.hero-acts {
-		padding: 0 14px 14px;
-	}
-
 	.meal.line .ml {
 		width: 64px;
 	}
@@ -3661,13 +3672,8 @@ body.auditing .tabbar {
 		padding: 10px 8px 10px 12px;
 	}
 
-	.pday.bare .none {
+	.pday.bare .adds {
 		flex-basis: 100%;
-		order: 1;
-	}
-
-	.pday.bare .chip {
-		order: 2;
 	}
 }
 
@@ -3967,15 +3973,57 @@ body.dragging-meal * {
 	color: var(--warn);
 }
 
-.ideas > .btn.ghost {
-	width: 100%;
-	height: 38px;
-	font-size: 14px;
-	color: var(--text-2);
+/* A row of recipes to plan, ending in the ask for Gemini's ideas */
+.ideas .card-head + .shelf {
+	margin: 0 -2px -8px;
 }
 
-.ideas .stack {
-	margin-top: 8px;
+.ideas .card-head:has(+ .shelf) {
+	margin-bottom: 12px;
+}
+
+.ideas .card-head:only-child {
+	margin-bottom: 0;
+}
+
+.shelf .lo > a {
+	display: block;
+}
+
+.shelf .lo.ask {
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-height: 180px;
+	padding: 12px;
+	border-style: dashed;
+	border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	text-align: center;
+	cursor: pointer;
+}
+
+.shelf .lo.ask:hover {
+	border-style: solid;
+	background: var(--surface);
+}
+
+.shelf .lo.ask svg {
+	width: 24px;
+	height: 24px;
+	margin-bottom: 4px;
+	color: var(--warn);
+}
+
+.shelf .lo.ask b {
+	font-size: 14px;
+}
+
+.shelf .lo.ask small {
+	color: var(--text-2);
+	font-size: 12.5px;
 }
 
 .ideas-head {
@@ -4030,6 +4078,72 @@ body.dragging-meal * {
 .idea .chips {
 	margin: 2px 0 4px;
 	gap: 6px;
+}
+
+/* What an idea takes, with amounts */
+.idea-ings {
+	margin: 2px 0 4px;
+	font-size: 14px;
+}
+
+.idea-ings > b {
+	font-size: 13px;
+	color: var(--text-3);
+}
+
+.idea-ings ul {
+	margin: 4px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.idea-ings li {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 3px 0;
+}
+
+.idea-ings .amt {
+	flex: none;
+	min-width: 64px;
+	font-weight: 650;
+}
+
+.idea-ings .nm {
+	flex: 1;
+	min-width: 0;
+}
+
+.idea-ings li.staple {
+	color: var(--text-3);
+}
+
+.ideas-staples {
+	margin: 4px 0 14px;
+}
+
+.ideas-staples summary {
+	cursor: pointer;
+	font-size: 14px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ideas-staples summary .faint {
+	margin-left: 6px;
+	font-weight: 400;
+}
+
+.ideas-staples .field {
+	margin-top: 8px;
+}
+
+.ideas-staples textarea {
+	width: 100%;
+	resize: vertical;
 }
 
 .idea-pic {
