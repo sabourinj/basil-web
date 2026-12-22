@@ -137,7 +137,7 @@
 		'add-pick': L_EDIT, 'add-produce': L_EDIT, 'recipe-shop': L_EDIT,
 		'recipe-add': R_EDIT, 'recipe-edit': R_EDIT, 'recipe-save': R_EDIT, 'recipe-photo': R_EDIT, 'ing-edit': R_EDIT,
 		'recipe-cook': R_EDIT, 'recipe-delete': ['recipes', 'manage'],
-		'recipe-plan': M_EDIT, 'meal-done': M_EDIT, 'meal-menu': M_EDIT, 'lo-plan': M_EDIT, 'make-plan': M_EDIT, 'idea-add': M_EDIT,
+		'recipe-plan': M_EDIT, 'meal-done': M_EDIT, 'meal-menu': M_EDIT, 'school-show': M_EDIT, 'lo-plan': M_EDIT, 'make-plan': M_EDIT, 'idea-add': M_EDIT,
 		'idea-confirm': M_EDIT, 'plan-add': M_EDIT,
 		'chore-done': C_EDIT, 'chore-done-at': C_EDIT, 'chore-skip': C_EDIT, 'chore-undo': C_EDIT,
 		'chore-edit': C_MANAGE, 'chore-save': C_MANAGE, 'chore-delete': C_MANAGE,
@@ -181,7 +181,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.57';
+	const VERSION = '0.5.58';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -379,6 +379,7 @@
 		ban: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/>',
 		image: '<path d="M20 4v12H8V4h12m0-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 9.67l1.69 2.26 2.48-3.1L19 15H9zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/>',
 		dots: '<path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>',
+		school: '<path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/>',
 		note: '<path d="M19,3H4.99C3.89,3,3,3.9,3,5l0.01,14c0,1.1,0.89,2,1.99,2h10l6-6V5C21,3.9,20.1,3,19,3z M7,8h10v2H7V8z M12,14H7v-2h5V14z M14,19.5V14h5.5L14,19.5z"/>',
 		editNote: '<path d="M3,10h11v2H3V10z M3,8h11V6H3V8z M3,16h7v-2H3V16z M18.01,12.87l0.71-0.71c0.39-0.39,1.02-0.39,1.41,0l0.71,0.71 c0.39,0.39,0.39,1.02,0,1.41l-0.71,0.71L18.01,12.87z M17.3,13.58l-5.3,5.3V21h2.12l5.3-5.3L17.3,13.58z"/>',
 		back: '<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
@@ -1794,6 +1795,8 @@
 		C.itemLabels = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('item_labels'));
 		C.codesOnCards = C.itemLabels && info.server.features.includes('codes_on_cards');
 		C.actAsFeature = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('act_as'));
+		// School meals from the school's menu: marked basil_school, fixed to their day, hidden per day
+		C.schoolMeals = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('school_meals'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
 			? await get('/basil/me/modules').catch(() => null) : null;

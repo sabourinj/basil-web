@@ -3597,6 +3597,33 @@ body.auditing .tabbar {
 	height: 18px;
 }
 
+/* A school meal: the school's icon; it stays on its day, so it isn't picked up */
+.meal.school .thumb.school {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.meal.school[data-fixed] {
+	cursor: default;
+}
+
+/* A school meal hidden for the day: a chip to show it again */
+.plan-b .chip.school {
+	height: 32px;
+	padding: 0 12px 0 8px;
+	gap: 4px;
+	border-style: dashed;
+	border-color: var(--border-strong);
+	color: var(--text-3, var(--text-2));
+	font-size: 13.5px;
+	opacity: .8;
+}
+
+.plan-b .chip.school svg.i {
+	width: 16px;
+	height: 16px;
+}
+
 .pday .adds {
 	display: flex;
 	flex-wrap: wrap;

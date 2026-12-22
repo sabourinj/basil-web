@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.58
+
+- **School meals** from Basil Server's school menu show with a school icon and "School menu" under them. They stay on the school's day: they can't be dragged, and their menu has **Hide for tomorrow** (or that day) in place of Change day or meal and Delete. Hiding has an Undo, and a hidden one leaves a **Show lunch** chip on its day to bring it back.
+- A recipe whose missing ingredients are already on the shopping list says so plainly: "Missing 2, on your list" rather than "Missing ones on the list".
+- A school meal at the top of Plan has no Save leftovers, and Save leftovers doesn't offer school meals as what the leftovers are from.
+
 ## 0.5.57
 
 - What can I make? is quieter: no meal it's for and no count of recipes, just the Suggest tile and the recipes you can cook from stock.

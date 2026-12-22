@@ -15,13 +15,16 @@
 	async function loadPlan()
 	{
 		const s = start();
-		const [plan, recipes, sections, fulfillment] = await Promise.all([
+		const [plan, recipes, sections, fulfillment, hidden] = await Promise.all([
 			get(`/objects/meal_plan?query[]=day>=${iso(addDays(s, -1))}&query[]=day<=${iso(addDays(s, span() - 1))}`),
 			get('/objects/recipes'),
 			get('/objects/meal_plan_sections'),
-			get('/recipes/fulfillment').catch(() => [])
+			get('/recipes/fulfillment').catch(() => []),
+			// School meals hidden for a day, to show again (Basil Server's school menu)
+			C.schoolMeals ? get(`/basil/school-meals/hidden?from=${iso(s)}&to=${iso(addDays(s, span() - 1))}`).then((r) => r.meals || []).catch(() => []) : []
 		]);
 		S.data.mealplan = plan;
+		S.data.schoolHidden = hidden;
 		S.data.recipes = recipes;
 		S.data.sections = sections.sort((a, b) => (a.sort_number || 0) - (b.sort_number || 0) || a.id - b.id);
 		S.data.fulfillment = fulfillment;
@@ -130,6 +133,8 @@
 		if (!note) return null;
 		const pic = ufv(m, 'picture');
 		const path = pic ? '/files/userfiles/' + pic + '?force_serve_as=picture&best_fit_width=256&best_fit_height=256' : '';
+		// A school meal, from the school's menu: the school's icon, and it stays on its day
+		if (m.basil_school) return { title: note, note: true, school: true, sub: 'School menu', th: `<div class="thumb sm school">${icon('school')}</div>`, path: '' };
 		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions: ufv(m, 'instructions'), ai: flagged(m, 'ai_generated') };
 	}
 
@@ -175,7 +180,7 @@
 		const info = entryInfo(m);
 		if (!info) return '';
 		return `
-			<div class="card meal ${cls || ''} ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
+			<div class="card meal ${cls || ''} ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.school ? 'data-fixed="1"' : ''} ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
 				${lead || ''}${info.path ? `<span data-act="photo" data-path="${esc(info.path)}">${info.th}</span>` : info.th}
 				${mealBody(m, info)}
 				${mealTail(m, info)}
@@ -306,7 +311,8 @@
 	{
 		if (drag || S.route !== 'plan' || (e.pointerType === 'mouse' && e.button !== 0)) return;
 		const card = e.target.closest('#week-grid .meal[data-meal], #week-grid .lo[data-recipe]');
-		if (!card || e.target.closest('button, a, [data-act="photo"], .instructions')) return;
+		// A school meal stays on the school's day
+		if (!card || card.dataset.fixed || e.target.closest('button, a, [data-act="photo"], .instructions')) return;
 		cancelPress();
 		press = { id: card.dataset.meal || null, recipe: card.dataset.recipe || null, from: card.dataset.from || '', card, pointerId: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
 		// A finger has to hold still a moment, so a swipe still scrolls; a mouse just drags
@@ -367,6 +373,9 @@
 		const k = day + '|' + (sec ? sec.id : '');
 		return `<button class="chip" data-act="plan-add" data-drop="${k}" data-day="${day}" data-section="${sec ? sec.id : ''}" title="Add to ${esc(periodLabel(k))}">${icon('plus')}${esc(sec ? sec.name : 'Add a meal')}</button>`;
 	};
+	// A school meal hidden for the day, to show again
+	const hiddenOn = (day, sec) => (S.data.schoolHidden || []).find((h) => h.day === day && sec && h.section_id == sec.id);
+	const showChip = (h, sec) => `<button class="chip school" data-act="school-show" data-day="${h.day}" data-section="${h.section_id}" title="Show the school's ${esc(sec.name.toLowerCase())} again: ${esc(h.note)}">${icon('school')}Show ${esc(sec.name.toLowerCase())}</button>`;
 	const mealLabel = (sec) => `<span class="ml">${sec ? `<b>${esc(sec.name)}</b><span>${esc(timeLabel(sec))}</span>` : ''}</span>`;
 
 	// The meal under way, large, with its picture and Save leftovers
@@ -375,9 +384,10 @@
 		const info = entryInfo(m);
 		if (!info) return '';
 		const big = info.path ? info.path.replace(/best_fit_width=\d+/, 'best_fit_width=960').replace(/&best_fit_height=\d+/, '') : '';
-		const save = B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
+		// A school meal is eaten at school: nothing to save
+		const save = !info.school && B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
 		return `
-			<div class="card meal hero ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
+			<div class="card meal hero ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.school ? 'data-fixed="1"' : ''} ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
 				${big ? `<div class="hero-pic" data-act="photo" data-path="${esc(info.path)}">${imgTag(big)}</div>` : ''}
 				<div class="hero-body">${big ? '' : info.th}<div class="hero-main">${mealBody(m, info)}${save}</div>${mealTail(m, info)}</div>
 			</div>`;
@@ -422,6 +432,7 @@
 			const sub = title ? '' : diff >= -1 && diff <= 1 ? d.toLocaleDateString(C.locale, { weekday: 'short', month: 'short', day: 'numeric' }) : fmtDay(d);
 			const groups = [];
 			const open = [];
+			const shows = [];
 			const loose = mineIn(es, null);
 			if (loose.length) groups.push(group(day, null, loose));
 			else if (!sections.length && upcoming(day, null)) open.push(null);
@@ -431,16 +442,19 @@
 				const mine = mineIn(es, sec);
 				if (mine.length) groups.push(group(day, sec, mine));
 				else if (upcoming(day, sec)) open.push(sec);
+				const h = hiddenOn(day, sec);
+				if (h && daysUntil(day) >= 0) shows.push(showChip(h, sec));
 			});
 			if (groups.length) any = true;
 			const head = `<div class="dh"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
 			if (!groups.length)
 			{
-				if (title && !open.length) return '';
-				const chips = open.length ? `<span class="adds ${open.length > 1 ? 'many' : ''}">${open.map((sec) => addChip(day, sec)).join('')}</span>` : '';
+				if (title && !open.length && !shows.length) return '';
+				const n2 = open.length + shows.length;
+				const chips = n2 ? `<span class="adds ${n2 > 1 ? 'many' : ''}">${open.map((sec) => addChip(day, sec)).join('')}${shows.join('')}</span>` : '';
 				return `<div class="pday bare ${diff < 0 ? 'past' : ''}">${head}<span class="none">Nothing planned</span>${chips}</div>`;
 			}
-			const adds = open.length ? `<div class="adds">${open.map((sec) => addChip(day, sec)).join('')}</div>` : '';
+			const adds = open.length || shows.length ? `<div class="adds">${open.map((sec) => addChip(day, sec)).join('')}${shows.join('')}</div>` : '';
 			return `<section class="card pday ${diff === 0 ? 'today' : ''} ${diff < 0 ? 'past' : ''}">${head}${groups.join('')}${adds}</section>`;
 		};
 
@@ -465,7 +479,7 @@
 				const mine = mineIn(es0, sec);
 				if (mine.length) any = true;
 				const body = mine.length ? mine.map((m) => heroCard(m, key)).join('')
-					: `<div class="card hero-empty">${icon('utensils')}<span>Nothing planned for ${esc(sec ? sec.name.toLowerCase() : 'today')}</span><button class="btn" data-act="plan-add" data-day="${day0}" data-section="${sec ? sec.id : ''}">${icon('plus')}Add</button></div>`;
+					: `<div class="card hero-empty">${icon('utensils')}<span>Nothing planned for ${esc(sec ? sec.name.toLowerCase() : 'today')}</span>${sec && hiddenOn(day0, sec) ? showChip(hiddenOn(day0, sec), sec) : ''}<button class="btn" data-act="plan-add" data-day="${day0}" data-section="${sec ? sec.id : ''}">${icon('plus')}Add</button></div>`;
 				nowCol += `<div class="hero-slot" ${upcoming(day0, sec) ? `data-drop="${key}"` : ''}>${several ? `<div class="hero-sec">${esc(sec.name)}</div>` : ''}${body}</div>`;
 			});
 
@@ -620,12 +634,13 @@
 			<div class="dlg-list">
 				${m.type === 'recipe' && B.openRecipe && S.data.recipes.some((x) => x.id == m.recipe_id) ? '<button class="dlg-item" data-dlg="recipe"><span><b>Open recipe</b><small>Ingredients, cooking and instructions</small></span></button>' : ''}
 				<button class="dlg-item" data-dlg="done"><b>${m.done == 1 ? 'Mark not done' : 'Mark done'}</b></button>
-				<button class="dlg-item" data-dlg="move"><b>Change day or meal</b></button>
-				<button class="dlg-item danger" data-dlg="delete"><b>Delete</b></button>
+				${info.school ? `<button class="dlg-item" data-dlg="hide"><span><b>Hide for ${esc(when(m.day.slice(0, 10)))}</b><small>From the school's menu, so it stays on its day</small></span></button>`
+					: '<button class="dlg-item" data-dlg="move"><b>Change day or meal</b></button><button class="dlg-item danger" data-dlg="delete"><b>Delete</b></button>'}
 			</div>
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button></div>`);
 		if (r === 'recipe') return B.openRecipe(m.recipe_id);
 		if (r === 'done') return mealToggle(id);
+		if (r === 'hide') return hideSchool(m, info);
 		if (r === 'move')
 		{
 			const to = await slotPicker({ title: `Move ${info.title}`, day: m.day.slice(0, 10), section: m.section_id, needChange: true });
@@ -645,6 +660,32 @@
 			await loadPlan().catch(() => {});
 			renderView();
 		}
+	}
+
+	// A school meal hidden for its day: off the plan, and the server doesn't add it back. Show puts it back.
+	async function hideSchool(m, info)
+	{
+		const day = m.day.slice(0, 10);
+		const sec = sectionOf(m.section_id);
+		S.data.mealplan = S.data.mealplan.filter((x) => x.id != m.id);
+		S.data.schoolHidden = (S.data.schoolHidden || []).concat([{ day, section_id: m.section_id, note: m.note }]);
+		renderView();
+		try
+		{
+			await del(`/objects/meal_plan/${m.id}`);
+			toast(`Hid ${sec ? sec.name : info.title} for ${when(day)}`, { action: 'Undo', onAction: () => showSchool(day, m.section_id) });
+		}
+		catch (e) { toast(`${info.title}: ${e.message}`, { error: true }); }
+		await loadPlan().catch(() => {});
+		renderView();
+	}
+
+	async function showSchool(day, section)
+	{
+		try { await post('/basil/school-meals/show', { day, section_id: parseInt(section, 10) }); }
+		catch (e) { toast(e.message, { error: true }); }
+		await loadPlan().catch(() => {});
+		renderView();
 	}
 
 	async function mealToggle(id)
@@ -896,7 +937,8 @@
 				const out = [];
 				for (let i = order.length - 1; i >= 0; i--)
 				{
-					const es = entriesOn(day).filter((m) => inSection(m, order[i]));
+					// A school meal is eaten at school: nothing comes home to save
+					const es = entriesOn(day).filter((m) => inSection(m, order[i]) && !m.basil_school);
 					if (es.length && test(order[i], es)) out.push(es);
 				}
 				return out;
@@ -922,6 +964,7 @@
 		'week-today': () => changeWeek(0),
 		'meal-done': (el) => mealToggle(el.dataset.id),
 		'meal-menu': (el) => mealMenu(el.dataset.id),
+		'school-show': (el) => showSchool(el.dataset.day, el.dataset.section),
 		'meal-expand': (el) => { S.ui.openMeal = S.ui.openMeal == el.dataset.id ? null : parseInt(el.dataset.id, 10); renderView(); },
 		'lo-plan': (el) => planLeftover(el),
 		'plan-add': (el) => planAdd(el)

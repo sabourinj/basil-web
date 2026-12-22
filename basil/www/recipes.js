@@ -56,8 +56,9 @@
 	{
 		if (!f) return '';
 		if (f.need_fulfilled == 1) return `<span class="tag green">${icon('check', 'tiny')}Ready to cook</span>`;
-		if (f.need_fulfilled_with_shopping_list == 1) return `<span class="tag amber">${icon('cart', 'tiny')}Missing ones on the list</span>`;
 		const n = parseInt(f.missing_products_count, 10) || 0;
+		// What's missing is already on the shopping list
+		if (f.need_fulfilled_with_shopping_list == 1) return `<span class="tag amber">${icon('cart', 'tiny')}${n ? `Missing ${n}, on your list` : 'Missing items on your list'}</span>`;
 		return `<span class="tag red">${n ? `Missing ${n}` : 'Missing some'}</span>`;
 	}
 
