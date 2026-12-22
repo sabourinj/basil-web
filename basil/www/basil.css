@@ -3774,11 +3774,23 @@ body.auditing .tabbar {
 	margin: 4px 0 12px;
 }
 
-.dlg.plan-add .plan-kinds .chip {
-	flex: 1;
-	justify-content: center;
-	padding: 0 8px;
+.dlg.plan-add .plan-kinds {
 	gap: 6px;
+}
+
+.dlg.plan-add .plan-kinds .chip {
+	flex: 1 1 auto;
+	min-width: 0;
+	justify-content: center;
+	padding: 0 6px;
+	gap: 5px;
+}
+
+/* Four kinds on a phone: words alone */
+@media (max-width: 420px) {
+	.dlg.plan-add .plan-kinds .chip svg {
+		display: none;
+	}
 }
 
 .dlg.plan-add .plan-search {

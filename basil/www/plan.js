@@ -810,8 +810,9 @@
 	// ---------------------------------------------------------------- adding to the plan
 
 	// A recipe, a product (linked, so it shows its picture and whether it's in stock) or a note, as Grocy
-	// could. From an empty meal's chip it goes in that meal; from the + button the meal is picked after.
-	const KINDS = [['recipe', 'Recipe', 'book'], ['product', 'Product', 'box'], ['note', 'Note', 'note']];
+	// could, or leftovers in stock (planned as a note, as the leftovers card does). From an empty meal's
+	// chip it goes in that meal; from the + button the meal is picked after.
+	const KINDS = [['recipe', 'Recipe', 'book'], ['product', 'Product', 'box'], ['leftover', 'Leftovers', 'takeout'], ['note', 'Note', 'note']];
 	const planRecipes = () => S.data.recipes.filter((r) => !r.type || r.type === 'normal').sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
 	function productChoices(q)
@@ -826,9 +827,12 @@
 
 	function addDialog(slot)
 	{
-		const st = { kind: S.ui.planAddKind || 'recipe', q: '', id: null, n: 1, note: '' };
-		const where = slot ? periodLabel(slot.day + '|' + (slot.section || '')) : '';
 		const stockOn = B.flag('STOCK');
+		const kinds = KINDS.filter(([k]) => k !== 'leftover' || stockOn);
+		const st = { kind: kinds.some(([k]) => k === S.ui.planAddKind) ? S.ui.planAddKind : 'recipe', q: '', id: null, n: 1, note: '' };
+		const where = slot ? periodLabel(slot.day + '|' + (slot.section || '')) : '';
+		// Leftovers still good on the day they'd be eaten (today when the meal is picked after)
+		const leftovers = () => leftoversFor(slot ? slot.day : iso(today())).filter((r) => B.matchesQuery(r, st.q));
 		const pickedP = () => S.data.productsById.get(String(st.id));
 		const pickedR = () => S.data.recipes.find((r) => r.id == st.id);
 
@@ -846,6 +850,12 @@
 					return `<button class="dlg-item ${st.id == r.id ? 'on' : ''}" data-pick="${r.id}">${recipeThumb(r, 'sm')}<span><b>${esc(r.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 				}).join('');
 			}
+			if (st.kind === 'leftover')
+			{
+				const list = leftovers();
+				if (!list.length) return `<p class="faint plan-none">${st.q ? 'No leftovers match' : 'No leftovers in stock'}</p>`;
+				return list.map((r) => `<button class="dlg-item ${st.id == r.p.id ? 'on' : ''}" data-pick="${r.p.id}">${thumb(r.p, 104, 'sm')}<span><b>${esc(r.p.name)}</b><small>${esc(goodText(r))}</small></span></button>`).join('');
+			}
 			const list = productChoices(st.q);
 			if (!list.length) return `<p class="faint plan-none">No product matches</p>`;
 			return list.map((r) => `<button class="dlg-item ${st.id == r.p.id ? 'on' : ''} ${stockOn && !(r.amount > 0) ? 'dim' : ''}" data-pick="${r.p.id}">${thumb(r.p, 104, 'sm')}<span><b>${esc(r.p.name)}</b>${stockOn ? `<small>${r.amount > 0 ? esc(amountText(r.amount, r.p.qu_id_stock)) + ' in stock' : 'Out of stock'}</small>` : ''}</span></button>`).join('');
@@ -853,7 +863,7 @@
 
 		const amountHtml = () =>
 		{
-			if (st.kind === 'note' || !st.id) return '';
+			if (st.kind === 'note' || st.kind === 'leftover' || !st.id) return '';
 			const unit = st.kind === 'recipe' ? (st.n === 1 ? 'serving' : 'servings') : quName(pickedP() && pickedP().qu_id_stock, st.n);
 			return `<div class="plan-amount"><b>${esc(st.kind === 'recipe' ? (pickedR() || {}).name : (pickedP() || {}).name)}</b>
 				<button class="round" data-n="-1" ${st.n > (st.kind === 'recipe' ? 1 : 0.25) ? '' : 'disabled'} aria-label="Less">${icon('minus')}</button>
@@ -864,14 +874,14 @@
 
 		const paneHtml = () => (st.kind === 'note'
 			? `<div class="field"><label>Note</label><textarea data-note rows="3" maxlength="500" placeholder="Eat out, leftovers, pizza night…">${esc(st.note)}</textarea></div>`
-			: `<label class="search plan-search">${icon('search')}<input data-q autocomplete="off" placeholder="${st.kind === 'recipe' ? 'Search recipes' : 'Search products'}" value="${esc(st.q)}"></label>
+			: `<label class="search plan-search">${icon('search')}<input data-q autocomplete="off" placeholder="${st.kind === 'recipe' ? 'Search recipes' : st.kind === 'leftover' ? 'Search leftovers' : 'Search products'}" value="${esc(st.q)}"></label>
 				<div class="dlg-list plan-pick" data-list>${listHtml()}</div><div data-amount-box>${amountHtml()}</div>`);
 
 		const valid = () => (st.kind === 'note' ? !!st.note.trim() : !!st.id && st.n > 0);
 
 		return dialog(`
 			<h3>${esc(where ? 'Add to ' + where : 'Add to the meal plan')}</h3>
-			<div class="chips plan-kinds">${KINDS.map(([k, label, ic]) => `<button class="chip" data-kind="${k}">${icon(ic)}${label}</button>`).join('')}</div>
+			<div class="chips plan-kinds">${kinds.map(([k, label, ic]) => `<button class="chip" data-kind="${k}">${icon(ic)}${label}</button>`).join('')}</div>
 			<div data-pane></div>
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">${slot ? 'Plan it' : 'Next'}</button></div>`, (box) =>
 		{
@@ -932,6 +942,7 @@
 		{
 			if (r !== 'ok' || !valid()) return null;
 			if (st.kind === 'note') return { kind: 'note', title: st.note.trim() };
+			if (st.kind === 'leftover') { const p = pickedP(); return p && { kind: 'note', title: p.name }; }
 			if (st.kind === 'recipe') { const rec = pickedR(); return rec && { kind: 'recipe', id: rec.id, n: st.n, title: rec.name }; }
 			const p = pickedP();
 			return p && { kind: 'product', id: p.id, n: st.n, qu: p.qu_id_stock, title: p.name };
