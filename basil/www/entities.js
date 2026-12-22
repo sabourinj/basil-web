@@ -1388,9 +1388,13 @@
 	const canLog = (e) => !B.can || B.can(`entity:${e.id}`, 'edit');
 
 	// Who a tap logs for: the last one picked on this field, else the signed-in user. On a wall tablet
-	// everyone shares one sign-in, so it's picked rather than taken from who's signed in.
+	// everyone shares one sign-in, so it's picked rather than taken from who's signed in. Only someone who
+	// manages the list picks (Basil Server 0.8.11 says with log.manage); anyone else logs for themselves.
+	const logsForOthers = (log) => log.manage !== false;
+	const ownsEntry = (log, x) => logsForOthers(log) || (log.me != null && x.user_id == log.me);
 	function logWho(f, log)
 	{
+		if (!logsForOthers(log)) return log.me;
 		const saved = localStorage.getItem(logWhoKey(f));
 		const ids = (log.people || []).map((p) => String(p.id));
 		if (saved && ids.includes(saved)) return parseInt(saved, 10);
@@ -1418,7 +1422,8 @@
 			<div class="log-top"><div class="log-total"><b>${esc(nf.format(parseFloat(v) || 0))}</b>${lg.unit ? `<span>${esc(lg.unit)}</span>` : ''}</div>
 				${log ? `<button type="button" class="btn log-hist" data-log-history="${f.id}">${icon('clock')}History${week.length ? ` · ${esc(amountText(sumOf(week), lg))} this week` : ''}</button>` : ''}</div>
 			${!log ? '<p class="faint" style="margin:4px 0 0">Loading the log…</p>' : !canLog(e) ? '' : `
-			<div class="chips log-who" role="group" aria-label="Who">${log.people.map((p) => `<button type="button" class="chip ${p.id == who ? 'on' : ''}" data-log-who="${f.id}" data-v="${p.id}" aria-pressed="${p.id == who}">${esc(p.name)}</button>`).join('')}</div>
+			${logsForOthers(log) ? `<div class="chips log-who" role="group" aria-label="Who">${log.people.map((p) => `<button type="button" class="chip ${p.id == who ? 'on' : ''}" data-log-who="${f.id}" data-v="${p.id}" aria-pressed="${p.id == who}">${esc(p.name)}</button>`).join('')}</div>`
+				: `<p class="faint log-as">Logging as ${esc(personName(log, who))}</p>`}
 			<div class="code-row log-add"><input type="number" step="${f.type === 'number-integral' ? '1' : 'any'}" inputmode="decimal" data-log-amount="${esc(f.name)}" value="${esc(amount)}" aria-label="How much">
 				${lg.unit ? `<span class="muted">${esc(lg.unit)}</span>` : ''}
 				<button type="button" class="btn primary" data-log-add="${f.id}">${icon('plus')}Log</button></div>`}</div>`;
@@ -1489,7 +1494,7 @@
 			mine.forEach((x) => by.set(x.user_id, (by.get(x.user_id) || 0) + x.amount));
 			return `<div class="chips" style="margin-bottom:10px">${[...by].map(([id, n]) => `<span class="chip">${esc(personName(st.log, id))} · ${esc(amountText(n, lg))}</span>`).join('')}</div>
 				<div class="log-list">${mine.map((x) => `<div class="log-entry"><div><b>${esc(personName(st.log, x.user_id))}</b> · ${esc(amountText(x.amount, lg))}<small>${esc(whenText(x.at))}${x.note && x.user_id != null ? ' · ' + esc(x.note) : ''}</small></div>
-					${canLog(e) ? `<button type="button" class="icon-btn" data-log-del="${x.id}" title="Delete" aria-label="Delete">${icon('trash')}</button>` : ''}</div>`).join('')}</div>`;
+					${canLog(e) && ownsEntry(st.log, x) ? `<button type="button" class="icon-btn" data-log-del="${x.id}" title="Delete" aria-label="Delete">${icon('trash')}</button>` : ''}</div>`).join('')}</div>`;
 		};
 		dialog(`<h3>${esc(f.caption || f.name)}</h3><div data-rows>${rows()}</div><div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, (box) =>
 		{

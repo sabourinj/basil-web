@@ -5793,6 +5793,11 @@ a.dlg-item {
 	margin: 10px 0 8px;
 }
 
+.log-field .log-as {
+	margin: 10px 0 8px;
+	font-size: 14px;
+}
+
 .log-field .log-add input {
 	flex: 0 0 96px;
 	width: 96px;

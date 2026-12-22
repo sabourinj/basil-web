@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.66
+
+- On a **Log field**, only someone who **manages** the list picks who an entry is for (Basil Server 0.8.11). Anyone else logs as themselves, shown as "Logging as Sam", and History offers Delete only on their own entries.
+
 ## 0.5.65
 
 - **Cooking mode.** A recipe with instructions has a **Cooking mode** button: the recipe fills the screen, one step at a time in large type, with Step 3 of 7 and a green progress bar. Swipe left and right, or use the arrow buttons, the arrow keys or the space bar. **Ingredients** (or the I key) slides up the ingredients with their amounts, to tick off as you go. The screen stays awake while it's open. The last page says enjoy, with a button to take the ingredients out of stock. Close it with ✕ or Esc.
