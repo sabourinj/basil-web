@@ -123,7 +123,7 @@
 		out.grocy = `
 			<div class="section-label">Server</div>
 			${row({ icon: 'db', label: C.basilServer ? 'Basil Server' : STANDALONE ? (C.serverUrl || 'This server’s Grocy') : PROXIED || LOGIN ? 'Grocy add-on' : 'This Grocy', sub: `User: ${C.userName || '?'}${STANDALONE && C.apiKey ? ' | API key: ••••' + C.apiKey.slice(-4) : ''}` })}
-			${C.basilServer && C.isAdmin && adminAddress() ? row({ act: 'open-admin', icon: 'settings', label: 'Server admin page', sub: 'Users, API keys, AI, product lookup, the school menu and more, in a new tab' }) : ''}
+			${C.basilServer && C.isAdmin && adminAddress() ? row({ act: 'open-admin', icon: 'settings', label: 'Server admin page', sub: 'Accounts, API keys, AI, product lookup, the school menu and more, in a new tab' }) : ''}
 			${C.basilServer && !C.actingBy ? row({ act: 'connect-phone', icon: 'qr', label: 'Connect a phone', sub: 'A QR code that signs the Basil app in as you' }) : ''}
 			${C.basilServer && !C.actingBy ? row({ act: 'my-keys', icon: 'key', label: 'Your API keys', sub: 'The phones and apps signed in as you' }) : ''}
 			${canActAs() ? row({ act: C.actingBy ? 'act-stop' : 'act-as', icon: 'swap', label: C.actingBy ? 'Stop acting as ' + (C.userName || 'this user') : 'Act as…', sub: C.actingBy ? 'Back to ' + (C.actingBy.display_name || C.actingBy.username) : 'Use Basil as another user, with their access, until you stop' }) : ''}
