@@ -59,7 +59,7 @@
 						<div class="cook-n">${icon('check')}</div>
 						<p>Enjoy your ${esc(r.name)}!</p>
 						<div class="cook-end">
-							${ingredients.length && B.flag('STOCK') ? `<button class="btn primary" data-k="consume">${icon('dining')}Take the ingredients out of stock</button>` : ''}
+							${ingredients.length && B.flag('STOCK') && B.can('recipes', 'edit') ? `<button class="btn primary" data-k="consume">${icon('dining')}Take the ingredients out of stock</button>` : ''}
 							<button class="btn" data-k="close">Close</button>
 							<button class="btn ghost" data-k="first">Back to step 1</button>
 						</div>

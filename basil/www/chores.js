@@ -24,8 +24,9 @@
 		const [current, defs] = await Promise.all([get('/chores'), get('/objects/chores')]);
 		S.data.chores = current;
 		S.data.choreDefs = defs;
-		// Listing users needs Grocy's user admin permission; without it, assignment shows names Grocy sends with each chore
-		if (S.data.users === null) S.data.users = await get('/users').catch(() => []);
+		// Listing users needs Grocy's user admin permission (and Basil Server's admin before 0.8.24); without
+		// it, assignment shows names Grocy sends with each chore. A refusal isn't kept, so the next load asks again
+		if (S.data.users === null) S.data.users = await get('/users').catch(() => null);
 		if (C.userId == null) C.userId = await get('/user').then((u) => (Array.isArray(u) ? u[0] : u).id).catch(() => null);
 	}
 	B.loaders.push(() => (flag('CHORES') ? loadChores().catch(() => {}) : Promise.resolve()));

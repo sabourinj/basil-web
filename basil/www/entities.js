@@ -43,8 +43,9 @@
 	S.data.users = S.data.users || null;
 	async function loadPeople()
 	{
-		if (S.data.users === null) S.data.users = await get('/users').catch(() => []);
-		return S.data.users;
+		// A refusal isn't kept, so the next load asks again
+		if (S.data.users === null) S.data.users = await get('/users').catch(() => null);
+		return S.data.users || [];
 	}
 	const userName = (u) => (B.userName ? B.userName(u) : String(u.first_name || '').trim() || u.display_name || u.username || '');
 	// A field's choices, each a value as saved and how it reads
@@ -704,7 +705,7 @@
 		// A redraw while typing (Sync finishing) keeps the search box focused where it was
 		const typing = document.activeElement && document.activeElement.id === 'entity-q' ? document.activeElement.selectionStart : null;
 		v.innerHTML = `
-			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="Report" aria-label="Report">${icon('journal')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
+			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="History" aria-label="History">${icon('clock')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${S.ui.entityQ ? '' : 'hidden'}>${icon('x')}</button></label>` : ''}
 			<div class="entity-bar">
@@ -1595,7 +1596,7 @@
 		});
 	}
 
-	// The list's Report: each log field added up by person and by item, for this week, month or year,
+	// The list's History: each log field added up by person and by item, for this week, month or year,
 	// or all time
 	async function logReport(entityId)
 	{
@@ -1963,7 +1964,7 @@
 			<div class="chips" data-types>${typesOffered().map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 			<p class="faint" data-people-hint hidden style="margin:0 0 10px"></p>
 			<div data-log-opts ${st.type === 'log' ? '' : 'hidden'}>
-				<p class="faint" style="margin:0 0 10px">Each time is logged with who and when, like minutes read or a tool used, and the field shows the total. The list’s Report adds them up by person.</p>
+				<p class="faint" style="margin:0 0 10px">Each time is logged with who and when, like minutes read or a tool used, and the field shows the total. The list’s History adds them up by person.</p>
 				<div class="field-grid"><div class="field"><label>Counts</label><input data-unit maxlength="24" placeholder="minutes" value="${esc(st.unit)}"></div>
 				<div class="field"><label>Each tap adds</label><input data-step type="number" min="0" step="any" inputmode="decimal" value="${esc(st.step)}"></div></div>
 			</div>

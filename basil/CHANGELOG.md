@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.79
+
+- **Settings shows only what you can change.** On Basil Server, Locations, Product groups, Quantity units, Unit conversions and Stores show to people with Manage on Stock. Shopping lists show to people with Manage on the shopping list, and the meals of a day to people with Manage on the meal plan. Custom entities lists only the ones you manage, and Add custom entity shows only to admins. A module you can't see has no settings at all. Before, these rows were there for everyone, and adding or changing one was refused by the server.
+- **Other setup and day-to-day buttons follow your access too.** A product's unit conversions need Manage on Stock. Do not buy and Add photo on a scan result, a recipe's amount checks, saving a meal idea as a recipe, and cooking mode's Take the ingredients out of stock each need Edit on their module. Each is hidden from someone who can't use it.
+- **Refresh reads your access again.** The Refresh button re-reads what you may do in each module, so a change an admin makes on Basil Server shows without signing in again, and reads the household's people again (sabourinj/Basil#12).
+- **People fields and chore assignees fill in for everyone** with Basil Server 0.8.24, which lists the household's people to users who aren't admins. A refused list is no longer kept as "nobody" until the page reloads (sabourinj/Basil#13).
+- **A list's Report is now History**, with a clock in the top bar, the same name and place as in the Android app.
+- **Produce without barcodes works without Manage on Stock.** When there's no Fresh Produce group to put a new produce product in, it goes in no group instead of asking the server to make one.
+
 ## 0.5.78
 
 - **Settings' Server admin page row says Accounts**, as the admin page now calls its Users card (Basil Server 0.8.21).
