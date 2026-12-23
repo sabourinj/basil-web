@@ -1845,6 +1845,8 @@
 		C.schoolMeals = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('school_meals'));
 		// Recipes' instructions as steps (/basil/recipes/{id}/steps), and meal ideas saved as recipes (POST /basil/recipes)
 		C.recipeSteps = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_steps'));
+		// Ingredient amounts that look like the wrong unit (2 eggs kept as 2 packs), asked about on a recipe
+		C.recipeChecks = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_amount_checks'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
 		// A chore paused for a stretch of days: chores.paused_from and paused_until (chores.js)

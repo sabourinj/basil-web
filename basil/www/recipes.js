@@ -19,9 +19,19 @@
 
 	async function loadRecipes()
 	{
-		const [list, fulfillment] = await Promise.all([get('/objects/recipes'), get('/recipes/fulfillment').catch(() => [])]);
+		const [list, fulfillment, checks] = await Promise.all([get('/objects/recipes'), get('/recipes/fulfillment').catch(() => []), loadChecks()]);
 		S.data.recipes = list;
 		S.data.fulfillment = fulfillment;
+		S.data.amountChecks = checks;
+	}
+
+	// Ingredient amounts that look like the wrong unit, every recipe's (Basil Server's amount check): 2 eggs kept
+	// as 2 packs of eggs, or 6 bags of nuggets, which servings then multiply
+	const loadChecks = (id) => (C.recipeChecks ? get(`/basil/recipes/amount-checks${id ? `?recipe_id=${id}` : ''}`).then((x) => x.checks || []).catch(() => []) : Promise.resolve([]));
+	const checksOf = (id) => (S.data.amountChecks || []).filter((c) => c.recipe_id == id);
+	function setChecks(id, checks)
+	{
+		S.data.amountChecks = (S.data.amountChecks || []).filter((c) => c.recipe_id != id).concat(checks);
 	}
 	B.loaders.push(() => (S.route === 'recipes' ? loadRecipes() : Promise.resolve()));
 
@@ -149,7 +159,7 @@
 				<div class="body">
 					<div class="title">${esc(r.name)}</div>
 					<div class="meta">${esc(servingsText(parseFloat(r.desired_servings || r.base_servings) || 1))}</div>
-					${readyTag(fulfilOf(r.id))}
+					${readyTag(fulfilOf(r.id))}${checksOf(r.id).length ? `<span class="tag amber">${icon('alert', 'tiny')}Check amounts</span>` : ''}
 				</div>
 			</button>`).join('')}</div>`
 			: recipes().length ? `<div class="empty">${icon('search')}<div>No recipes match.</div></div>`
@@ -175,8 +185,9 @@
 	{
 		try
 		{
-			const [resolved, steps] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadConversions()]);
+			const [resolved, steps, checks] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadChecks(id), loadConversions()]);
 			if (!sheet.isConnected) return;
+			setChecks(id, checks);
 			const r = recipeOf(id);
 			ingredientNames.set(String(id), resolved.map((x) => (S.data.productsById.get(String(x.product_id)) || {}).name || x.product_name || ''));
 			sheet.innerHTML = recipeHtml(r, resolved, steps);
@@ -200,9 +211,43 @@
 		};
 	}
 
+	// What the amount check asks about an ingredient, and its fix
+	function checkHtml(c)
+	{
+		const was = `${nf.format(c.amount)} ${quName(c.qu_id, c.amount)}`;
+		const ask = c.kind === 'piece'
+			? `Did you mean ${nf.format(c.amount)} ${quName(c.fix_qu_id, c.amount)}? It reads as ${was}, and servings multiply it.`
+			: `Is ${was} right? Servings multiply it. If it's a count of what's inside, just check some is in stock.`;
+		const fix = c.kind === 'piece' ? `Use ${quName(c.fix_qu_id, 2)}` : 'Just check it\'s in stock';
+		return `
+			<div class="amount-check">
+				<span>${icon('alert', 'tiny')}${esc(ask)}</span>
+				<span class="row">
+					<button class="btn" data-act="recipe-amount" data-id="${c.recipe_pos_id}" data-recipe="${c.recipe_id}" data-do="fix">${esc(fix)}</button>
+					<button class="btn ghost" data-act="recipe-amount" data-id="${c.recipe_pos_id}" data-recipe="${c.recipe_id}" data-do="keep">Keep ${esc(was)}</button>
+				</span>
+			</div>`;
+	}
+
+	async function settleAmount(el)
+	{
+		el.disabled = true;
+		try
+		{
+			const res = await post(`/basil/recipes/amount-checks/${el.dataset.id}`, { action: el.dataset.do });
+			setChecks(el.dataset.recipe, res.checks || []);
+			S.data.fulfillment = await get('/recipes/fulfillment').catch(() => S.data.fulfillment);
+			toast(el.dataset.do === 'fix' ? 'Amount fixed' : 'Kept as it is');
+		}
+		catch (e) { toast(e.message, { error: true }); el.disabled = false; return; }
+		redrawOpen(el.dataset.recipe);
+		if (S.route === 'recipes') drawList();
+	}
+
 	function ingredientRow(x)
 	{
 		const p = S.data.productsById.get(String(x.product_id));
+		const check = checksOf(x.recipe_id).find((c) => c.recipe_pos_id == x.recipe_pos_id);
 		const { name, amount } = ingredientText(x);
 		const stockUnit = p ? p.qu_id_stock : x.qu_id;
 		const okay = x.need_fulfilled == 1;
@@ -214,7 +259,7 @@
 				<span class="mark">${icon(okay ? 'check' : listed ? 'cart' : 'alert', 'tiny')}</span>
 				<span class="what"><b>${esc(name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}<small class="${okay ? '' : listed ? 'amber' : 'red'}">${esc(status)}</small></span>
 				<em>${esc(amount)}</em>
-			</div>`;
+			</div>${check ? checkHtml(check) : ''}`;
 	}
 
 	function recipeHtml(r, resolved, steps)
@@ -676,7 +721,8 @@
 		'recipe-save': (el) => saveRecipe(el.dataset.id),
 		'recipe-delete': (el) => deleteRecipe(el.dataset.id),
 		'recipe-photo': (el) => recipePhoto(el.dataset.id),
-		'ing-edit': (el) => editIngredient(el.dataset.id)
+		'ing-edit': (el) => editIngredient(el.dataset.id),
+		'recipe-amount': (el) => settleAmount(el)
 	});
 	// The product sheet's picture action, for recipe pictures too
 	if (!actions.photo) actions.photo = (el) => viewPhoto(el.dataset.path);

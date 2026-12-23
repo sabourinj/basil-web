@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.77
+
+- **Check amounts on recipes.** An ingredient whose amount looks like the wrong unit has a note under it with a fix. "2 Packs" of eggs asks **Did you mean 2 Pieces?** and offers **Use Pieces**. "6 Bags" of nuggets asks whether that's right and offers **Just check it's in stock**. **Keep** leaves either as it is and stops asking. Servings multiplied these, so 2 eggs for 1 became 8 packs for 4. A recipe with one shows **Check amounts** on its card. Recipes made from meal ideas get counts in the right unit now, so this is mostly for older ones. Needs Basil Server 0.8.20.
+
 ## 0.5.75
 
 - **Pause a chore for a stretch of days**, such as packing school snacks over a holiday break. A chore's sheet has **Pause**: pick from and until, and it isn't due while it's paused, then picks up on its usual schedule afterwards. Its card says **Paused until** the last day; **Change pause** moves the days or takes the pause off. Needs Manage on Chores and Basil Server 0.8.18.
