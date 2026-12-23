@@ -58,6 +58,9 @@
 		const dl = prefs.deviceLocation;
 		const dlRow = dl && !loc(dl) ? { value: 'Item defaults', sub: 'No longer on the server; using item defaults', subCls: 'red' } : { value: dl ? loc(dl).name : 'Item defaults', sub: 'Purchases go here, and consumes take from here first. Best for fixed location devices.' };
 		const out = {};
+		// Basil Server: a module's settings show to those who can see it, its lists (locations, shopping
+		// lists, the meals of a day) to those who can set it up. On grocy everything is allowed
+		const can = (module, level) => B.can(module, level);
 		out.scanning = `
 			<div class="section-label">Scanning</div>
 			${row(Object.assign({ act: 'set-device-loc', icon: 'pin', label: 'Device location' }, dlRow))}
@@ -70,9 +73,9 @@
 				: row({ act: 'set-toggle', id: 'scanOnly', icon: 'scan', label: 'Scan only', sub: 'For a dedicated scanner: just the Scan screen, with no tabs.', toggle: prefs.scanOnly })}`;
 		out.stock = `
 			<div class="section-label">Stock</div>
-			${row({ act: 'set-sort', icon: 'sort', label: 'Sort order', value: SORTS[prefs.sort] || SORTS.smart })}
+			${can('stock', 'view') ? row({ act: 'set-sort', icon: 'sort', label: 'Sort order', value: SORTS[prefs.sort] || SORTS.smart }) : ''}
 			${row({ act: 'theme', icon: S.theme === 'dark' ? 'moon' : 'sun', label: 'Theme', value: B.THEMES[S.themePref].label })}
-			<div class="set-sub">Locations</div>
+			${can('stock', 'manage') ? `<div class="set-sub">Locations</div>
 			${S.data.locations.map((l) => row({ act: 'set-loc', id: l.id, icon: l.is_freezer == 1 ? 'snow' : 'pin', label: l.name, sub: l.is_freezer == 1 ? 'Freezer' : '' })).join('')}
 			${row({ act: 'set-loc', id: '', icon: 'plus', label: 'Add location' })}
 			<div class="set-sub">Product groups</div>
@@ -84,32 +87,35 @@
 			<div class="set-sub">Unit conversions</div>
 			${S.data.conversions.filter((c) => !c.product_id).map((c) => row({ act: 'set-conv', id: c.id, icon: 'swap', label: convText(c), sub: 'Every product' })).join('')}
 			${S.data.conversions.filter((c) => c.product_id).length ? `<p class="faint" style="margin:2px 4px 6px">${S.data.conversions.filter((c) => c.product_id).length} more for single products are in their Edit product.</p>` : ''}
-			${row({ act: 'set-conv', id: '', icon: 'plus', label: 'Add conversion', sub: 'Like 1 pack = 6 cans' })}`;
-		out.shop = `
-			<div class="section-label">Shop</div>
-			${row({ act: 'set-due-soon', icon: 'timer', label: 'Due soon', value: `${C.dueSoonDays} day${C.dueSoonDays == 1 ? '' : 's'}`, sub: 'What Shop, Stock and meal ideas count as due soon. Kept on the server, for every Basil app.' })}
-			${B.flag('SHOPPINGLIST_MULTIPLE_LISTS') || S.data.lists.length > 1 ? `<div class="set-sub">Shopping lists</div>
+			${row({ act: 'set-conv', id: '', icon: 'plus', label: 'Add conversion', sub: 'Like 1 pack = 6 cans' })}` : ''}`;
+		const shopRows = `
+			${can('stock', 'view') || can('shopping_list', 'view') ? row({ act: 'set-due-soon', icon: 'timer', label: 'Due soon', value: `${C.dueSoonDays} day${C.dueSoonDays == 1 ? '' : 's'}`, sub: 'What Shop, Stock and meal ideas count as due soon. Kept on the server, for every Basil app.' }) : ''}
+			${(B.flag('SHOPPINGLIST_MULTIPLE_LISTS') || S.data.lists.length > 1) && can('shopping_list', 'manage') ? `<div class="set-sub">Shopping lists</div>
 			${S.data.lists.map((l) => row({ act: 'set-list', id: l.id, icon: 'cart', label: l.name })).join('')}
 			${row({ act: 'set-list', id: '', icon: 'plus', label: 'Add shopping list' })}` : ''}
-			${B.flag('STOCK_PRICE_TRACKING') ? `<div class="set-sub">Stores</div>
+			${B.flag('STOCK_PRICE_TRACKING') && can('stock', 'manage') ? `<div class="set-sub">Stores</div>
 			${S.data.stores.map((x) => row({ act: 'set-store', id: x.id, icon: 'takeout', label: x.name, sub: B.stripHtml(x.description || '').trim() })).join('')}
 			${row({ act: 'set-store', id: '', icon: 'plus', label: 'Add store', sub: 'Where you buy things; a product can name its usual store' })}` : ''}`;
+		out.shop = shopRows.trim() ? `<div class="section-label">Shop</div>${shopRows}` : '';
 		const choreSoon = parseInt(C.userSettings.chores_due_soon_days || 5, 10);
 		out.chores = `
 			<div class="section-label">Chores</div>
 			${row({ act: 'set-chores-soon', icon: 'timer', label: 'Due soon', value: `${choreSoon} day${choreSoon == 1 ? '' : 's'}`, sub: 'How far ahead Chores shows what’s coming up. Kept on the server, for every Basil app.' })}
 			${row({ act: 'set-chores-view', icon: 'home', label: 'Show chores', value: CHORE_VIEWS[prefs.choresView] || CHORE_VIEWS.when, sub: 'By person needs chores with someone assigned' })}`;
-		const ents = S.data.entities || [];
-		out.entities = `
+		// Only the lists this user can set up, and Add for an admin (any user on grocy)
+		const ents = (S.data.entities || []).filter((e) => can(`entity:${e.id}`, 'manage'));
+		const addEntity = !C.modules || C.isAdmin;
+		out.entities = ents.length || addEntity ? `
 			<div class="section-label">Custom entities</div>
 			${ents.map((e) => row({ act: 'entity-edit', id: e.id, icon: 'note', label: e.caption || e.name, sub: 'Change its name and fields' })).join('')}
-			${row({ act: 'entity-edit', id: '', icon: 'plus', label: 'Add custom entity', sub: 'A list of your own, like warranties or books, with the fields you choose' })}`;
+			${addEntity ? row({ act: 'entity-edit', id: '', icon: 'plus', label: 'Add custom entity', sub: 'A list of your own, like warranties or books, with the fields you choose' }) : ''}` : '';
 		const secs = S.data.sections.filter((s) => s.id != -1);
-		out.plan = `
+		const planManage = can('meal_plan', 'manage');
+		out.plan = !B.flag('RECIPES') || !can('meal_plan', 'view') ? '' : `
 			<div class="section-label">Meal planner</div>
-			${secs.map((s, i) => row({ act: 'set-section', id: s.id, icon: 'utensils', label: s.name || '(no name)', sub: [s.time_info, C.mealSuggest && !B.suggested(s) && 'Not suggested'].filter(Boolean).join(' · '),
+			${!planManage ? '' : secs.map((s, i) => row({ act: 'set-section', id: s.id, icon: 'utensils', label: s.name || '(no name)', sub: [s.time_info, C.mealSuggest && !B.suggested(s) && 'Not suggested'].filter(Boolean).join(' · '),
 				arrows: `<span class="arrows"><i data-act="set-section-move" data-id="${s.id}" data-n="-1" class="${i ? '' : 'off'}">${icon('chevU')}</i><i data-act="set-section-move" data-id="${s.id}" data-n="1" class="${i < secs.length - 1 ? '' : 'off'}">${icon('chevD')}</i></span>` })).join('')}
-			${row({ act: 'set-section', id: '', icon: 'plus', label: 'Add meal' })}
+			${planManage ? row({ act: 'set-section', id: '', icon: 'plus', label: 'Add meal' }) : ''}
 			${row({ act: 'set-plan-days', icon: 'calendar', label: 'Days to show', value: `${prefs.planDays || 3} day${prefs.planDays == 1 ? '' : 's'}`, sub: 'How many days Plan shows at a time' })}`;
 		out.ai = !aiAllowed() ? `
 			<div class="section-label">Intelligence</div>
@@ -143,9 +149,11 @@
 		const keep = sheet.scrollTop;
 		const typing = document.activeElement && document.activeElement.id === 'settings-q' ? document.activeElement.selectionStart : null;
 		const all = sections();
-		const first = firstFor(S.route) || ['scanning'];
+		// A section this user has nothing in (Basil Server's module access) is left out
+		const own = (firstFor(S.route) || []).filter((k) => all[k]);
+		const first = own.length ? own : ['scanning'];
 		const order = ['scanning', 'stock', 'shop', 'plan', 'chores', 'entities', 'ai', 'grocy']
-			.filter((k) => k !== 'chores' || B.flag('CHORES'));
+			.filter((k) => all[k] && (k !== 'chores' || B.flag('CHORES')));
 		const shown = S.ui.settingsAll ? first.concat(order.filter((k) => !first.includes(k))) : first;
 		sheet.innerHTML = `<div class="grab"></div><h2>Settings</h2>
 			<label class="search settings-search">${icon('search')}<input id="settings-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search settings" value="${esc(S.ui.settingsQ || '')}"><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${S.ui.settingsQ ? '' : 'hidden'}>${icon('x')}</button></label>
@@ -175,7 +183,8 @@
 			if (el.classList.contains('set-row'))
 			{
 				const text = [label && label.el.textContent, sub && sub.el.textContent, el.textContent].join(' ').toLowerCase();
-				const hit = words.every((w) => text.includes(w));
+				// A row this user can't use stays hidden (app.js's hideRefused)
+				const hit = !('refused' in el.dataset) && words.every((w) => text.includes(w));
 				el.hidden = !hit;
 				if (hit) { any++; if (label) label.n++; if (sub) sub.n++; }
 				continue;

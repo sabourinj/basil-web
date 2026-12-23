@@ -249,12 +249,13 @@
 			return { id: same.id, newly: false };
 		}
 		let group = S.data.groups.find((g) => /^fresh produce$/i.test(g.name)) || S.data.groups.find((g) => /^produce$/i.test(g.name));
-		if (!group)
+		// Adding a group is setup (Manage on Stock): without it, the product goes in no group
+		if (!group && B.can('stock', 'manage'))
 		{
 			const r = await post('/objects/product_groups', { name: 'Fresh Produce' });
 			group = { id: parseInt(r.created_object_id, 10) };
 		}
-		const id = await B.createProduct({ name, description: `PLU ${code}`, product_group_id: group.id, qu_id: B.unitFor('item') });
+		const id = await B.createProduct(Object.assign({ name, description: `PLU ${code}`, qu_id: B.unitFor('item') }, group ? { product_group_id: group.id } : {}));
 		await post('/objects/product_barcodes', { product_id: id, barcode: code, amount: 1 });
 		emojiPicture(it.emoji).then((blob) => B.setProductPicture(id, blob)).then(() => loadStock()).catch(() => {});
 		return { id, newly: true };

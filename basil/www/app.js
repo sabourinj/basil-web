@@ -131,20 +131,25 @@
 	// What each action that changes something needs: [module, level], or a function of the clicked element
 	const S_EDIT = ['stock', 'edit'], L_EDIT = ['shopping_list', 'edit'], R_EDIT = ['recipes', 'edit'], M_EDIT = ['meal_plan', 'edit'];
 	const C_EDIT = ['chores', 'edit'], C_MANAGE = ['chores', 'manage'];
+	const S_MANAGE = ['stock', 'manage'], L_MANAGE = ['shopping_list', 'manage'], M_MANAGE = ['meal_plan', 'manage'];
 	const NEEDS = {
 		'p-add': S_EDIT, 'p-consume': S_EDIT, 'p-open': S_EDIT, 'p-spoil': S_EDIT, 'p-edit': S_EDIT, 'batch': S_EDIT,
 		'audit': S_EDIT, 'audit-apply': S_EDIT, 'transfer': S_EDIT, 'edit-save': S_EDIT, 'edit-photo': S_EDIT,
-		'edit-conv': S_EDIT, 'edit-delete': ['stock', 'manage'], 'r-undo': S_EDIT, 'r-qty': S_EDIT, 'r-link': S_EDIT,
-		'scan-undo': S_EDIT, 'leftovers': S_EDIT, 'lo-add': S_EDIT,
+		'edit-conv': S_MANAGE, 'edit-barcode': S_EDIT, 'edit-delete': S_MANAGE, 'r-undo': S_EDIT, 'r-qty': S_EDIT, 'r-link': S_EDIT,
+		'scan-undo': S_EDIT, 'leftovers': S_EDIT, 'lo-add': S_EDIT, 'r-block': S_EDIT, 'r-photo': S_EDIT,
 		'p-shop': L_EDIT, 'r-shop': L_EDIT, 'shop-add': L_EDIT, 'shop-add-product': L_EDIT, 'shop-clear': L_EDIT,
 		'shop-del': L_EDIT, 'shop-done': L_EDIT, 'shop-low': L_EDIT, 'shop-notes': L_EDIT, 'add-go': L_EDIT,
 		'add-pick': L_EDIT, 'add-produce': L_EDIT, 'recipe-shop': L_EDIT,
 		'recipe-add': R_EDIT, 'recipe-edit': R_EDIT, 'recipe-save': R_EDIT, 'recipe-photo': R_EDIT, 'ing-edit': R_EDIT,
-		'recipe-cook': R_EDIT, 'recipe-delete': ['recipes', 'manage'],
+		'recipe-cook': R_EDIT, 'recipe-amount': R_EDIT, 'idea-save': R_EDIT, 'recipe-delete': ['recipes', 'manage'],
 		'recipe-plan': M_EDIT, 'meal-done': M_EDIT, 'meal-menu': M_EDIT, 'school-show': M_EDIT, 'lo-plan': M_EDIT, 'make-plan': M_EDIT, 'idea-add': M_EDIT,
 		'idea-confirm': M_EDIT, 'plan-add': M_EDIT,
 		'chore-done': C_EDIT, 'chore-done-at': C_EDIT, 'chore-skip': C_EDIT, 'chore-undo': C_EDIT,
 		'chore-edit': C_MANAGE, 'chore-save': C_MANAGE, 'chore-delete': C_MANAGE, 'chore-pause': C_MANAGE,
+		// Settings' lists are setup: locations, groups, units, conversions and stores are Stock's, shopping
+		// lists the shopping list's, the meals of a day the meal plan's
+		'set-loc': S_MANAGE, 'set-group': S_MANAGE, 'set-qu': S_MANAGE, 'set-conv': S_MANAGE, 'set-store': S_MANAGE,
+		'set-list': L_MANAGE, 'set-section': M_MANAGE, 'set-section-move': M_MANAGE,
 		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
 		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
 		'item-save': (el) => [entityModule(el), 'edit'],
@@ -176,7 +181,8 @@
 		if (!C.modules || !root.querySelectorAll) return;
 		const sel = '[data-act], a[href="#/scan"]';
 		const els = root.matches && root.matches(sel) ? [root, ...root.querySelectorAll(sel)] : root.querySelectorAll(sel);
-		for (const el of els) if (refusal(el)) el.hidden = true;
+		// Marked, so Settings' search doesn't show it again
+		for (const el of els) if (refusal(el)) { el.hidden = true; el.dataset.refused = ''; }
 	}
 	new MutationObserver((changes) =>
 	{
@@ -185,7 +191,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.78';
+	const VERSION = '0.5.79';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1201,6 +1207,10 @@
 		if (btn) btn.classList.add('spin');
 		try
 		{
+			// Refresh tapped: what this user may do in each module, in case an admin changed it
+			// (sabourinj/Basil#12), and the household's people, read again first
+			if (!silent && C.modules) C.modules = await get('/basil/me/modules').catch(() => C.modules);
+			if (!silent) S.data.users = null;
 			const jobs = [loadStock()];
 			if (flag('SHOPPINGLIST')) jobs.push(loadShop());
 			for (const load of B.loaders) jobs.push(load());
