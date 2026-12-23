@@ -102,7 +102,8 @@
 			for (const sec of named())
 			{
 				if (out.length >= limit) break;
-				if (!es.some((m) => m.section_id == sec.id) && !sectionOver(day, sec)) out.push({ day, section: sec });
+				// A meal period that isn't suggested isn't offered to fill
+				if (B.suggested(sec) && !es.some((m) => m.section_id == sec.id) && !sectionOver(day, sec)) out.push({ day, section: sec });
 			}
 		}
 		return out;
@@ -445,7 +446,7 @@
 				if (skip && skip(sec, i)) return;
 				const mine = mineIn(es, sec);
 				if (mine.length) groups.push(group(day, sec, mine));
-				else if (upcoming(day, sec)) open.push(sec);
+				else if (upcoming(day, sec) && B.suggested(sec)) open.push(sec);  // its chip, unless it isn't suggested
 				const h = hiddenOn(day, sec);
 				if (h && daysUntil(day) >= 0) shows.push(showChip(h, sec));
 			});

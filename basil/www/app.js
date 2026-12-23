@@ -25,6 +25,8 @@
 	const B = window.Basil = { views: {}, loaders: [], hooks: {}, pages: [], beforeStart: [] };
 	// A recipe with no ingredients yet: Grocy calls it fulfilled, but there's nothing to have in stock
 	B.noIngredients = (f) => !!f && !f.product_names_comma_separated;
+	// A meal period Plan offers to fill when it's open: one turned off isn't (Basil Server's meal_suggest)
+	B.suggested = (sec) => !sec || sec.suggest == null || sec.suggest === '' || B.truthy(sec.suggest);
 	const on = (evt, fn) => (B.hooks[evt] = B.hooks[evt] || []).push(fn);
 	const emit = (evt, ...a) => (B.hooks[evt] || []).forEach((fn) => { try { fn(...a); } catch (e) { console.error(e); } });
 
@@ -183,7 +185,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.69';
+	const VERSION = '0.5.70';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1821,6 +1823,11 @@
 		C.fieldScan = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_scan'));
 		C.fieldLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_lookup'));
 		C.fieldLog = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_log'));
+		// People fields: a custom field holding one or more of the household's users
+		C.userFields = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('user_fields'));
+		// A meal period can stop being suggested on Plan (meal_suggest); a custom list can turn its labels off (label_switch)
+		C.mealSuggest = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('meal_suggest'));
+		C.labelSwitch = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('label_switch'));
 		// Item labels for custom entities: each item's own code (a sticker or the entity's next number), printed
 		// on a label and scanned to find the item again
 		C.itemLabels = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('item_labels'));

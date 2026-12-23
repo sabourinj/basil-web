@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.70
+
+- **People fields.** A custom list's field can be **People**: pick one or more of the household's people, like an Owner. Cards show their names, search finds them, and the list filters by person. Service accounts aren't offered. Changing an existing field, say an Owner typed as text, into People matches the names already there to people by first name or username; the field's dialog says beforehand which names match no one, and those are cleared. Needs Basil Server 0.8.14.
+- **Tap a recipe in What can I make?** on Plan to open it, as a meal on the plan does. Hold and drag it onto a meal, or use Plan, as before.
+- **Meal periods can stop being suggested.** In Settings, each meal has **Suggest meals**: off, Plan doesn't offer an add chip for it when it's open, and doesn't pick it for Leftovers to eat and What can I make?. For snacks, desserts or the kids' meals, planned now and then; + still adds to them. Needs Basil Server 0.8.14.
+- **A custom list can turn label printing off**: its settings' **Print labels** switch. Off, its items don't offer Print label or Add & print label; codes, stickers and scanning still work. Needs Basil Server 0.8.14.
+
 ## 0.5.69
 
 - **Tap a meal on Plan to open it**: a recipe opens its card, a product its sheet, and a note with instructions shows them. The ⋯ button still has Mark done, Change day or meal and Delete, and a meal with nothing to open (a plain note, a school meal) opens that menu.

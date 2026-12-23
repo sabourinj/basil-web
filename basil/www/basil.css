@@ -5970,7 +5970,8 @@ a.dlg-item {
 	gap: 8px;
 }
 
-/* A meal opens its recipe, product or instructions when tapped */
-.card.meal[data-act="meal-open"] {
+/* A meal opens its recipe, product or instructions when tapped; so does a recipe in What can I make? */
+.card.meal[data-act="meal-open"],
+.shelf .lo.opens {
 	cursor: pointer;
 }

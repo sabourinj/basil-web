@@ -24,12 +24,9 @@
 		const [current, defs] = await Promise.all([get('/chores'), get('/objects/chores')]);
 		S.data.chores = current;
 		S.data.choreDefs = defs;
-		if (S.data.users === null)
-		{
-			// Listing users needs Grocy's user admin permission; without it, assignment shows names Grocy sends with each chore
-			S.data.users = await get('/users').catch(() => []);
-			if (C.userId == null) C.userId = await get('/user').then((u) => (Array.isArray(u) ? u[0] : u).id).catch(() => null);
-		}
+		// Listing users needs Grocy's user admin permission; without it, assignment shows names Grocy sends with each chore
+		if (S.data.users === null) S.data.users = await get('/users').catch(() => []);
+		if (C.userId == null) C.userId = await get('/user').then((u) => (Array.isArray(u) ? u[0] : u).id).catch(() => null);
 	}
 	B.loaders.push(() => (flag('CHORES') ? loadChores().catch(() => {}) : Promise.resolve()));
 
@@ -48,6 +45,7 @@
 		const initial = last[0].toUpperCase();
 		return same.some((o) => String(o.last_name || '').trim().charAt(0).toUpperCase() === initial) ? `${first} ${last}` : `${first} ${initial}.`;
 	}
+	B.userName = userName;  // People fields name them the same way (entities.js)
 	const userById = (id) => (S.data.users || []).find((u) => u.id == id);
 	const soonDays = () => parseInt(C.userSettings.chores_due_soon_days || 5, 10);
 

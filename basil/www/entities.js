@@ -29,8 +29,32 @@
 		{ id: 'image', label: 'Picture' },
 		{ id: 'file', label: 'File' }
 	];
-	const typeLabel = (t) => (t === 'log' ? 'Log' : (TYPES.find((x) => x.id === t) || { label: t }).label);
+	// A People field (Basil Server's "user_fields") holds the ids of one or more of the household's users, "1,3"
+	const PEOPLE = 'user';
+	const isPeople = (f) => f.type === PEOPLE;
+	const typesOffered = () => TYPES.concat(C.userFields ? [{ id: PEOPLE, label: 'People' }] : [], C.fieldLog ? [{ id: 'log', label: 'Log' }] : []);
+	const typeLabel = (t) => (t === 'log' ? 'Log' : t === PEOPLE ? 'People' : (TYPES.find((x) => x.id === t) || { label: t }).label);
 	const presets = (f) => String(f.config || '').split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
+	// Picked from choices: a list's, or the people
+	const picks = (f) => /^preset/.test(f.type) || isPeople(f);
+	const pickedOf = (v) => String(v == null ? '' : v).split(',').map((x) => x.trim()).filter(Boolean);
+
+	// The household's people, shared with chores.js; service accounts aren't among them
+	S.data.users = S.data.users || null;
+	async function loadPeople()
+	{
+		if (S.data.users === null) S.data.users = await get('/users').catch(() => []);
+		return S.data.users;
+	}
+	const userName = (u) => (B.userName ? B.userName(u) : String(u.first_name || '').trim() || u.display_name || u.username || '');
+	// A field's choices, each a value as saved and how it reads
+	const choicesOf = (f) => (isPeople(f) ? (S.data.users || []).map((u) => ({ v: String(u.id), label: userName(u) })) : presets(f).map((x) => ({ v: x, label: x })));
+	function choiceLabel(f, v)
+	{
+		if (!isPeople(f)) return v;
+		const u = (S.data.users || []).find((x) => String(x.id) === String(v));
+		return u ? userName(u) : 'Someone';
+	}
 
 	// ---------------------------------------------------------------- suggestions while typing
 	// A text field whose values repeat (an author, a series) suggests the ones other items already
@@ -182,6 +206,9 @@
 	// off. Only a server with the feature codes_on_cards has the setting, so elsewhere the switch is hidden.
 	const codesOnCards = (e) => !e || e.codes_on_cards == null || B.truthy(e.codes_on_cards);
 	const canHideCodes = () => !!C.codesOnCards;
+	// Whether the list's items print labels (print_labels, Basil Server 9027): on unless turned off
+	const printsLabels = (e) => !e || e.print_labels == null || e.print_labels === '' || B.truthy(e.print_labels);
+	const printable = (e) => labels() && printsLabels(e);
 	// Labels numbered with the entity's prefix are out (an item coded BK-...), so the prefix is fixed,
 	// as Basil Server holds it. With its items not cached, a next number past 1 says so.
 	function prefixIssued(e)
@@ -361,6 +388,7 @@
 			S.data.entityFields.get(f.entity).push(f);
 		}
 		for (const list of S.data.entityFields.values()) list.sort((a, b) => (parseInt(a.sort_number, 10) || 0) - (parseInt(b.sort_number, 10) || 0) || String(a.caption || a.name).localeCompare(b.caption || b.name));
+		if (fields.some(isPeople)) await loadPeople();  // to name them on cards
 		registerPages();
 	}
 
@@ -625,6 +653,7 @@
 			case 'date': return fmtDay(parseDay(v), { year: 'numeric', month: 'short', day: 'numeric' });
 			case 'datetime': return new Date(String(v).replace(' ', 'T')).toLocaleString(C.locale, { dateStyle: 'medium', timeStyle: 'short' });
 			case 'preset-checklist': return String(v).split(',').filter(Boolean).join(', ');
+			case PEOPLE: return pickedOf(v).map((id) => choiceLabel(f, id)).join(', ');
 			case 'link-with-title': try { const j = JSON.parse(v); return j.title || j.link || ''; } catch (e) { return String(v); }
 			case 'file': return fileName(v);
 			case 'image': return '';
@@ -790,7 +819,7 @@
 	// different fields all apply, with the search box; within a list's choices, any of those ticked.
 	// They work on the cached items, so offline too, and this device keeps them for each list.
 
-	const FILTER_TYPES = ['preset-list', 'preset-checklist', 'checkbox', 'date', 'datetime'];
+	const FILTER_TYPES = ['preset-list', 'preset-checklist', PEOPLE, 'checkbox', 'date', 'datetime'];
 	const DATE_PRESETS = [
 		{ id: 'past', label: 'Past' },
 		{ id: 'last30', label: 'Last 30 days' },
@@ -817,7 +846,7 @@
 	}
 	function filterOn(f, v)
 	{
-		if (/^preset/.test(f.type)) return Array.isArray(v) && v.length > 0;
+		if (picks(f)) return Array.isArray(v) && v.length > 0;
 		if (f.type === 'checkbox') return v === 'yes' || v === 'no';
 		return !!v && DATE_PRESETS.some((d) => d.id === v.preset) && (v.preset !== 'range' || !!(v.from || v.to));
 	}
@@ -828,7 +857,8 @@
 		switch (f.type)
 		{
 			case 'preset-list': return v.includes(text);
-			case 'preset-checklist': return text.split(',').map((x) => x.trim()).some((x) => v.includes(x));
+			case 'preset-checklist':
+			case PEOPLE: return pickedOf(text).some((x) => v.includes(x));
 			case 'checkbox': return v === 'yes' ? B.truthy(text) : !B.truthy(text);
 			default:
 			{
@@ -855,7 +885,11 @@
 	// What a filter reads as on its chip
 	function filterText(f, v)
 	{
-		if (/^preset/.test(f.type)) return v.length > 2 ? `${v.slice(0, 2).join(', ')} +${v.length - 2}` : v.join(', ');
+		if (picks(f))
+		{
+			const names = v.map((x) => choiceLabel(f, x));
+			return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+		}
 		if (f.type === 'checkbox') return v === 'yes' ? 'Yes' : 'No';
 		if (v.preset !== 'range') return DATE_PRESETS.find((d) => d.id === v.preset).label;
 		const day = (s) => fmtDay(parseDay(s), { year: 'numeric', month: 'short', day: 'numeric' });
@@ -890,18 +924,20 @@
 		const f = e && fieldsOf(e).find((x) => x.name === fieldName);
 		if (!f || !filterable(f)) return;
 		const old = filtersOf(e)[f.name];
-		const st = /^preset/.test(f.type) ? { picked: Array.isArray(old) ? old.slice() : [] }
+		if (isPeople(f)) await loadPeople();
+		const st = picks(f) ? { picked: Array.isArray(old) ? old.slice() : [] }
 			: f.type === 'checkbox' ? { yn: old === 'yes' || old === 'no' ? old : '' }
 				: { preset: old && old.preset || '', from: old && old.from || '', to: old && old.to || '' };
 		const chip = (attr, value, label, on) => `<button type="button" class="chip ${on ? 'on' : ''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
 		const body = () =>
 		{
-			if (/^preset/.test(f.type))
+			if (picks(f))
 			{
 				// Choices the field no longer offers stay while they're ticked, so they can be unticked
-				const choices = presets(f).concat(st.picked.filter((x) => !presets(f).includes(x)));
-				return `<p class="faint" style="margin:0 0 8px">${f.type === 'preset-checklist' ? 'Items with any of these' : 'Items with one of these'}</p>
-					<div class="chips" data-choices>${choices.map((c) => chip('data-choice', c, c, st.picked.includes(c))).join('')}</div>`;
+				const offered = choicesOf(f);
+				const choices = offered.concat(st.picked.filter((x) => !offered.some((c) => c.v === x)).map((x) => ({ v: x, label: choiceLabel(f, x) })));
+				return `<p class="faint" style="margin:0 0 8px">${f.type === 'preset-list' ? 'Items with one of these' : 'Items with any of these'}</p>
+					<div class="chips" data-choices>${choices.map((c) => chip('data-choice', c.v, c.label, st.picked.includes(c.v))).join('')}</div>`;
 			}
 			if (f.type === 'checkbox') return `<div class="chips">${[['', 'Any'], ['yes', 'Yes'], ['no', 'No']].map(([v, l]) => chip('data-yn', v, l, st.yn === v)).join('')}</div>`;
 			return `<div class="chips">${[{ id: '', label: 'Any' }].concat(DATE_PRESETS).map((d) => chip('data-preset', d.id, d.label, st.preset === d.id)).join('')}</div>
@@ -939,7 +975,7 @@
 		let v = null;
 		if (r === 'apply')
 		{
-			if (/^preset/.test(f.type)) v = st.picked.length ? st.picked : null;
+			if (picks(f)) v = st.picked.length ? st.picked : null;
 			else if (f.type === 'checkbox') v = st.yn || null;
 			else if (st.preset === 'range')
 			{
@@ -976,13 +1012,14 @@
 	// tapping it opens its options as chips. Picking one of a single pick folds it again.
 	function pickField(f, v, st, label)
 	{
-		const many = f.type === 'preset-checklist';
-		const on = many ? String(v || '').split(',').filter(Boolean) : v ? [v] : [];
-		const chosen = presets(f).filter((o) => on.includes(o)).concat(on.filter((o) => !presets(f).includes(o)));
+		const many = f.type !== 'preset-list';
+		const on = many ? pickedOf(v) : v ? [v] : [];
+		const offered = choicesOf(f);
+		const chosen = offered.filter((o) => on.includes(o.v)).map((o) => o.label).concat(on.filter((x) => !offered.some((o) => o.v === x)).map((x) => choiceLabel(f, x)));
 		const open = st.openPick === f.name;
 		return `<div class="field pick-field ${open ? 'open' : ''}"><label>${label}</label>
-			<button type="button" class="pick-sum" data-pick-open="${esc(f.name)}" aria-expanded="${open}"><span class="${chosen.length ? '' : 'faint'}">${chosen.length ? esc(chosen.join(', ')) : 'None'}</span>${icon(open ? 'chevU' : 'chevD')}</button>
-			${open ? `<div class="chips" ${many ? 'data-many' : 'data-one'}="${esc(f.name)}">${presets(f).map((o) => `<button type="button" class="chip ${on.includes(o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}</div>`;
+			<button type="button" class="pick-sum" data-pick-open="${esc(f.name)}" aria-expanded="${open}"><span class="${chosen.length ? '' : 'faint'}">${chosen.length ? esc(chosen.join(', ')) : isPeople(f) ? 'No one' : 'None'}</span>${icon(open ? 'chevU' : 'chevD')}</button>
+			${open ? `<div class="chips" ${many ? 'data-many' : 'data-one'}="${esc(f.name)}">${offered.map((o) => `<button type="button" class="chip ${on.includes(o.v) ? 'on' : ''}" data-v="${esc(o.v)}">${esc(o.label)}</button>`).join('')}</div>` : ''}</div>`;
 	}
 
 	function fieldInput(f, v, st)
@@ -1011,6 +1048,7 @@
 				return `<label class="switch"><input type="checkbox" ${attrs} ${B.truthy(v) ? 'checked' : ''}><span>${label}</span></label>`;
 			case 'preset-list':
 			case 'preset-checklist':
+			case PEOPLE:
 				return pickField(f, v, st, label);
 			case 'link-with-title':
 			{
@@ -1056,7 +1094,7 @@
 		return `<label class="dlg-label">Label</label>
 			<div class="set-row static item-label"><span class="ico">${icon('qr')}</span><span><b class="${st.code ? 'item-code' : ''}">${esc(st.code || 'No code')}</b><small>${esc(sub)}</small></span></div>
 			<div class="chips" style="margin-bottom:14px">
-				${labels() ? `<button type="button" class="chip" data-act="item-print" ${a}>${icon('printer')}Print label</button>` : ''}
+				${printable(e) ? `<button type="button" class="chip" data-act="item-print" ${a}>${icon('printer')}Print label</button>` : ''}
 				<button type="button" class="chip" data-act="item-sticker" ${a}>${icon('barcode')}Use a sticker</button>
 				${!st.code && prefix ? `<button type="button" class="chip" data-act="item-number" ${a}>${icon('plus')}Give it a number</button>` : ''}
 				${st.code ? `<button type="button" class="chip" data-act="item-uncode" ${a}>${icon('x')}Remove code</button>` : ''}
@@ -1130,7 +1168,7 @@
 				</div>
 				${formFields(e).filter((f) => f !== iconField(e)).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
 				${it ? labelSection(e, it, st) : ''}
-				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button>${!it && C.itemLabels && labels() ? `<button type="button" class="btn" data-act="item-save" data-print="1" data-entity="${e.id}" data-id="">${icon('printer')}Add &amp; print label</button>` : ''}<button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
+				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button>${!it && C.itemLabels && printable(e) ? `<button type="button" class="btn" data-act="item-save" data-print="1" data-entity="${e.id}" data-id="">${icon('printer')}Add &amp; print label</button>` : ''}<button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
 			sheet.scrollTop = keep;
 			const el = focused && sheet.querySelector(`[data-uf="${CSS.escape(focused)}"]`);
 			if (el)
@@ -1366,7 +1404,7 @@
 			else if (many)
 			{
 				const n = many.parentNode.dataset.many;
-				const on = st.values[n].split(',').filter(Boolean);
+				const on = pickedOf(st.values[n]);
 				st.values[n] = (on.includes(many.dataset.v) ? on.filter((x) => x !== many.dataset.v) : on.concat(many.dataset.v)).join(',');
 			}
 			else if (pick)
@@ -1718,7 +1756,7 @@
 	{
 		const e = id ? entityOf(id) : null;
 		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '',
-			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1', codes_on_cards: codesOnCards(e),
+			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1', codes_on_cards: codesOnCards(e), print_labels: printsLabels(e),
 			icon: (iconFromClass(e && e.icon_css_class) || {}).id || null, picking: false };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
@@ -1748,6 +1786,7 @@
 					<div class="field"><label>Next number</label><input data-f="code_next" type="number" min="1" step="1" inputmode="numeric" value="${esc(st.code_next)}"></div>
 				</div>
 				<div class="field" style="margin-top:-6px"><small class="${codeHint(st).bad ? 'bad' : 'faint'}" data-code-hint>${esc(codeHint(st).text)}</small></div>
+				${C.labelSwitch ? `<label class="switch"><input type="checkbox" data-f="print_labels" ${st.print_labels ? 'checked' : ''}><span>Print labels<small class="faint" style="display:block;font-weight:400">Off, its items don’t offer Print label. Codes, stickers and scanning still work.</small></span></label>` : ''}
 				${canHideCodes() ? `<label class="switch"><input type="checkbox" data-f="codes_on_cards" ${st.codes_on_cards ? 'checked' : ''}><span>Show codes on cards<small class="faint" style="display:block;font-weight:400">Off, an item’s code shows only when it’s opened. Scanning and search still find it.</small></span></label>` : ''}` : ''}
 				${e ? `<label class="dlg-label">Fields</label>
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
@@ -1824,6 +1863,7 @@
 			body.code_prefix = cleanPrefix(st.code_prefix) || null;
 			if (body.code_prefix) body.code_next = parseInt(st.code_next, 10);
 			if (canHideCodes()) body.codes_on_cards = st.codes_on_cards ? 1 : 0;
+			if (C.labelSwitch) body.print_labels = st.print_labels ? 1 : 0;
 		}
 		try
 		{
@@ -1912,7 +1952,8 @@
 			${B.dlgTitle(f ? 'Change field' : 'Add field', f && 'Delete field')}
 			<div class="field"><label>Name</label><input data-caption maxlength="100" value="${esc(st.caption)}" placeholder="Expires" aria-describedby="field-name-err"><small class="bad" id="field-name-err" data-name-err hidden></small></div>
 			<label class="dlg-label">Kind</label>
-			<div class="chips" data-types>${TYPES.concat(C.fieldLog ? [{ id: 'log', label: 'Log' }] : []).map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
+			<div class="chips" data-types>${typesOffered().map((t) => `<button class="chip ${t.id === st.type ? 'on' : ''}" data-t="${t.id}">${esc(t.label)}</button>`).join('')}</div>
+			<p class="faint" data-people-hint hidden style="margin:0 0 10px"></p>
 			<div data-log-opts ${st.type === 'log' ? '' : 'hidden'}>
 				<p class="faint" style="margin:0 0 10px">Each time is logged with who and when, like minutes read or a tool used, and the field shows the total. The list’s Report adds them up by person.</p>
 				<div class="field-grid"><div class="field"><label>Counts</label><input data-unit maxlength="24" placeholder="minutes" value="${esc(st.unit)}"></div>
@@ -1948,10 +1989,26 @@
 				box.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === t));
 				box.querySelector('[data-opts]').hidden = !/^preset/.test(st.type);
 				box.querySelector('[data-log-opts]').hidden = st.type !== 'log';
+				peopleHint();
 				const lbl = box.querySelector('[data-label-opt]');
 				if (lbl) lbl.hidden = NOT_ON_LABEL.includes(st.type);
 				sync();
 			});
+			// A field changed into People keeps the names that match someone; say beforehand which don't
+			const peopleHint = async () =>
+			{
+				const p = box.querySelector('[data-people-hint]');
+				const into = st.type === PEOPLE && f && !isPeople(f), out = f && isPeople(f) && st.type !== PEOPLE;
+				p.hidden = !into && !out;
+				if (out) p.textContent = 'Each item keeps its people’s names, as text.';
+				if (!into) return;
+				p.textContent = 'Pick one or more of the household’s people. Names already here are matched to them…';
+				const r = await get(`/basil/userfields/${f.id}/as-people`).catch(() => null);
+				if (st.type !== PEOPLE || !r) return;
+				const n = r.unmatched.length;
+				p.textContent = `Names already here are matched to people by first name or username: ${r.kept} ${r.kept === 1 ? 'item keeps' : 'items keep'} someone.`
+					+ (n ? ` ${n > 3 ? `${r.unmatched.slice(0, 3).join(', ')} and ${n - 3} more match` : `${r.unmatched.join(', ')} ${n === 1 ? 'matches' : 'match'}`} no one, and ${n === 1 ? 'is' : 'are'} cleared.` : '');
+			};
 			box.addEventListener('change', (ev) =>
 			{
 				if (ev.target.matches('[data-source]'))
@@ -2047,6 +2104,8 @@
 		}
 		else if (r !== 'saved') return;
 		await loadEntities().catch(() => {});
+		// A field changed into People, or out of it, holds new values: the server converted them
+		if (f && st.type !== f.type && (st.type === PEOPLE || isPeople(f))) await loadItems(e).catch(() => {});
 		const sheet = $('.sheet.open.entity-edit');
 		if (sheet) sheet._draw();
 		if (sameEntity(e)) renderView();

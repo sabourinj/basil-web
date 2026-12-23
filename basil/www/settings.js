@@ -107,7 +107,7 @@
 		const secs = S.data.sections.filter((s) => s.id != -1);
 		out.plan = `
 			<div class="section-label">Meal planner</div>
-			${secs.map((s, i) => row({ act: 'set-section', id: s.id, icon: 'utensils', label: s.name || '(no name)', sub: s.time_info || '',
+			${secs.map((s, i) => row({ act: 'set-section', id: s.id, icon: 'utensils', label: s.name || '(no name)', sub: [s.time_info, C.mealSuggest && !B.suggested(s) && 'Not suggested'].filter(Boolean).join(' · '),
 				arrows: `<span class="arrows"><i data-act="set-section-move" data-id="${s.id}" data-n="-1" class="${i ? '' : 'off'}">${icon('chevU')}</i><i data-act="set-section-move" data-id="${s.id}" data-n="1" class="${i < secs.length - 1 ? '' : 'off'}">${icon('chevD')}</i></span>` })).join('')}
 			${row({ act: 'set-section', id: '', icon: 'plus', label: 'Add meal' })}
 			${row({ act: 'set-plan-days', icon: 'calendar', label: 'Days to show', value: `${prefs.planDays || 3} day${prefs.planDays == 1 ? '' : 's'}`, sub: 'How many days Plan shows at a time' })}`;
@@ -253,14 +253,16 @@
 			${B.dlgTitle(s ? 'Edit meal' : 'Add meal', s && 'Delete meal')}
 			<div class="field"><label>Name</label><input data-name value="${esc(s ? s.name : '')}" maxlength="100" placeholder="Dinner"></div>
 			<div class="field"><label>Time</label><input data-time value="${esc(s ? s.time_info || '' : '')}" placeholder="e.g. 18:00"><small class="faint">Meal ideas and leftovers use it to know when a meal has passed</small></div>
+			${C.mealSuggest ? `<label class="switch"><input type="checkbox" data-suggest ${!s || B.suggested(s) ? 'checked' : ''}><span>Suggest meals<small class="faint" style="display:block;font-weight:400">Off, Plan doesn’t offer to fill it when it’s open, as for snacks or desserts planned now and then. You can still add to it with +.</small></span></label>` : ''}
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
 		{
-			box._vals = () => ({ name: box.querySelector('[data-name]').value.trim(), time: box.querySelector('[data-time]').value.trim() });
+			box._vals = () => ({ name: box.querySelector('[data-name]').value.trim(), time: box.querySelector('[data-time]').value.trim(), suggest: box.querySelector('[data-suggest]') ? box.querySelector('[data-suggest]').checked : null });
 			setTimeout(() => box.querySelector('[data-name]').focus(), 50);
 			S.ui.dlgBox = box;
 		});
 		const v = S.ui.dlgBox._vals();
 		const body = { name: v.name, time_info: v.time || null };
+		if (v.suggest != null) body.suggest = v.suggest ? 1 : 0;
 		if (!s) body.sort_number = (S.data.sections.filter((x) => x.id != -1).length + 1) * 10;
 		await saveRow(r, 'meal_plan_sections', id, body, v.name || (s && s.name), 'Meals planned in it lose their section.');
 	}

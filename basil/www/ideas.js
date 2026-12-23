@@ -55,7 +55,9 @@
 		{
 			const r = recipe(f.recipe_id);
 			const pic = recipeThumb(r, 'lo-pic');
-			return `<div class="lo" data-recipe="${r.id}" title="Drag onto a meal to plan it">${links() ? `<a href="${U('/recipes?recipe=' + r.id)}" title="Open ${esc(r.name)} in Grocy">${pic}</a>` : pic}
+			// Tapped, it opens the recipe, as a meal on the plan does; held, it drags onto a meal
+			const opens = !!B.openRecipe;
+			return `<div class="lo${opens ? ' opens' : ''}" data-recipe="${r.id}" ${opens ? `data-act="recipe-open" data-id="${r.id}"` : ''} title="${opens ? `Open ${esc(r.name)}, or drag it onto a meal to plan it` : 'Drag onto a meal to plan it'}">${links() && !opens ? `<a href="${U('/recipes?recipe=' + r.id)}" title="Open ${esc(r.name)} in Grocy">${pic}</a>` : pic}
 				<div class="lb"><b>${esc(r.name)}</b><small>${f.due_score > 0 ? 'Uses things due soon' : 'All in stock'}</small>
 				<button class="btn" data-act="make-plan" data-id="${r.id}" ${at}>${icon('calendar')}Plan</button></div></div>`;
 		}).join('');
@@ -620,6 +622,7 @@
 
 	Object.assign(actions, {
 		'make-plan': (el) => planCookable(el.dataset.id, el.dataset.day, el.dataset.section),
+		'recipe-open': (el) => B.openRecipe && B.openRecipe(el.dataset.id),
 		'ideas-open': (el) =>
 		{
 			const sec = el.dataset.section ? B.sectionOf(el.dataset.section) : null;
