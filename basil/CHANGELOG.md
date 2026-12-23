@@ -4,6 +4,15 @@
 
 - **Check amounts on recipes.** An ingredient whose amount looks like the wrong unit has a note under it with a fix. "2 Packs" of eggs asks **Did you mean 2 Pieces?** and offers **Use Pieces**. "6 Bags" of nuggets asks whether that's right and offers **Just check it's in stock**. **Keep** leaves either as it is and stops asking. Servings multiplied these, so 2 eggs for 1 became 8 packs for 4. A recipe with one shows **Check amounts** on its card. Recipes made from meal ideas get counts in the right unit now, so this is mostly for older ones. Needs Basil Server 0.8.20.
 
+## 0.5.76
+
+- **Use up from, and Move when opened, sit with the product's location.** A product's sheet has **Use up from** (its default location, or another one) right under Default location, with **Move when opened** beside it, when the household has two or more locations (sabourinj/Basil#1).
+- **"Can't reach the server right now."** When Basil Server or the proxy in front of it can't be reached (a dropped connection, or a 502–504 or Cloudflare 520–530), sign-in, scanning, AI meal ideas through the server and the rest say that, rather than a raw error page or "Gemini HTTP 530" (sabourinj/Basil#3).
+- **A list without fields says who can add them.** Someone without Manage on a custom list sees "Someone who manages it can give it fields" instead of an Add field button that would be refused (sabourinj/Basil#2).
+- **Leftovers already planned stop showing as leftovers to eat**, counting only plans from today on, so a leftover eaten last week shows again when there's more (sabourinj/Basil#4).
+- **A done school meal's kids can't be changed.** Once it's struck through, the kid chips are locked (sabourinj/Basil#7).
+- **Later today stands out a little on Plan**: a light tint and slightly larger pictures and names than the days after it, still well below the meal under way.
+
 ## 0.5.75
 
 - **Pause a chore for a stretch of days**, such as packing school snacks over a holiday break. A chore's sheet has **Pause**: pick from and until, and it isn't due while it's paused, then picks up on its usual schedule afterwards. Its card says **Paused until** the last day; **Change pause** moves the days or takes the pause off. Needs Manage on Chores and Basil Server 0.8.18.

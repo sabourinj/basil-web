@@ -731,7 +731,11 @@
 		const fields = fieldsOf(e);
 		if (!fields.length)
 		{
-			host.innerHTML = `<div class="empty">${icon('note')}<b>No fields yet</b><div>Give ${esc(e.caption || e.name)} the fields each item has, like a name and a date.</div><button type="button" class="btn" data-act="entity-edit" data-id="${e.id}" style="margin-top:12px">${icon('plus')}Add field</button></div>`;
+			// Fields are Manage's to add; anyone else is told who can, as Basil for Android says it
+			const name = esc(e.caption || e.name);
+			host.innerHTML = !B.can || B.can(`entity:${e.id}`, 'manage')
+				? `<div class="empty">${icon('note')}<b>No fields yet</b><div>Give ${name} the fields each item has, like a name and a date.</div><button type="button" class="btn" data-act="entity-edit" data-id="${e.id}" style="margin-top:12px">${icon('plus')}Add field</button></div>`
+				: `<div class="empty">${icon('note')}<b>No fields yet</b><div>Someone who manages ${name} can give it fields, like a name and a date.</div></div>`;
 			return;
 		}
 		const view = viewOf(e);

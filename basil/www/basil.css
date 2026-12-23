@@ -3615,6 +3615,30 @@ body.auditing .tabbar {
 	padding-top: 6px;
 }
 
+/* Later today: what's next, a step above the days after it (a light tint, a little larger), nowhere near
+   the size of the meal under way */
+.pday.soon {
+	background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+	border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.pday.soon .dh b {
+	font-size: 17px;
+	color: var(--accent);
+}
+
+.pday.soon .meal.line .thumb {
+	width: 48px;
+	height: 48px;
+	border-radius: 12px;
+	font-size: 24px;
+}
+
+.pday.soon .meal.line .title {
+	font-size: 16px;
+	font-weight: 600;
+}
+
 .pday.past {
 	opacity: .6;
 }

@@ -31,12 +31,16 @@
 				body: body ? JSON.stringify(body) : undefined
 			});
 			const j = await res.json().catch(() => ({}));
+			// Through Basil Server or the add-on, a proxy's "can't reach it" is the server's, not Gemini's
+			if (!res.ok && !prefs.geminiKey && B.unreachableStatus(res.status)) throw new Error(B.UNREACHABLE);
 			if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${(j.error && j.error.message) || res.statusText}`);
 			return j;
 		}
 		catch (e)
 		{
 			if (e.name === 'AbortError') throw new Error('Gemini took too long to answer.');
+			// No answer at all through Basil Server: the server can't be reached
+			if (e instanceof TypeError && !prefs.geminiKey) throw new Error(B.UNREACHABLE);
 			throw e;
 		}
 		finally { clearTimeout(t); }
