@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.73
+
+- **Cooking mode on a phone shows a slice of the recipe's picture behind its header**, up to the top edge and fading into the page, in place of the small round one by its name. On a wide screen it's still the left third, beside the steps.
+
 ## 0.5.72
 
 - **Dashboards.** A Dashboards page in the menu: pick 7 days, 30 days, 90 days or a year, and see what was Spent, Thrown out, Money thrown out, Used in time, Bought and Used, each with an arrow against the period before, green when it's better and red when it's worse, and charts of them over time. Needs Basil Server 0.8.16.

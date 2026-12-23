@@ -5002,14 +5002,12 @@ html.cooking body {
 	transform: none;
 }
 
-/* The recipe's picture: the left third, beside the steps, where there's room; a small one by the name on a phone */
-.cook-pic,
-.cook-mini {
+/* The recipe's picture: the left third, beside the steps, where there's room; a slice behind the header on a phone */
+.cook-pic {
 	display: none;
 }
 
-.cook-pic img,
-.cook-mini img {
+.cook-pic img {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
@@ -5034,15 +5032,45 @@ html.cooking body {
 	}
 }
 
+/* On a phone, a slice of it behind the header and progress bar, up to the top edge, fading into the page */
 @media not ((min-width: 760px) and (min-aspect-ratio: 1/1)) {
-	.cook.has-pic .cook-mini {
+	.cook.has-pic > * { grid-column: 1; }
+	.cook.has-pic > .cook-top { grid-row: 1; }
+	.cook.has-pic > .cook-bar { grid-row: 2; margin-bottom: 12px; }
+	.cook.has-pic > .cook-view { grid-row: 3; }
+	.cook.has-pic > .cook-nav { grid-row: 4; }
+
+	.cook.has-pic > .cook-top,
+	.cook.has-pic > .cook-bar {
+		position: relative;
+		z-index: 1;
+	}
+
+	.cook.has-pic .cook-top {
+		padding-top: max(20px, env(safe-area-inset-top));
+	}
+
+	.cook.has-pic .cook-pic {
 		display: block;
-		flex: none;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
+		grid-row: 1 / 3;
+		grid-column: 1;
+		position: relative;
 		overflow: hidden;
-		border: 1px solid var(--border);
+		min-height: 0;
+	}
+
+	/* The header sets the slice's height, not the picture */
+	.cook.has-pic .cook-pic > * {
+		position: absolute;
+		inset: 0;
+	}
+
+	/* Darker at the top for the status bar, into the page's colour at the bottom, so the text reads */
+	.cook.has-pic .cook-pic::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(to bottom, rgba(0, 0, 0, .55) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 45%, var(--bg) 100%);
 	}
 }
 
