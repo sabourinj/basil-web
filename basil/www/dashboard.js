@@ -15,6 +15,9 @@
 	const DAYS_KEY = 'basil.dashboardDays';
 	const days = () => { const d = parseInt(localStorage.getItem(DAYS_KEY), 10); return PERIODS.some((p) => p.days === d) ? d : 30; };
 
+	// The server has them, and this user isn't None on the dashboards module (Basil Server 0.8.17)
+	const shown = () => !!C.dashboards && B.can('dashboards', 'view');
+
 	S.data.dashboard = S.data.dashboard || null;  // the last answer, for the period it was asked for
 	let loading = null, failed = null;  // the period being fetched; the one that couldn't be
 
@@ -25,7 +28,7 @@
 		if (n === days()) S.data.dashboard = board;
 	}
 	// Only while it's open: the figures are worked out from the whole stock journal
-	B.loaders.push(() => (C.dashboards && S.route === 'dashboards' ? loadDashboard().catch(() => {}) : Promise.resolve()));
+	B.loaders.push(() => (shown() && S.route === 'dashboards' ? loadDashboard().catch(() => {}) : Promise.resolve()));
 
 	function reload()
 	{
@@ -158,9 +161,9 @@
 
 	// ---------------------------------------------------------------- wiring
 
-	B.pages.push({ id: 'dashboards', label: 'Dashboards', icon: 'chart', sub: 'Spending, waste and your lists over time', on: () => !!C.dashboards, view: renderDashboard });
+	B.pages.push({ id: 'dashboards', label: 'Dashboards', icon: 'chart', sub: 'Spending, waste and your lists over time', on: shown, view: renderDashboard });
 
-	B.on('route', (r) => { if (r === 'dashboards' && S.loaded && C.dashboards && !loading) reload(); });
+	B.on('route', (r) => { if (r === 'dashboards' && S.loaded && shown() && !loading) reload(); });
 
 	Object.assign(actions, {
 		'dash-days': (el) =>

@@ -122,7 +122,7 @@
 	const LEVEL_RANK = { none: 0, view: 1, edit: 2, manage: 3 };
 	const LEVEL_DOING = { view: 'see', edit: 'change', manage: 'set up' };
 	const MODULE_NAMES = { stock: 'Stock', shopping_list: 'the shopping list', recipes: 'Recipes', meal_plan: 'the meal plan',
-		chores: 'Chores', tasks: 'Tasks', calendar: 'the calendar' };
+		chores: 'Chores', tasks: 'Tasks', calendar: 'the calendar', dashboards: 'Dashboards' };
 	const can = (module, level) => !C.modules || LEVEL_RANK[C.modules[module] || 'edit'] >= LEVEL_RANK[level];
 	const FLAG_MODULE = { STOCK: 'stock', SHOPPINGLIST: 'shopping_list', RECIPES: 'recipes', CHORES: 'chores', TASKS: 'tasks',
 		CALENDAR: 'calendar' };
@@ -185,7 +185,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.73';
+	const VERSION = '0.5.74';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device

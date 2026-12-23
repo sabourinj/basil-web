@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.74
+
+- **Dashboards follow the person's access.** An admin can set Dashboards to None for someone on the server's admin page, as with any other module, and the page leaves their menu. Needs Basil Server 0.8.17; on an older server it shows as before.
+
 ## 0.5.73
 
 - **Cooking mode on a phone shows a slice of the recipe's picture behind its header**, up to the top edge and fading into the page, in place of the small round one by its name. On a wide screen it's still the left third, beside the steps.
