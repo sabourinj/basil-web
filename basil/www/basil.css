@@ -5969,3 +5969,8 @@ a.dlg-item {
 	flex-wrap: wrap;
 	gap: 8px;
 }
+
+/* A meal opens its recipe, product or instructions when tapped */
+.card.meal[data-act="meal-open"] {
+	cursor: pointer;
+}

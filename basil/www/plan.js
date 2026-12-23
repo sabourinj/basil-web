@@ -184,8 +184,8 @@
 		const info = entryInfo(m);
 		if (!info) return '';
 		return `
-			<div class="card meal ${cls || ''} ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.school ? 'data-fixed="1"' : ''} ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
-				${lead || ''}${info.path ? `<span data-act="photo" data-path="${esc(info.path)}">${info.th}</span>` : info.th}
+			<div class="card meal ${cls || ''} ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${faded ? 'faded' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from || ''}" ${info.school ? 'data-fixed="1"' : ''} data-act="meal-open" data-id="${m.id}">
+				${lead || ''}${info.path && info.note ? `<span data-act="photo" data-path="${esc(info.path)}">${info.th}</span>` : info.th}
 				${mealBody(m, info)}
 				${mealTail(m, info)}
 			</div>`;
@@ -391,8 +391,8 @@
 		// A school meal is eaten at school: nothing to save
 		const save = !info.school && B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
 		return `
-			<div class="card meal hero ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.school ? 'data-fixed="1"' : ''} ${info.instructions ? `data-act="meal-expand" data-id="${m.id}"` : ''}>
-				${big ? `<div class="hero-pic" data-act="photo" data-path="${esc(info.path)}">${imgTag(big)}</div>` : ''}
+			<div class="card meal hero ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.school ? 'data-fixed="1"' : ''} data-act="meal-open" data-id="${m.id}">
+				${big ? `<div class="hero-pic" ${info.note ? `data-act="photo" data-path="${esc(info.path)}"` : ''}>${imgTag(big)}</div>` : ''}
 				<div class="hero-body">${big ? '' : info.th}<div class="hero-main">${mealBody(m, info)}${save}</div>${mealTail(m, info)}</div>
 			</div>`;
 	}
@@ -664,6 +664,19 @@
 		const dayText = d === 0 ? 'today' : d === 1 ? 'tomorrow' : parseDay(day).toLocaleDateString(C.locale, { weekday: 'long' });
 		return section ? `${dayText} ${(sectionOf(section) || {}).name.toLowerCase()}` : dayText;
 	};
+
+	// Tapping a meal opens what it is: a recipe's card, a product's sheet, a note's instructions. Anything
+	// else, or a recipe or product this user can't open, gets the ⋯ menu.
+	function mealOpen(id)
+	{
+		const m = S.data.mealplan.find((x) => x.id == id);
+		if (!m) return;
+		if (m.type === 'recipe' && B.openRecipe && S.data.recipes.some((x) => x.id == m.recipe_id)) return B.openRecipe(m.recipe_id);
+		if (m.type === 'product' && B.openProduct && B.flag('STOCK') && B.can('stock', 'view') && S.data.productsById.has(String(m.product_id))) return B.openProduct(m.product_id);
+		const info = entryInfo(m);
+		if (info && info.instructions) { S.ui.openMeal = S.ui.openMeal == m.id ? null : m.id; return renderView(); }
+		return mealMenu(id);
+	}
 
 	async function mealMenu(id)
 	{
@@ -1037,6 +1050,7 @@
 		'week-today': () => changeWeek(0),
 		'meal-done': (el) => mealToggle(el.dataset.id),
 		'meal-menu': (el) => mealMenu(el.dataset.id),
+		'meal-open': (el) => mealOpen(el.dataset.id),
 		'school-show': (el) => showSchool(el.dataset.day, el.dataset.section),
 		'school-kid': (el) => schoolKid(el.dataset.id, el.dataset.kid),
 		'meal-expand': (el) => { S.ui.openMeal = S.ui.openMeal == el.dataset.id ? null : parseInt(el.dataset.id, 10); renderView(); },
