@@ -1410,6 +1410,8 @@
 
 	const logWhoKey = (f) => 'basil.logWho.' + f.id;
 	const amountText = (n, lg) => `${nf.format(n)}${lg.unit ? ' ' + lg.unit : ''}`;
+	// The Log button says what a tap logs: Log 20 minutes
+	const logLabel = (amount, lg) => { const n = parseFloat(String(amount).replace(',', '.')); return n ? `Log ${amountText(n, lg)}` : 'Log'; };
 	const personName = (log, id) => (id == null ? 'Before the log' : ((log.people || []).find((p) => p.id == id) || { name: 'Someone' }).name);
 	const startOfWeek = () => { const d = B.today(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return B.iso(d); };
 	const sumOf = (list) => list.reduce((t, x) => t + x.amount, 0);
@@ -1453,8 +1455,7 @@
 			${logsForOthers(log) ? `<div class="chips log-who" role="group" aria-label="Who">${log.people.map((p) => `<button type="button" class="chip ${p.id == who ? 'on' : ''}" data-log-who="${f.id}" data-v="${p.id}" aria-pressed="${p.id == who}">${esc(p.name)}</button>`).join('')}</div>`
 				: `<p class="faint log-as">Logging as ${esc(personName(log, who))}</p>`}
 			<div class="code-row log-add"><input type="number" step="${f.type === 'number-integral' ? '1' : 'any'}" inputmode="decimal" data-log-amount="${esc(f.name)}" value="${esc(amount)}" aria-label="How much">
-				${lg.unit ? `<span class="muted">${esc(lg.unit)}</span>` : ''}
-				<button type="button" class="btn primary" data-log-add="${f.id}">${icon('plus')}Log</button></div>`}</div>`;
+				<button type="button" class="btn primary" data-log-add="${f.id}">${icon('plus')}<span class="log-label">${esc(logLabel(amount, lg))}</span></button></div>`}</div>`;
 	}
 
 	// The item sheet's log buttons: who, Log, History
@@ -1499,6 +1500,9 @@
 		const sheet = t.dataset && t.dataset.logAmount != null && t.closest('.sheet.item-edit');
 		if (!sheet) return;
 		sheet._st.logAmount = Object.assign({}, sheet._st.logAmount, { [t.dataset.logAmount]: t.value });
+		const f = fieldsOf(entityOf(sheet._st.entity)).find((x) => x.name === t.dataset.logAmount);
+		const label = t.closest('.log-add') && t.closest('.log-add').querySelector('.log-label');
+		if (f && label) label.textContent = logLabel(t.value, logOf(f));
 	});
 
 	// The list's cards show the new total

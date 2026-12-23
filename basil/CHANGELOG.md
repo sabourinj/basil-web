@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.69
+
+- On a **Log field**, the button says what a tap logs, like **Log 20 minutes**, using the field's unit, and changes as you change the amount.
+
 ## 0.5.68
 
 - **Pick-from-a-list fields fold up.** On a custom list item, a single or multiple pick field is one row saying what's chosen, like "Fiction" or "Signed, Favorite", or None. Tap it for its options; picking one of a single pick folds it again.
