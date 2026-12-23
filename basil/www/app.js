@@ -185,7 +185,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.70';
+	const VERSION = '0.5.71';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -206,10 +206,11 @@
 		emit('prefs', key, value);
 	}
 
-	// How this user likes lists shown: Stock's sort, Chores' view and My turn filter, and each custom list's
-	// view. Basil Server keeps them (view_prefs) so they follow the person; this browser keeps a copy. On
-	// grocy they stay in this browser, and My turn isn't kept at all
-	const VIEW_KEYS = { sort: 'stock_sort', choresView: 'chores_view', entityViews: 'entities' };
+	// How this user likes lists shown: Stock's sort, Chores' view and My turn filter, each custom list's
+	// view, and Plan's days to show. Basil Server keeps them (view_prefs) so they follow the person; this
+	// browser keeps a copy. On grocy they stay in this browser, and My turn isn't kept at all. A server
+	// that doesn't send plan_days (before 0.8.15) doesn't keep it, so this browser keeps its own
+	const VIEW_KEYS = { sort: 'stock_sort', choresView: 'chores_view', entityViews: 'entities', planDays: 'plan_days' };
 	function saveViews(body)
 	{
 		put('/basil/me/views', body).catch(() => toast('Couldn’t save that on the server'));
@@ -223,7 +224,7 @@
 	{
 		let v = await get('/basil/me/views').catch(() => null);
 		if (!v) return;
-		const empty = !v.stock_sort && !v.chores_view && !v.chores_mine && !Object.keys(v.entities || {}).length;
+		const empty = !v.stock_sort && !v.chores_view && !v.chores_mine && !v.plan_days && !Object.keys(v.entities || {}).length;
 		// The first time this browser meets a user with nothing set, it hands over what it kept itself
 		const mark = C.serverUrl + '|' + C.userId;
 		const synced = readJson(VIEWS_SYNCED_KEY) || [];
@@ -235,10 +236,15 @@
 			if (prefs.entityViews && Object.keys(prefs.entityViews).length) local.entities = prefs.entityViews;
 			if (Object.keys(local).length) v = (await put('/basil/me/views', local).catch(() => null)) || v;
 		}
+		// Days to show came later: the server hands over this browser's the first time it keeps one
+		const keepsDays = 'plan_days' in v;
+		if (keepsDays && v.plan_days == null && !ACT_AS && [1, 5, 7].includes(+prefs.planDays))
+			v = (await put('/basil/me/views', { plan_days: +prefs.planDays }).catch(() => null)) || v;
 		if (!ACT_AS && !synced.includes(mark)) localStorage.setItem(VIEWS_SYNCED_KEY, JSON.stringify(synced.concat(mark).slice(-20)));
 		prefs.sort = v.stock_sort || 'smart';
 		prefs.choresView = v.chores_view === 'person' ? 'person' : 'when';
 		prefs.entityViews = Object.assign({}, v.entities || {});
+		if (keepsDays) prefs.planDays = [1, 3, 5, 7].includes(+v.plan_days) ? +v.plan_days : 3;
 		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 		S.ui.choresMine = !!v.chores_mine;
 	}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.71
+
+- **Plan's Days to show follows you.** On Basil Server 0.8.15 or later it's kept on the server, like Stock's sort and Chores' view, so the same choice shows on every phone and browser you use. The first time, the server takes this browser's choice if it has none of its own.
+
 ## 0.5.70
 
 - **People fields.** A custom list's field can be **People**: pick one or more of the household's people, like an Owner. Cards show their names, search finds them, and the list filters by person. Service accounts aren't offered. Changing an existing field, say an Owner typed as text, into People matches the names already there to people by first name or username; the field's dialog says beforehand which names match no one, and those are cleared. Needs Basil Server 0.8.14.
