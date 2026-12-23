@@ -209,6 +209,8 @@
 	// Whether the list's items print labels (print_labels, Basil Server 9027): on unless turned off
 	const printsLabels = (e) => !e || e.print_labels == null || e.print_labels === '' || B.truthy(e.print_labels);
 	const printable = (e) => labels() && printsLabels(e);
+	// Whether Dashboards shows the list (show_on_dashboard, Basil Server 9028): off unless turned on
+	const onDashboard = (e) => !!e && B.truthy(e.show_on_dashboard);
 	// Labels numbered with the entity's prefix are out (an item coded BK-...), so the prefix is fixed,
 	// as Basil Server holds it. With its items not cached, a next number past 1 says so.
 	function prefixIssued(e)
@@ -1757,7 +1759,7 @@
 		const e = id ? entityOf(id) : null;
 		const st = { caption: e ? e.caption || '' : '', name: e ? e.name : '', description: e ? e.description || '' : '',
 			code_prefix: e ? e.code_prefix || '' : '', code_next: e && e.code_next ? String(e.code_next) : '1', codes_on_cards: codesOnCards(e), print_labels: printsLabels(e),
-			icon: (iconFromClass(e && e.icon_css_class) || {}).id || null, picking: false };
+			show_on_dashboard: onDashboard(e), icon: (iconFromClass(e && e.icon_css_class) || {}).id || null, picking: false };
 		const sheet = openSheet('');
 		sheet.classList.add('entity-edit');
 		st.prefixLocked = prefixIssued(e);
@@ -1788,6 +1790,7 @@
 				<div class="field" style="margin-top:-6px"><small class="${codeHint(st).bad ? 'bad' : 'faint'}" data-code-hint>${esc(codeHint(st).text)}</small></div>
 				${C.labelSwitch ? `<label class="switch"><input type="checkbox" data-f="print_labels" ${st.print_labels ? 'checked' : ''}><span>Print labels<small class="faint" style="display:block;font-weight:400">Off, its items don’t offer Print label. Codes, stickers and scanning still work.</small></span></label>` : ''}
 				${canHideCodes() ? `<label class="switch"><input type="checkbox" data-f="codes_on_cards" ${st.codes_on_cards ? 'checked' : ''}><span>Show codes on cards<small class="faint" style="display:block;font-weight:400">Off, an item’s code shows only when it’s opened. Scanning and search still find it.</small></span></label>` : ''}` : ''}
+				${C.dashboards ? `<label class="switch"><input type="checkbox" data-f="show_on_dashboard" ${st.show_on_dashboard ? 'checked' : ''}><span>Show on Dashboards<small class="faint" style="display:block;font-weight:400">How many were added over a period, its Log fields’ totals by person, and counts by its pick-from-a-list fields.</small></span></label>` : ''}
 				${e ? `<label class="dlg-label">Fields</label>
 				<div class="ingredients edit field-order" data-entity="${e.id}">${fields.map((f) => `
 					<div class="ingredient" data-field="${f.id}">
@@ -1865,6 +1868,7 @@
 			if (canHideCodes()) body.codes_on_cards = st.codes_on_cards ? 1 : 0;
 			if (C.labelSwitch) body.print_labels = st.print_labels ? 1 : 0;
 		}
+		if (C.dashboards) body.show_on_dashboard = st.show_on_dashboard ? 1 : 0;
 		try
 		{
 			if (id) await put(`/objects/userentities/${id}`, body);
