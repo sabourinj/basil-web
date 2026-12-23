@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.77
+
+- **Check amounts on recipes.** An ingredient whose amount looks like the wrong unit has a note under it with a fix. "2 Packs" of eggs asks **Did you mean 2 Pieces?** and offers **Use Pieces**. "6 Bags" of nuggets asks whether that's right and offers **Just check it's in stock**. **Keep** leaves either as it is and stops asking. Servings multiplied these, so 2 eggs for 1 became 8 packs for 4. A recipe with one shows **Check amounts** on its card. Recipes made from meal ideas get counts in the right unit now, so this is mostly for older ones. Needs Basil Server 0.8.20.
+
 ## 0.5.76
 
 - **Use up from, and Move when opened, sit with the product's location.** A product's sheet has **Use up from** (its default location, or another one) right under Default location, with **Move when opened** beside it, when the household has two or more locations (sabourinj/Basil#1).
