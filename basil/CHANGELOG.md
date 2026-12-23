@@ -2,6 +2,8 @@
 
 ## 0.5.69
 
+- **Cooking mode shows the recipe's picture**: the left third of the screen, beside the steps, on a wide screen; a small round one by the recipe's name on a phone.
+- A recipe's buttons say what they do: **Cook step by step** opens cooking mode, and **Use ingredients** (was Cook it) takes the ingredients out of stock.
 - On a **Log field**, the button says what a tap logs, like **Log 20 minutes**, using the field's unit, and changes as you change the amount.
 
 ## 0.5.68

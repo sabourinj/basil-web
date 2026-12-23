@@ -4996,6 +4996,50 @@ html.cooking body {
 	transform: none;
 }
 
+/* The recipe's picture: the left third, beside the steps, where there's room; a small one by the name on a phone */
+.cook-pic,
+.cook-mini {
+	display: none;
+}
+
+.cook-pic img,
+.cook-mini img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+	.cook.has-pic {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+	}
+
+	.cook.has-pic > :not(.cook-pic) {
+		grid-column: 2;
+	}
+
+	.cook.has-pic .cook-pic {
+		display: block;
+		grid-column: 1;
+		grid-row: 1 / -1;
+		overflow: hidden;
+		background: var(--surface);
+	}
+}
+
+@media not ((min-width: 760px) and (min-aspect-ratio: 1/1)) {
+	.cook.has-pic .cook-mini {
+		display: block;
+		flex: none;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		overflow: hidden;
+		border: 1px solid var(--border);
+	}
+}
+
 .cook-top {
 	display: flex;
 	align-items: center;

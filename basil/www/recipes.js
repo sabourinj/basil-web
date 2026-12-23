@@ -237,7 +237,7 @@
 			<div class="sheet-head ${r.picture_file_name || r._emoji ? '' : 'no-pic'}">
 				${r.picture_file_name && !window.BasilMockApi ? `<span data-act="photo" data-path="${esc(picturePath(r, 256))}">${recipeThumb(r, 'lg')}</span>` : r._emoji ? recipeThumb(r, 'lg') : ''}
 				<div class="action-grid">
-					<button class="btn primary" data-act="recipe-cook" data-id="${r.id}" ${resolved.length ? '' : 'disabled'}>${icon('dining')}Cook it</button>
+					<button class="btn primary" data-act="recipe-cook" data-id="${r.id}" ${resolved.length ? '' : 'disabled'}>${icon('dining')}Use ingredients</button>
 					<button class="btn" data-act="recipe-shop" data-id="${r.id}" ${short ? '' : 'disabled'}>${icon('cart')}Missing to list</button>
 					${inPlan ? `<button class="btn" data-act="recipe-plan" data-id="${r.id}">${icon('calendar')}Plan it</button>` : ''}
 					<button class="btn" data-act="recipe-edit" data-id="${r.id}">${icon('pencil')}Edit</button>
@@ -253,7 +253,7 @@
 				: `<div class="card note-card"><b>No ingredients yet</b><div class="muted">Add them with Edit, and Basil checks them against your stock.</div></div>`}
 			${f && parseFloat(f.costs) > 0 ? `<div class="faint" style="margin:8px 4px 0">About ${esc(money(parseFloat(f.costs)))} at last prices</div>` : ''}
 			${steps.length ? `<div class="steps-head"><div class="section-label">Instructions</div>
-				<button class="btn primary" data-act="recipe-cookmode" data-id="${r.id}" title="One step at a time, full screen">${icon('utensils')}Cooking mode</button></div>
+				<button class="btn primary" data-act="recipe-cookmode" data-id="${r.id}" title="Cooking mode: one step at a time, full screen">${icon('utensils')}Cook step by step</button></div>
 				<ol class="card recipe-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`;
 	}
 
@@ -285,7 +285,7 @@
 		const r = recipeOf(id);
 		if (!r) return;
 		const n = parseFloat(r.desired_servings || r.base_servings) || 1;
-		if (!await confirmDialog({ title: `Cook ${r.name}?`, icon: 'dining', ok: 'Cook it', body: `This takes the ingredients for ${servingsText(n)} out of stock.` })) return;
+		if (!await confirmDialog({ title: `Use the ingredients for ${r.name}?`, icon: 'dining', ok: 'Use them', body: `This takes the ingredients for ${servingsText(n)} out of stock, as when you've cooked it.` })) return;
 		try
 		{
 			await post(`/recipes/${id}/consume`);

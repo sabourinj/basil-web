@@ -36,9 +36,15 @@
 		el.setAttribute('aria-label', `Cooking ${r.name}`);
 		const servings = parseFloat(r.desired_servings || r.base_servings) || 1;
 		const last = steps.length;  // the slide after the steps: done
+		// The recipe's picture: the left third beside the steps on a wide screen, a small one by the name on a phone
+		const pic = r.picture_file_name && !window.BasilMockApi
+			? B.imgTag('/files/recipepictures/' + B.b64(r.picture_file_name) + '?force_serve_as=picture&best_fit_width=1000&best_fit_height=1400') : '';
+		if (pic) el.classList.add('has-pic');
 		el.innerHTML = `
+			${pic ? `<div class="cook-pic">${pic}</div>` : ''}
 			<div class="cook-top">
 				<button class="cook-btn" data-k="close" title="Leave cooking mode (Esc)" aria-label="Leave cooking mode">${icon('x')}</button>
+				${pic ? `<span class="cook-mini">${pic}</span>` : ''}
 				<div class="cook-title"><b>${esc(r.name)}</b><span data-k-count aria-live="polite"></span></div>
 				<button class="cook-btn wide" data-k="ings" title="Ingredients (I)" aria-expanded="false">${icon('viewList')}<span>Ingredients</span></button>
 			</div>
@@ -74,6 +80,7 @@
 					: '<p class="muted">This recipe has no ingredients listed.</p>'}
 			</div>`;
 		document.body.append(el);
+		B.hydrateImages(el);
 		root.classList.add('cooking');
 		K = { id, el, i: 0, last, lock: null, full: false };
 
