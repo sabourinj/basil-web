@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.75
+
+- **Pause a chore for a stretch of days**, such as packing school snacks over a holiday break. A chore's sheet has **Pause**: pick from and until, and it isn't due while it's paused, then picks up on its usual schedule afterwards. Its card says **Paused until** the last day; **Change pause** moves the days or takes the pause off. Needs Manage on Chores and Basil Server 0.8.18.
+
 ## 0.5.74
 
 - **Dashboards follow the person's access.** An admin can set Dashboards to None for someone on the server's admin page, as with any other module, and the page leaves their menu. Needs Basil Server 0.8.17; on an older server it shows as before.

@@ -55,6 +55,17 @@
 	const scheduled = (c) => !!c.next_estimated_execution_time && !String(c.next_estimated_execution_time).startsWith(NEVER);
 	const timeText = (d) => d.toLocaleTimeString(C.locale, { hour: 'numeric', minute: '2-digit' });
 
+	// A pause (Basil Server's chore_pause): chores_current gives paused_from and paused_until while it hasn't
+	// ended, and is_paused while it's on. What falls in it is due after it instead.
+	const paused = (c) => !!c && c.is_paused == 1;
+	const pauseDay = (s) => parseDay(s).toLocaleDateString(C.locale, { month: 'short', day: 'numeric' });
+	function pauseText(c)
+	{
+		if (!c || !c.paused_until) return '';
+		if (paused(c)) return `Paused until ${pauseDay(c.paused_until)}`;
+		return `Pausing ${pauseDay(c.paused_from)} to ${pauseDay(c.paused_until)}`;
+	}
+
 	// When a chore is next due, as words and how urgent: red past due, warn today and soon
 	function dueOf(c)
 	{
@@ -229,7 +240,7 @@
 			<div class="chore-row" data-act="chore" data-id="${c.chore_id}" role="button">
 				<button class="check" data-act="chore-done" data-id="${c.chore_id}" aria-label="Done" title="Mark done">${icon('check')}</button>
 				<span class="what"><b>${esc(c.chore_name || (d && d.name) || 'Chore')}</b>${items ? `<small>${esc(items)}</small>` : ''}</span>
-				<span class="tag ${st.cls}">${esc(st.tag)}</span>
+				<span class="tag ${paused(c) ? '' : st.cls}">${paused(c) ? icon('pause', 'tiny') + 'Paused' : esc(st.tag)}</span>
 			</div>`;
 	}
 
@@ -245,7 +256,8 @@
 					<div class="title">${esc(c.chore_name || (d && d.name) || 'Chore')}</div>
 					${items ? `<div class="meta listed">${esc(items)}</div>` : ''}
 					<div class="meta">${esc([scheduleText(d), agoText(c.last_tracked_time)].filter(Boolean).join(' • '))}</div>
-					<span class="tag ${due.level === 'red' ? 'red' : due.level === 'warn' ? 'amber' : ''}">${esc(due.label)}</span>
+					${paused(c) ? `<span class="tag">${icon('pause', 'tiny')}${esc(pauseText(c))}</span>`
+						: `<span class="tag ${due.level === 'red' ? 'red' : due.level === 'warn' ? 'amber' : ''}">${esc(due.label)}</span>`}
 					${turn ? `<span class="tag ${mine(c) ? 'green' : ''}">${icon('user', 'tiny')}${esc(mine(c) ? 'Your turn' : turn + '’s turn')}</span>` : ''}
 				</div>
 			</div>`;
@@ -288,12 +300,14 @@
 			<h2>${esc(d.name || c.chore_name)}</h2>
 			<div class="chips" style="justify-content:center;margin:-4px 0 12px">
 				<span class="tag ${due.level === 'red' ? 'red' : due.level === 'warn' ? 'amber' : ''}">${esc(due.label)}</span>
+				${c.paused_until ? `<span class="tag">${icon('pause', 'tiny')}${esc(pauseText(c))}</span>` : ''}
 				${turn ? `<span class="tag ${mine(c) ? 'green' : ''}">${icon('user', 'tiny')}${esc(mine(c) ? 'Your turn' : turn + '’s turn')}</span>` : ''}
 			</div>
 			<div class="action-grid">
 				<button class="btn primary" data-act="chore-done" data-id="${id}">${icon('check')}Done now</button>
 				<button class="btn" data-act="chore-done-at" data-id="${id}">${icon('editDate')}Done another day</button>
 				${scheduled(c) ? `<button class="btn" data-act="chore-skip" data-id="${id}">${icon('chevR')}Skip this time</button>` : ''}
+				${C.chorePause && scheduled(c) || c.paused_until ? `<button class="btn" data-act="chore-pause" data-id="${id}">${icon('pause')}${c.paused_until ? 'Change pause' : 'Pause'}</button>` : ''}
 				<button class="btn" data-act="chore-edit" data-id="${id}">${icon('pencil')}Edit</button>
 			</div>
 			${d.description ? `<div class="card recipe-steps" style="margin-top:14px">${esc(B.htmlToText(d.description))}</div>` : ''}
@@ -367,6 +381,52 @@
 		const d = defOf(id) || {};
 		// A past day counts at noon unless Grocy only keeps the day
 		await track(id, { at: d.track_date_only == 1 || daysUntil(day) === 0 ? `${day} ${daysUntil(day) === 0 ? new Date().toTimeString().slice(0, 8) : '00:00:00'}` : `${day} 12:00:00` });
+	}
+
+	// A stretch of days it isn't due, such as a school holiday: what falls in it is due on the first day its
+	// schedule has afterwards. Starts today unless a later day is picked; can be changed or taken off.
+	async function pauseChore(id)
+	{
+		const d = defOf(id) || {};
+		const c = currentOf(id) || {};
+		const name = d.name || c.chore_name || 'Chore';
+		const st = { from: c.paused_from || B.iso(today()), until: c.paused_until || '' };
+		const r = await dialog(`
+			${B.dlgTitle(`Pause ${esc(name)}`)}
+			<p>It isn’t due while it’s paused, and picks up on its usual schedule afterwards.</p>
+			<div class="field-grid">
+				<div class="field"><label>From</label><input type="date" data-from value="${esc(st.from)}"></div>
+				<div class="field"><label>Until</label><input type="date" data-until value="${esc(st.until)}" min="${esc(st.from)}"></div>
+			</div>
+			<div class="dlg-btns">
+				${c.paused_until ? '<button class="btn" data-dlg="off">Take off pause</button>' : '<button class="btn" data-dlg="cancel">Cancel</button>'}
+				<button class="btn primary" data-dlg="ok">Pause</button>
+			</div>`, (box) =>
+		{
+			box.addEventListener('input', (ev) =>
+			{
+				if (ev.target.matches('[data-from]')) { st.from = ev.target.value; box.querySelector('[data-until]').min = st.from; }
+				if (ev.target.matches('[data-until]')) st.until = ev.target.value;
+			});
+			setTimeout(() => box.querySelector('[data-until]').focus(), 50);
+		});
+		if (!r) return;
+		let body;
+		if (r === 'off') body = { paused_from: null, paused_until: null };
+		else
+		{
+			if (!st.until) return toast('Pick the last day of the pause.', { error: true });
+			if (daysUntil(st.until) < 0) return toast('That day has already gone by.', { error: true });
+			if (st.from && st.until < st.from) return toast('The pause can’t end before it starts.', { error: true });
+			// From today or earlier is from now
+			body = { paused_from: st.from && daysUntil(st.from) > 0 ? st.from : null, paused_until: st.until };
+		}
+		try { await put(`/objects/chores/${id}`, body); }
+		catch (e) { return toast(e.message, { error: true }); }
+		await loadChores().catch(() => {});
+		const now = currentOf(id);
+		toast(r === 'off' ? `${name} isn’t paused` : `${pauseText(now) || 'Paused'}: ${name}`);
+		redrawAll(id);
 	}
 
 	// ---------------------------------------------------------------- adding and editing
@@ -551,6 +611,7 @@
 		'chore-edit': (el) => { closeSheet(true); openEditor(el.dataset.id); },
 		'chore-save': (el) => saveChore(el.dataset.id),
 		'chore-delete': (el) => deleteChore(el.dataset.id),
+		'chore-pause': (el) => pauseChore(el.dataset.id),
 		'chores-mine': (el) => { B.setChoresMine(!!el.dataset.id); renderView(); },
 		'chores-view': (el) => { setPref('choresView', el.dataset.v); renderView(); }
 	});
