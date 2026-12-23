@@ -278,7 +278,9 @@
 
 	const loading = (text, code) => showResult({ loading: text, code });
 	const now = () => new Date().toLocaleTimeString(C.locale, { hour: '2-digit', minute: '2-digit' });
-	const isServerError = (e) => e instanceof TypeError || (e.status && e.status >= 500);
+	const isServerError = (e) => e instanceof TypeError || !!e.unreachable || (e.status && e.status >= 500);
+	// The server couldn't be reached (no answer, or a proxy answering for it): said plainly, with no code
+	const cantReach = (e) => e instanceof TypeError || !!e.unreachable;
 
 	// ---------------------------------------------------------------- the scan pipeline
 
@@ -353,7 +355,7 @@
 		}
 		catch (e)
 		{
-			if (isServerError(e) && !e.status) return fail('Connection Error: Check your network.', code, { server: true });
+			if (cantReach(e)) return fail(B.UNREACHABLE, code, { server: true });
 			// Not a product's: it may be a custom item's label, before it's looked up as a new product
 			if (await openItemByCode(code)) return;
 			if (m.id !== 'purchase') return fail('Product not found.', code, { unknown: true });
@@ -515,6 +517,7 @@
 		}
 		catch (e)
 		{
+			if (cantReach(e)) return fail(B.UNREACHABLE, r.code, { server: true });
 			return fail(e.status ? `HTTP ${e.status}: Action failed` + (e.message ? `\n(${e.message})` : '') : 'Connection Error: Action failed', r.code, { server: isServerError(e) });
 		}
 		if (dl) r.locNote = `Added to ${dl.name}`;
@@ -562,6 +565,7 @@
 		catch (e)
 		{
 			if (e.status === 400) return fail('No stock found to consume!', r.code);
+			if (cantReach(e)) return fail(B.UNREACHABLE, r.code, { server: true });
 			return fail(e.status ? `HTTP ${e.status}: Action failed` : 'Connection Error: Action failed', r.code, { server: isServerError(e) });
 		}
 		await afterBooking(r);
@@ -802,7 +806,7 @@
 		catch (e)
 		{
 			busy = false;
-			fail('Connection Error: Linking failed' + (e.message ? `\n(${e.message})` : ''), child, { server: isServerError(e) });
+			fail(cantReach(e) ? B.UNREACHABLE : 'Connection Error: Linking failed' + (e.message ? `\n(${e.message})` : ''), child, { server: isServerError(e) });
 		}
 		renderView();
 	}
@@ -861,6 +865,7 @@
 		catch (e)
 		{
 			if (e.status === 405) return fail('Transfer not allowed (Parent Product). Check settings.', code);
+			if (cantReach(e)) return fail(B.UNREACHABLE, code, { server: true });
 			fail(e.status === 400 ? `The server refused the transfer: ${e.message}` : `Transfer failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
 		}
 	}

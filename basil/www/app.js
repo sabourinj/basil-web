@@ -185,7 +185,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.75';
+	const VERSION = '0.5.76';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -257,11 +257,29 @@
 
 	// ---------------------------------------------------------------- API
 
+	// The server can't be reached: no answer at all, or a proxy in front of it answering for it (502-504 from
+	// nginx or Home Assistant, 520-530 from Cloudflare, such as a tunnel's 530 when the server is off). One
+	// plain message for all of them, as Basil for Android has it: no codes and no bodies on screen.
+	const UNREACHABLE = 'Can’t reach the server right now.';
+	const unreachableStatus = (status) => (status >= 502 && status <= 504) || (status >= 520 && status <= 530);
+	// The message in an error's body: Basil's and grocy's error_message, or a problem-details detail or title;
+	// never the raw body
+	const bodyMessage = (json) => (json && typeof json === 'object'
+		? [json.error_message, json.message, json.detail, json.title].find((m) => typeof m === 'string' && m.trim()) : '') || '';
+	const unreachable = (status) => Object.assign(httpError(status, UNREACHABLE), { unreachable: true });
+	async function reach(url, init)
+	{
+		try { return await fetch(url, init); }
+		catch (e) { throw unreachable(0); }
+	}
+	// Whether an error is the server not being reached, by a request here or a bare fetch elsewhere
+	const cantReach = (e) => e instanceof TypeError || !!(e && e.unreachable);
+
 	async function serverApi(method, path, body)
 	{
 		const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
 		Object.assign(headers, authHeaders());
-		const res = await fetch(API + path, {
+		const res = await reach(API + path, {
 			method,
 			credentials: STANDALONE ? 'omit' : 'same-origin',
 			headers,
@@ -275,7 +293,8 @@
 		{
 			if (res.status === 401 && LOGIN) sessionEnded();
 			else if (res.status === 401 && !STANDALONE && !PROXIED) location.href = U('/login');
-			throw httpError(res.status, (json && json.error_message) || res.statusText || 'Request failed');
+			if (unreachableStatus(res.status)) throw unreachable(res.status);
+			throw httpError(res.status, bodyMessage(json) || res.statusText || 'Request failed');
 		}
 		return json;
 	}
@@ -285,11 +304,12 @@
 	{
 		const headers = { 'Content-Type': 'application/octet-stream' };
 		Object.assign(headers, authHeaders());
-		const res = await fetch(API + path, { method, credentials: STANDALONE ? 'omit' : 'same-origin', headers, body });
+		const res = await reach(API + path, { method, credentials: STANDALONE ? 'omit' : 'same-origin', headers, body });
 		if (!res.ok)
 		{
+			if (unreachableStatus(res.status)) throw unreachable(res.status);
 			let msg = res.statusText;
-			try { msg = (await res.json()).error_message || msg; } catch (e) { /* not JSON */ }
+			try { msg = bodyMessage(await res.json()) || msg; } catch (e) { /* not JSON */ }
 			throw httpError(res.status, msg);
 		}
 		return null;
@@ -1792,7 +1812,7 @@
 	});
 
 	Object.assign(B, {
-		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, NEVER, api, get, post, put, del, on, emit,
+		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, NEVER, api, get, post, put, del, on, emit, UNREACHABLE, unreachableStatus,
 		esc, $, b64, nf, byName, debounce, icon, groupIcon, ICONS, brandMark, flutter, hue, imgTag, hydrateImages, thumb, recipeThumb,
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
@@ -1895,7 +1915,7 @@
 	function renderProxyError(e)
 	{
 		document.documentElement.dataset.theme = S.theme;
-		const refused = !(e instanceof TypeError) && /401|unauthor/i.test(e.message);
+		const refused = !cantReach(e) && /401|unauthor/i.test(e.message);
 		$('#app').innerHTML = `
 			<div style="min-height:100vh;display:grid;place-items:center;padding:20px">
 				<div class="card" style="width:min(480px,100%);padding:28px">
@@ -1981,7 +2001,7 @@
 		}
 		catch (e)
 		{
-			return renderSignIn(e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Server URL option."
+			return renderSignIn(cantReach(e) || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Server URL option."
 				: e.message, username);
 		}
 		try { await loadRemoteConfig(); }
@@ -2122,7 +2142,7 @@
 		}
 		catch (e)
 		{
-			renderConnect(e instanceof TypeError
+			renderConnect(cantReach(e)
 				? `Couldn't reach a server at ${C.serverUrl || API}. Check the address, that the server's port is open, and that both use http or both https.`
 				: `The server answered but refused: ${e.message}. Check the API key.`);
 		}
@@ -2175,7 +2195,7 @@
 			{
 				if (e.status === 401) forgetSession();
 				renderSignIn(e.status === 401 ? ''
-					: e instanceof TypeError || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Server URL option." : `The server refused: ${e.message}`);
+					: cantReach(e) || e.status >= 500 ? "Basil can't reach its server. Check that it's running, and the Basil add-on's Server URL option." : `The server refused: ${e.message}`);
 			});
 		}
 		else if (STANDALONE && !((C.serverUrl || C.apiBase) && C.apiKey))

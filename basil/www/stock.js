@@ -598,7 +598,6 @@
 
 	// Grocy's less used product settings, behind More settings in Edit product: [key, label, help]
 	const MORE_SWITCHES = [
-		['move_on_open', 'Move when opened', 'Opening moves it to its consume location'],
 		['treat_opened_as_out_of_stock', 'Opened counts as used up', 'For the low alert, an opened one doesn’t count'],
 		['cumulate_min_stock_amount_with_sub_products', 'Sub-products count toward the low alert', 'For a parent product'],
 		['not_check_stock_fulfillment_for_recipes', 'Don’t check stock for recipes', 'Recipes treat it as always there, like salt'],
@@ -610,6 +609,15 @@
 		['bulk', 'Bulk', 'Shows on Basil Bulk’s touch panel']
 	];
 	const LABEL_TYPES = { 0: 'No label', 1: 'One label', 2: 'A label per unit' };
+
+	// Grocy's consume location, beside the product's own: using it up without picking a location takes from
+	// here first, and Move when opened moves an opened one here. Sent only when changed, like More settings.
+	function useUpFrom(p)
+	{
+		if (!('default_consume_location_id' in p) || S.data.locations.length < 2) return '';
+		return `<div class="field" style="margin-top:10px"><label>Use up from</label><select data-x="default_consume_location_id" data-kind="id"><option value="">Its default location</option>${S.data.locations.map((l) => `<option value="${l.id}" ${l.id == p.default_consume_location_id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>
+			${'move_on_open' in p ? `<label class="switch"><input type="checkbox" data-x="move_on_open" data-kind="bool" ${p.move_on_open == 1 ? 'checked' : ''}><span>Move when opened<small>Opening one moves it to where it’s used up from</small></span></label>` : ''}`;
+	}
 
 	function moreFields(p)
 	{
@@ -627,11 +635,8 @@
 				<div class="set-sub">Unit conversions for ${esc(p.name)}</div>
 				<div data-convs>${convRows(p.id)}</div>
 				<button type="button" class="chip" data-act="edit-conv" data-product="${p.id}">${icon('plus')}Add conversion</button>
-				<label class="dlg-label">Where</label>
-				<div class="field-grid">
-					${pick('default_consume_location_id', 'Use from first', S.data.locations, 'Its default location')}
-					${flag('STOCK_PRICE_TRACKING') ? pick('shopping_location_id', 'Usual store', S.data.stores, 'None') : ''}
-				</div>
+				${flag('STOCK_PRICE_TRACKING') && has('shopping_location_id') ? `<label class="dlg-label">Where</label>
+				<div class="field-grid">${pick('shopping_location_id', 'Usual store', S.data.stores, 'None')}</div>` : ''}
 				${pick('parent_product_id', 'Parent product', parents, 'None')}
 				<label class="dlg-label">Amounts</label>
 				<div class="field-grid">${num('quick_consume_amount', 'Quick use amount')}${num('quick_open_amount', 'Quick open amount')}${num('calories', 'Calories per unit')}</div>
@@ -791,6 +796,7 @@
 				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
 				<label class="dlg-label">Default location</label>
 				<div class="chips" data-pick="location_id">${S.data.locations.map((l) => `<button type="button" class="chip ${String(l.id) === st.location_id ? 'on' : ''}" data-v="${l.id}">${locIcon(l)}${esc(l.name)}</button>`).join('')}</div>
+				${useUpFrom(p)}
 				<label class="dlg-label">Product group</label>
 				<div class="chips" data-pick="product_group_id">${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button></div>
 				<label class="dlg-label">Low alert at</label>

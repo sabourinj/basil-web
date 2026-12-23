@@ -165,7 +165,7 @@
 		const open = S.ui.openMeal === m.id;
 		// A school meal's kids, from Basil Server: tap one who isn't having it (or is again)
 		const kids = (m.basil_school_kids || []).length ? `<div class="kids">${m.basil_school_kids.map((k) =>
-			`<button class="kid ${k.on ? 'on' : ''}" data-act="school-kid" data-id="${m.id}" data-kid="${k.id}" title="${esc(k.on ? `${k.name} is having it. Tap if not` : `${k.name} isn't having it. Tap if they are`)}" ${B.can('meal_plan', 'edit') ? '' : 'disabled'}>${esc(k.name)}</button>`).join('')}</div>` : '';
+			`<button class="kid ${k.on ? 'on' : ''}" data-act="school-kid" data-id="${m.id}" data-kid="${k.id}" title="${esc(m.done == 1 ? (k.on ? `${k.name} had it` : `${k.name} didn't have it`) : k.on ? `${k.name} is having it. Tap if not` : `${k.name} isn't having it. Tap if they are`)}" ${B.can('meal_plan', 'edit') && m.done != 1 ? '' : 'disabled'}>${esc(k.name)}</button>`).join('')}</div>` : '';
 		return `
 				<div class="body">
 					<div class="title ${info.note ? 'note' : ''}">${esc(info.title)}</div>
@@ -460,7 +460,8 @@
 				return `<div class="pday bare ${diff < 0 ? 'past' : ''}">${head}<span class="none">Nothing planned</span>${chips}</div>`;
 			}
 			const adds = open.length || shows.length ? `<div class="adds">${open.map((sec) => addChip(day, sec)).join('')}${shows.join('')}</div>` : '';
-			return `<section class="card pday ${diff === 0 ? 'today' : ''} ${diff < 0 ? 'past' : ''}">${head}${groups.join('')}${adds}</section>`;
+			// Later today comes next, so it stands a step above the days after it (still well below the meal under way)
+			return `<section class="card pday ${diff === 0 ? 'today' : ''} ${title ? 'soon' : ''} ${diff < 0 ? 'past' : ''}">${head}${groups.join('')}${adds}</section>`;
 		};
 
 		// ---- Today: the meal it leads with, the meals before it, the leftovers and ideas ----
@@ -499,7 +500,10 @@
 			// The two go together, leftovers first, under whichever column is shorter (placeExtras).
 			let extra = '';
 			const slots = openMeals(2);
-			const planned = new Set(S.data.mealplan.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
+			// Leftovers already planned: notes from today on, as a leftover is planned (addPlanNote). Not recipes or
+			// products: a leftover is named after the meal it came from, so tonight's dinner would hide its own.
+			const planned = new Set(S.data.mealplan.filter((m) => m.type === 'note' && !m.basil_school && m.day >= day0)
+				.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
 			const leftovers = leftoversFor(slots.length ? slots[0].day : day0).filter((x) => !planned.has(x.p.name.toLowerCase()));
 			if (leftovers.length)
 			{
@@ -747,7 +751,8 @@
 	async function schoolKid(id, kid)
 	{
 		const m = S.data.mealplan.find((x) => x.id == id);
-		if (!m || !m.basil_school_kids) return;
+		// Once the meal is done (struck through), who had it is settled
+		if (!m || !m.basil_school_kids || m.done == 1) return;
 		const was = m.basil_school_kids;
 		m.basil_school_kids = was.map((k) => (k.id == kid ? { ...k, on: !k.on } : k));
 		renderView();
