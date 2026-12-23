@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.72
+
+- **Dashboards.** A Dashboards page in the menu: pick 7 days, 30 days, 90 days or a year, and see what was Spent, Thrown out, Money thrown out, Used in time, Bought and Used, each with an arrow against the period before, green when it's better and red when it's worse, and charts of them over time. Needs Basil Server 0.8.16.
+- **A custom list can show on Dashboards**, with **Show on Dashboards** in its settings: how many were added, its Log fields' totals by person and over time, and counts by its pick-from-a-list fields. Handy for a books-read list.
+
 ## 0.5.71
 
 - **Plan's Days to show follows you.** On Basil Server 0.8.15 or later it's kept on the server, like Stock's sort and Chores' view, so the same choice shows on every phone and browser you use. The first time, the server takes this browser's choice if it has none of its own.
