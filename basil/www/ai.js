@@ -172,14 +172,23 @@
 		return out;
 	}
 
+	// Where a product of this name goes and how long it lasts: location_id, product_group_id and the
+	// shelf-life fields Gemini could tell (Create product's "Fill in with Gemini" shows them first)
+	async function suggest(name)
+	{
+		const j = await json(buildPrompt(name, { placement: true, shelf: true }));
+		const out = shelfFields(j);
+		const l = byName(S.data.locations, j.location), g = byName(S.data.groups, j.group);
+		if (l) out.location_id = l.id;
+		if (g) out.product_group_id = g.id;
+		return out;
+	}
+
 	// A product the scan just created: where it goes and how long it lasts ("Analyzing product…")
 	async function newProduct(p, opts)
 	{
-		const j = await json(buildPrompt(p.name, { placement: true, shelf: true }));
-		const body = shelfFields(j);
-		const l = byName(S.data.locations, j.location), g = byName(S.data.groups, j.group);
-		if (l) body.location_id = l.id;
-		if (g && !(opts && opts.keepGroup)) body.product_group_id = g.id;
+		const body = await suggest(p.name);
+		if (opts && opts.keepGroup) delete body.product_group_id;
 		if (Object.keys(body).length) await put(`/objects/products/${p.id}`, body);
 	}
 
@@ -245,5 +254,5 @@
 		})().catch((e) => console.warn('Gemini fill-in', e));
 	}
 
-	B.ai = { call, json, image, listModels, textModels, newProduct, shelfLife, queueFill };
+	B.ai = { call, json, image, listModels, textModels, suggest, newProduct, shelfLife, queueFill };
 })(window.Basil);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.105
+
+- **Create product, for a barcode nothing knows.** When a scanned barcode isn't in Basil and the barcode lookup finds nothing, the result card now has **Create product**, on Basil Server and on grocy (where *Create it in Grocy* stays beside it). The sheet takes the barcode as scanned and asks for a name, product group, default location, stock unit, shelf life and, if you like, a picture. The group and unit follow the name until you pick them, and with Gemini set up, *Fill in with Gemini* suggests the group, location and shelf life. Saved, the scan carries on: in Purchase the stock is added, as for a looked-up product.
+
 ## 0.5.104
 
 - **Scanning out the last of a leftover deletes it again on Basil Server.** The scanner looked for the Leftover flag where grocy keeps it, not where Basil Server does, so an eaten leftover stayed in Stock as out of stock.

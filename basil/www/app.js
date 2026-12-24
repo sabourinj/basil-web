@@ -136,7 +136,8 @@
 		'p-add': S_EDIT, 'p-consume': S_EDIT, 'p-open': S_EDIT, 'p-spoil': S_EDIT, 'p-edit': S_EDIT, 'batch': S_EDIT,
 		'audit': S_EDIT, 'audit-apply': S_EDIT, 'transfer': S_EDIT, 'edit-save': S_EDIT, 'edit-photo': S_EDIT,
 		'edit-conv': S_MANAGE, 'edit-barcode': S_EDIT, 'edit-delete': S_MANAGE, 'r-undo': S_EDIT, 'r-qty': S_EDIT, 'r-link': S_EDIT,
-		'scan-undo': S_EDIT, 'leftovers': S_EDIT, 'lo-add': S_EDIT, 'r-block': S_EDIT, 'r-photo': S_EDIT,
+		'scan-undo': S_EDIT, 'leftovers': S_EDIT, 'lo-add': S_EDIT,
+		'r-create': S_EDIT, 'np-save': S_EDIT, 'np-photo': S_EDIT, 'np-ai': S_EDIT, 'r-block': S_EDIT, 'r-photo': S_EDIT,
 		'p-shop': L_EDIT, 'r-shop': L_EDIT, 'shop-add': L_EDIT, 'shop-add-product': L_EDIT, 'shop-clear': L_EDIT,
 		'shop-del': L_EDIT, 'shop-done': L_EDIT, 'shop-low': L_EDIT, 'shop-notes': L_EDIT, 'add-go': L_EDIT,
 		'add-pick': L_EDIT, 'add-produce': L_EDIT, 'recipe-shop': L_EDIT,
@@ -194,7 +195,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.104';
+	const VERSION = '0.5.105';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device

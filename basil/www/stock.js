@@ -1112,5 +1112,6 @@
 	});
 
 	Object.assign(B, { renderStock, renderStockDynamic, openProduct, reopenProductIfOpen, stockAction, undoTransaction, showCode, findByBarcode,
-		rankProducts, mark, htmlToText, textToHtml, openEdit, batchesOf, scoped, sortRows, rowLocs, labelChoices, tryLadder, dueFor, isFreezer, locIcon });
+		rankProducts, mark, htmlToText, textToHtml, openEdit, batchesOf, scoped, sortRows, rowLocs, labelChoices, tryLadder, dueFor, isFreezer, locIcon,
+		foldPick, foldTo, locChips });
 })(window.Basil);

@@ -193,7 +193,9 @@
 		}
 		if (r.error)
 		{
-			return `<div class="card result err">${icon('alert')}<div class="body"><div class="title">${esc(r.error).replace(/\n/g, '<br>')}</div>${r.code ? `<div class="faint">${esc(r.code)}</div>` : ''}${r.unknown && links() ? `<a class="muted" href="${U('/purchase?barcode=' + encodeURIComponent(r.code))}">Create it in Grocy →</a>` : ''}</div>${close}</div>`;
+			// An unknown barcode: Create product here, and on grocy its own page beside it
+			const create = r.unknown && r.code && !/^grcy:/i.test(r.code);
+			return `<div class="card result err">${icon('alert')}<div class="body"><div class="title">${esc(r.error).replace(/\n/g, '<br>')}</div>${r.code ? `<div class="faint">${esc(r.code)}</div>` : ''}${create ? `<div class="pills"><button class="pill" data-act="r-create">${icon('plus', 'tiny')}Create product</button>${links() ? `<a class="muted" href="${U('/purchase?barcode=' + encodeURIComponent(r.code))}">Create it in Grocy →</a>` : ''}</div>` : ''}</div>${close}</div>`;
 		}
 		if (r.linking)
 		{
@@ -281,7 +283,8 @@
 		opts = opts || {};
 		sound(opts.server ? 'server' : 'error');
 		buzz([0, 250, 200, 250]);
-		showResult({ error: msg, code, unknown: !!opts.unknown });
+		// The mode it was scanned in: Create product carries a purchase on
+		showResult({ error: msg, code, unknown: !!opts.unknown, mode: mode().id });
 	}
 
 	const loading = (text, code) => showResult({ loading: text, code });
@@ -1024,6 +1027,179 @@
 		}
 	}
 
+	// ---------------------------------------------------------------- create product
+
+	// A barcode no lookup knew: the user names the product and says where it goes. Saved, the scan it came
+	// from carries on, as a looked-up product's does (a purchase adds the stock). As Basil for Android and iOS.
+	let camForSheet = false;
+	function openNewProduct(code, scanMode)
+	{
+		const { foldPick, locChips } = B;
+		const dl = deviceLoc();
+		const st = {
+			code, scanMode, location_id: String((dl || S.data.locations[0] || {}).id || ''), product_group_id: '',
+			qu_id: String(B.unitFor('item')), touched: {}, shelf: {}, picture: null
+		};
+		const unitName = (v) => quName(v, 1) || '?';
+		const locName = (v) => (loc(v) || {}).name || 'None';
+		const grpName = (v) => (v && (grp(v) || {}).name) || 'Ungrouped';
+		const carryOn = scanMode === 'purchase' && code;
+		const sheet = openSheet(`
+			<div class="grab"></div>
+			<div class="edit-head">
+				<button type="button" class="thumb lg add-pic" data-act="np-photo" title="Add a picture">${icon('camera')}</button>
+				<div><h2 style="margin:0">Create product</h2><div class="muted">${code ? 'Barcode ' + esc(code) : 'No barcode'}</div></div>
+			</div>
+			<form id="np-form">
+				<div class="field"><label for="np-name">Name</label><input id="np-name" data-f="name" maxlength="120" autocomplete="off" required placeholder="Oat milk"></div>
+				${C.productBrand ? '<div class="field"><label for="np-brand">Brand</label><input id="np-brand" data-f="brand" maxlength="80" autocomplete="off"></div>' : ''}
+				${aiReady() && B.ai ? `<button type="button" class="btn ghost block" data-act="np-ai">${icon('sparkle')}Fill in with Gemini</button>` : ''}
+				${foldPick('product_group_id', 'Product group', grpName(''), `${S.data.groups.map((g) => `<button type="button" class="chip" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip on" data-v="">Ungrouped</button>`)}
+				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
+				${foldPick('qu_id', 'Stock unit', unitName(st.qu_id), S.data.qus.map((q) => `<button type="button" class="chip ${String(q.id) === st.qu_id ? 'on' : ''}" data-v="${q.id}">${esc(q.name)}</button>`).join(''))}
+				<div class="field"><label for="np-days">Due after (days)</label><input id="np-days" data-f="days" type="number" min="0" inputmode="numeric" placeholder="0 (off)"></div>
+				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="submit" class="btn primary" data-act="np-save">${carryOn ? `${icon('cart')}Create &amp; add` : 'Create'}</button></div>
+			</form>`);
+		sheet._np = st;
+		// Picked or suggested: on in its row, and named in the folded field
+		const show = (k, v, fold) =>
+		{
+			st[k] = String(v);
+			const row = sheet.querySelector(`[data-pick="${k}"]`);
+			row.querySelectorAll('[data-v]').forEach((c) => c.classList.toggle('on', c.dataset.v === st[k]));
+			const field = row.closest('.pick-field');
+			field.querySelector('[data-fold] span').textContent = k === 'location_id' ? locName(st[k]) : k === 'qu_id' ? unitName(st[k]) : grpName(st[k]);
+			if (fold) B.foldTo(field, false);
+		};
+		sheet._show = show;
+		sheet.addEventListener('click', (e) =>
+		{
+			const toggle = e.target.closest('[data-fold]');
+			if (toggle)
+			{
+				const field = toggle.closest('.pick-field');
+				const open = !field.classList.contains('open');
+				sheet.querySelectorAll('.pick-field.open').forEach((f) => B.foldTo(f, false));
+				B.foldTo(field, open);
+			}
+			const chip = e.target.closest('[data-pick] [data-v]');
+			if (chip)
+			{
+				const k = chip.parentNode.dataset.pick;
+				st.touched[k] = true;
+				show(k, chip.dataset.v, true);
+			}
+		});
+		// Until the user picks them, the group and unit follow the name, as a looked-up product's do
+		$('#np-name', sheet).addEventListener('input', (e) =>
+		{
+			const name = e.target.value.trim();
+			if (!name) return;
+			const cat = B.categorize(name);
+			const g = B.suggestGroup(cat, name);
+			if (!st.touched.product_group_id) show('product_group_id', g ? g.id : '');
+			if (!st.touched.qu_id) show('qu_id', B.unitFor(cat.unit));
+		});
+		// Scans wait while it's open
+		if (liveCam && !camForSheet) { camForSheet = true; liveCam.pause(true); }
+		setTimeout(() => $('#np-name', sheet).focus(), 50);
+	}
+	B.on('sheet-close', () =>
+	{
+		if (!camForSheet) return;
+		camForSheet = false;
+		if (liveCam && !S.ui.prompting) liveCam.pause(false);
+	});
+
+	async function npPhoto()
+	{
+		const sheet = $('.sheet.open');
+		const st = sheet && sheet._np;
+		if (!st) return;
+		const file = await B.photoMenu({ title: ($('#np-name', sheet).value || '').trim() || 'New product' });
+		if (!file || file === 'remove') return;
+		st.picture = file;
+		const slot = $('[data-act="np-photo"]', sheet);
+		if (slot) slot.innerHTML = `<img alt="" src="${URL.createObjectURL(file)}">`;
+	}
+
+	// Gemini's group, location and shelf life for the name typed, shown before saving
+	async function npGemini(el)
+	{
+		const sheet = $('.sheet.open');
+		const st = sheet && sheet._np;
+		if (!st) return;
+		const name = ($('#np-name', sheet).value || '').trim();
+		if (!name) { toast('Type its name first', { error: true }); return $('#np-name', sheet).focus(); }
+		const label = el.innerHTML;
+		el.disabled = true;
+		el.innerHTML = '<span class="spinner"></span>Asking Gemini…';
+		try
+		{
+			const s = await B.ai.suggest(name);
+			if (!sheet.isConnected) return;
+			if (s.product_group_id) { st.touched.product_group_id = true; sheet._show('product_group_id', s.product_group_id); }
+			if (s.location_id) { st.touched.location_id = true; sheet._show('location_id', s.location_id); }
+			delete s.product_group_id;
+			delete s.location_id;
+			st.shelf = s;
+			if (s.default_best_before_days > 0) $('#np-days', sheet).value = s.default_best_before_days;
+		}
+		catch (e) { toast('Gemini: ' + e.message, { error: true }); }
+		finally { el.disabled = false; el.innerHTML = label; }
+	}
+
+	async function saveNewProduct()
+	{
+		const sheet = $('.sheet.open');
+		const st = sheet && sheet._np;
+		if (!st) return;
+		const name = ($('#np-name', sheet).value || '').trim().slice(0, 120);
+		if (!name) { toast('What is it called?', { error: true }); return $('#np-name', sheet).focus(); }
+		if (S.data.products.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+		{
+			toast(`There's already a product named ${name}`, { error: true });
+			return $('#np-name', sheet).focus();
+		}
+		const brand = C.productBrand ? ($('#np-brand', sheet).value || '').trim() : '';
+		const days = parseInt($('#np-days', sheet).value, 10);
+		const fields = Object.assign({}, st.shelf, {
+			name, location_id: parseInt(st.location_id, 10) || null, product_group_id: parseInt(st.product_group_id, 10) || null,
+			qu_id: parseInt(st.qu_id, 10) || null, brand: brand || null
+		});
+		if (days >= 0) fields.default_best_before_days = days;
+		closeSheet();
+		const { code } = st;
+		if (code) loading('Creating product…', code);
+		let id;
+		try
+		{
+			id = await B.createProduct(fields);
+			if (code)
+			{
+				try { await post('/objects/product_barcodes', { product_id: id, barcode: code, amount: 1 }); }
+				catch (e) { await del(`/objects/products/${id}`).catch(() => {}); throw e; }
+			}
+		}
+		catch (e)
+		{
+			const msg = cantReach(e) ? B.UNREACHABLE : "Couldn't create the product: " + (e.message || 'HTTP ' + e.status);
+			if (code) return fail(msg, code, { server: isServerError(e) });
+			return toast(msg, { error: true });
+		}
+		// Asked for in the sheet: not asked again after the purchase
+		asked.add(String(id));
+		if (st.picture) await setProductPicture(id, st.picture).catch((e) => toast("Couldn't add the photo: " + e.message, { error: true }));
+		await loadStock().catch(() => {});
+		if (code && st.scanMode === 'purchase' && mode().id === 'purchase' && !S.ui.transfer)
+		{
+			return doScan(code, { again: true, here: true });
+		}
+		if (code) { S.ui.result = null; paintResult(); }
+		toast(`Created ${name}`);
+		if (S.route !== 'scan') renderView();
+	}
+
 	// ---------------------------------------------------------------- events
 
 	B.views.scan = renderScan;
@@ -1058,6 +1234,11 @@
 			i.focus();
 		},
 		'lo-add': () => addLeftover(),
+		'r-create': () => { const r = S.ui.result; if (r && r.unknown) openNewProduct(r.code, r.mode); },
+		'np-photo': () => npPhoto(),
+		'np-ai': (el) => npGemini(el),
+		// Enter in the name too: the form's implicit submit clicks this button
+		'np-save': () => saveNewProduct(),
 		produce: () => B.openProduce({ mode: S.ui.transfer ? 'transfer' : mode().id })
 	});
 
