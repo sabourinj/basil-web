@@ -1051,7 +1051,7 @@
 				<div><h2 style="margin:0">Create product</h2><div class="muted">${code ? 'Barcode ' + esc(code) : 'No barcode'}</div></div>
 			</div>
 			<form id="np-form">
-				<div class="field"><label for="np-name">Name</label><input id="np-name" data-f="name" maxlength="120" autocomplete="off" required placeholder="Oat milk"></div>
+				<div class="field"><label for="np-name">Name</label><input id="np-name" data-f="name" maxlength="120" autocomplete="off" required placeholder="Oat milk"><small class="amber-text" id="np-taken" hidden></small></div>
 				${C.productBrand ? '<div class="field"><label for="np-brand">Brand</label><input id="np-brand" data-f="brand" maxlength="80" autocomplete="off"></div>' : ''}
 				${aiReady() && B.ai ? `<button type="button" class="btn ghost block" data-act="np-ai">${icon('sparkle')}Fill in with Gemini</button>` : ''}
 				${foldPick('product_group_id', 'Product group', grpName(''), `${S.data.groups.map((g) => `<button type="button" class="chip" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip on" data-v="">Ungrouped</button>`)}
@@ -1091,6 +1091,21 @@
 			}
 		});
 		// Until the user picks them, the group and unit follow the name, as a looked-up product's do
+		// A name another product has: Basil Server (duplicate_names) takes it, with a hint to tell them apart;
+		// grocy refuses it on save, so it's said here first
+		const taken = () =>
+		{
+			const name = ($('#np-name', sheet).value || '').trim().toLowerCase();
+			const brand = C.productBrand ? ($('#np-brand', sheet).value || '').trim().toLowerCase() : '';
+			const same = name ? S.data.products.filter((p) => p.name.toLowerCase() === name) : [];
+			const hint = $('#np-taken', sheet);
+			// A brand none of them has tells it apart
+			const clash = same.length && !(C.duplicateNames && brand && !same.some((p) => String(p.brand || '').trim().toLowerCase() === brand));
+			hint.hidden = !clash;
+			hint.textContent = !clash ? '' : !C.duplicateNames ? 'Another product is called this; pick another name'
+				: C.productBrand ? 'Another product is called this; add a brand to tell them apart' : 'Another product is called this too';
+		};
+		sheet.addEventListener('input', (e) => { if (e.target.id === 'np-name' || e.target.id === 'np-brand') taken(); });
 		$('#np-name', sheet).addEventListener('input', (e) =>
 		{
 			const name = e.target.value.trim();
@@ -1156,7 +1171,7 @@
 		if (!st) return;
 		const name = ($('#np-name', sheet).value || '').trim().slice(0, 120);
 		if (!name) { toast('What is it called?', { error: true }); return $('#np-name', sheet).focus(); }
-		if (S.data.products.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+		if (!C.duplicateNames && S.data.products.some((p) => p.name.toLowerCase() === name.toLowerCase()))
 		{
 			toast(`There's already a product named ${name}`, { error: true });
 			return $('#np-name', sheet).focus();

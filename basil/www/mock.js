@@ -850,7 +850,8 @@
 			if ((m = path.match(/^\/objects\/(\w+)$/)) && tables[m[1]])
 			{
 				const t = m[1];
-				if (t === 'products' && products.some((p) => p.name.toLowerCase() === String(body.name || '').toLowerCase())) throw err(400, 'SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: products.name');
+				// Basil Server with duplicate_names lets two products share a name; grocy doesn't
+				if (t === 'products' && !(window.Basil && window.Basil.C.duplicateNames) && products.some((p) => p.name.toLowerCase() === String(body.name || '').toLowerCase())) throw err(400, 'SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: products.name');
 				if (t === 'product_barcodes' && product_barcodes.some((b) => b.barcode === body.barcode)) throw err(400, 'SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: product_barcodes.barcode');
 				const defaults = {
 					products: { active: 1, picture_file_name: null, description: '', min_stock_amount: 0, default_best_before_days: 0, due_type: 1, qu_id_stock: 6, qu_id_purchase: 6 },

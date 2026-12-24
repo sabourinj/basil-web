@@ -195,7 +195,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.105';
+	const VERSION = '0.5.106';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1977,6 +1977,8 @@
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
 		// A chore paused for a stretch of days: chores.paused_from and paused_until (chores.js)
 		C.chorePause = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('chore_pause'));
+		// Two products may share a name (grocy's names are unique): Create product only hints (scan.js)
+		C.duplicateNames = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('duplicate_names'));
 		// A shopping list note's product group and store (shopping_list.product_group_id and shopping_location_id)
 		C.noteDetails = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('shopping_note_details'));
 		// Activity's Needs a look: new products waiting to be looked over (activity.js)

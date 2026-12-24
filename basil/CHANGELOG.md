@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.106
+
+- **Create product takes a name another product has, on Basil Server 0.8.38 or later**, where two products may share a name. The sheet says so under the name and suggests a brand to tell them apart. On grocy, whose names must differ, it still refuses the name, and now says so as you type.
+
 ## 0.5.105
 
 - **Create product, for a barcode nothing knows.** When a scanned barcode isn't in Basil and the barcode lookup finds nothing, the result card now has **Create product**, on Basil Server and on grocy (where *Create it in Grocy* stays beside it). The sheet takes the barcode as scanned and asks for a name, product group, default location, stock unit, shelf life and, if you like, a picture. The group and unit follow the name until you pick them, and with Gemini set up, *Fill in with Gemini* suggests the group, location and shelf life. Saved, the scan carries on: in Purchase the stock is added, as for a looked-up product.
