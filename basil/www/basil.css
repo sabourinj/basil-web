@@ -4305,6 +4305,28 @@ body.dragging-meal * {
 	text-align: center;
 }
 
+/* A recipe's Request it, pressed: the caller asked for it */
+.btn.on {
+	background: var(--accent-soft);
+	color: var(--accent);
+	border-color: transparent;
+}
+
+.request-line {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 12px 4px 0;
+	color: var(--accent);
+	font-weight: 600;
+}
+
+.tag svg.tiny,
+.chip svg.tiny {
+	vertical-align: -2px;
+	margin-right: 4px;
+}
+
 .import-btns {
 	display: grid;
 	gap: 10px;

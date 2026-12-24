@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.84
+
+- **Request a recipe.** Anyone who can see the recipes can tap **Request it** on one to ask for it to be made, once each; tap again (**Requested**) to take it back. A card shows how many asked, and the recipe says who. The new **Requested** filter lists the requested recipes, most wanted first. Requests stay until the recipe is marked done on the meal plan. Needs Basil Server 0.8.25.
+
 ## 0.5.83
 
 - **Add recipe opens on importing one**, under the AI sparkle: **Take a picture** or **Choose a file**. **Manual entry** switches to naming a new recipe and writing it yourself, which is where it opens when Gemini or Basil Server isn't there to import.

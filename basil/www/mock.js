@@ -137,6 +137,18 @@
 
 	// Chores and who does them
 	const users = [{ id: 1, username: 'demo', display_name: 'Demo' }, { id: 2, username: 'sam', display_name: 'Sam' }];
+	// Basil Server's recipe requests: [recipe, user], each person once
+	let requests = [[1, 2]];
+	function recipeRequests()
+	{
+		const out = [];
+		for (const r of recipes) {
+			const by = requests.filter((q) => q[0] == r.id);
+			if (by.length) out.push({ recipe_id: r.id, count: by.length, mine: by.some((q) => q[1] === 1), by: by.filter((q) => q[1] !== 1).map((q) => users.find((u) => u.id === q[1]).display_name).sort() });
+		}
+		return out.sort((a, b) => b.count - a.count);
+	}
+	const oneRequest = (id) => recipeRequests().find((q) => q.recipe_id == id) || { recipe_id: parseInt(id, 10), count: 0, mine: false, by: [] };
 	const stamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
 	const at = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh || 0, mm || 0, 0, 0); return stamp(d); };
 	// [id, name, period, interval, config, day of month, date only, assignment, consume product, amount, notes]
@@ -572,6 +584,7 @@
 			if (path === '/stock') return currentStock();
 			if (path === '/stock/volatile') return { missing_products: missing(), due_products: [], overdue_products: [], expired_products: [] };
 			if (path === '/recipes/fulfillment') return fulfillment();
+			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
 			if (path === '/chores') return choresCurrent();
 			if (path === '/users') return users;
 			if ((m = path.match(/^\/chores\/(\d+)$/)))
@@ -759,6 +772,17 @@
 		if (method === 'PUT')
 		{
 			if (path.startsWith('/files/')) return null;
+			// Marked done on the plan, a recipe's requests are settled, as Basil Server's trigger does
+			if ((m = path.match(/^\/objects\/meal_plan\/(\d+)$/)) && body && body.done == 1)
+			{
+				const row = meal_plan.find((x) => x.id == m[1]);
+				if (row && row.recipe_id) requests = requests.filter((q) => q[0] != row.recipe_id);
+			}
+			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/request$/)))
+			{
+				if (!requests.some((q) => q[0] == m[1] && q[1] === 1)) requests.push([parseInt(m[1], 10), 1]);
+				return oneRequest(m[1]);
+			}
 			if ((m = path.match(/^\/basil\/items\/(\d+)\/code$/)))
 			{
 				const o = itemRow(m[1]);
@@ -805,6 +829,11 @@
 			}
 		}
 
+		if (method === 'DELETE' && (m = path.match(/^\/basil\/recipes\/(\d+)\/request$/)))
+		{
+			requests = requests.filter((q) => !(q[0] == m[1] && q[1] === 1));
+			return oneRequest(m[1]);
+		}
 		if (method === 'DELETE' && (m = path.match(/^\/objects\/(\w+)\/(\d+)$/)) && tables[m[1]])
 		{
 			const t = m[1];
