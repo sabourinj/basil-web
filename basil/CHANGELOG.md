@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.100
+
+- **Plan: no Save leftovers under a meal that's a leftover already**, as on Android and iOS. A leftover planned from Leftovers to eat (or added from the leftovers in stock) is one, and so is a leftover product put on the plan.
+
 ## 0.5.99
 
 - **Produce without a barcode: a product already there by that name gets its emoji as a picture only if it has none**, as on Android and iOS. Before, it got no picture at all.
