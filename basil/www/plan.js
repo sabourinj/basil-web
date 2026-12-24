@@ -386,14 +386,24 @@
 	const showChip = (h, sec) => `<button class="chip school" data-act="school-show" data-day="${h.day}" data-section="${h.section_id}" title="Show the school's ${esc(sec.name.toLowerCase())} again: ${esc(h.note)}">${icon('school')}Show ${esc(sec.name.toLowerCase())}</button>`;
 	const mealLabel = (sec) => `<span class="ml">${sec ? `<b>${esc(sec.name)}</b><span>${esc(timeLabel(sec))}</span>` : ''}</span>`;
 
+	// A meal that's a leftover already: a leftover product, or a note named after one (as a leftover is
+	// planned, addPlanNote). Not a recipe: a leftover is named after the meal it came from.
+	function isLeftoverMeal(m)
+	{
+		if (m.type === 'product') return flagged(S.data.productsById.get(String(m.product_id)), 'leftover');
+		if (m.type !== 'note' || m.basil_school) return false;
+		const t = (m.note || '').trim().toLowerCase();
+		return !!t && [...S.data.productsById.values()].some((p) => flagged(p, 'leftover') && (p.name || '').trim().toLowerCase() === t);
+	}
+
 	// The meal under way, large, with its picture and Save leftovers
 	function heroCard(m, from)
 	{
 		const info = entryInfo(m);
 		if (!info) return '';
 		const big = info.path ? info.path.replace(/best_fit_width=\d+/, 'best_fit_width=960').replace(/&best_fit_height=\d+/, '') : '';
-		// A school meal is eaten at school: nothing to save
-		const save = !info.school && B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
+		// A school meal is eaten at school, and a leftover is one already: nothing to save
+		const save = !info.school && !isLeftoverMeal(m) && B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
 		return `
 			<div class="card meal hero ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.school ? 'data-fixed="1"' : ''} data-act="meal-open" data-id="${m.id}">
 				${big ? `<div class="hero-pic" ${info.note ? `data-act="photo" data-path="${esc(info.path)}"` : ''}>${imgTag(big)}</div>` : ''}
