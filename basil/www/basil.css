@@ -2663,6 +2663,16 @@ body.auditing .tabbar {
 	padding: 10px 10px 4px;
 }
 
+.sugg-sep {
+	border-top: 1px solid var(--border);
+	margin-top: 4px;
+}
+
+.sugg-sep:first-child {
+	border-top: 0;
+	margin-top: 0;
+}
+
 .sugg {
 	display: flex;
 	align-items: center;
@@ -2688,6 +2698,10 @@ body.auditing .tabbar {
 .sugg span {
 	flex: 1;
 	min-width: 0;
+}
+
+.sugg > .thumb {
+	flex: none;
 }
 
 .sugg small {

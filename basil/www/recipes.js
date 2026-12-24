@@ -870,11 +870,22 @@
 					: '<span class="faint">Pick a product first</span>';
 				box.querySelector('[data-dlg="ok"]').disabled = !p;
 			};
+			// As you type: parent products first (any of their kinds will do), then the specific products,
+			// then produce that isn't a product yet (picked, it becomes one, as from the produce picker)
+			const kinds = (p) => S.data.products.filter((c) => c.parent_product_id == p.id).length;
 			const drawSugg = () =>
 			{
 				const term = q.value.trim().toLowerCase();
-				const hits = term && !(product() && product().name.toLowerCase() === term) ? B.rankProducts(term, S.data.products.filter((p) => !B.isParent(p)), 6) : [];
-				box.querySelector('[data-sugg]').innerHTML = hits.map((p) => `<button class="sugg" data-pid="${p.id}">${thumb(p, 64, 'sm')}<span>${B.mark(p.name, term)}</span></button>`).join('');
+				const searching = term && !(product() && product().name.toLowerCase() === term);
+				const parents = searching ? B.rankProducts(term, S.data.products.filter((p) => B.isParent(p)), 4) : [];
+				const specific = searching ? B.rankProducts(term, S.data.products.filter((p) => !B.isParent(p)), 6) : [];
+				const produce = searching && B.prefs.produce && B.produceMatches ? B.produceMatches(term, 4) : [];
+				const row = (p, sub) => `<button class="sugg" data-pid="${p.id}">${thumb(p, 64, 'sm')}<span>${B.mark(p.name, term)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+				const sep = (label) => `<div class="sugg-h sugg-sep">${esc(label)}</div>`;
+				box.querySelector('[data-sugg]').innerHTML =
+					parents.map((p) => { const n = kinds(p); return row(p, n ? `Any of ${n} kind${n === 1 ? '' : 's'}` : 'Any kind'); }).join('')
+					+ (parents.length && specific.length ? sep('Specific products') : '') + specific.map((p) => row(p)).join('')
+					+ (produce.length ? sep('Produce') + produce.map((it) => `<button class="sugg" data-produce="${it.code}"><span class="thumb sm emoji">${it.emoji}</span><span>${B.mark(it.name, term)}<small>${esc(it.detail || it.category)} · Not a product yet</small></span></button>`).join('') : '');
 			};
 			q.addEventListener('input', () =>
 			{
@@ -885,7 +896,20 @@
 			});
 			box.addEventListener('click', (e) =>
 			{
-				const s = e.target.closest('[data-pid]'), u = e.target.closest('[data-qu]');
+				const s = e.target.closest('[data-pid]'), u = e.target.closest('[data-qu]'), pr = e.target.closest('[data-produce]');
+				if (pr)
+				{
+					// Produce becomes a product first, then it's picked like any other
+					pr.disabled = true;
+					B.produceProduct(pr.dataset.produce).then((id) =>
+					{
+						st.productId = String(id);
+						q.value = product() ? product().name : q.value;
+						drawSugg();
+						drawUnits();
+						box.querySelector('[data-amount]').focus();
+					}).catch((err) => { pr.disabled = false; toast(err.message, { error: true }); });
+				}
 				if (s)
 				{
 					st.productId = s.dataset.pid;
