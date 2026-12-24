@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.92
+
+- **Dashboards: the dashboard picker is on the right**, after the period, as Shop's list picker sits. On a phone it wraps under the period, still on the right.
+
 ## 0.5.91
 
 - **Transfer mode is now Move**, as the rest of Scan already says it ("Moving scanned items to", Moved): Move to, Moving to…, Moved!, and Move failed. The server's endpoint is still /transfer.
