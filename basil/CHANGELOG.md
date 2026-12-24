@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.88
+
+- **Open from Scan.** Choosing Consume shows two chips above the modes, Consume and Open. Open marks one as opened instead of using it up, for that one scan; then it's back to Consume. Undo undoes it.
+
 ## 0.5.87
 
 - **A recipe's ingredient search lists parent products first.** As you type, parent products (any of their kinds will do) come first, then a Specific products divider and the individual products.
