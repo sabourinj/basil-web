@@ -15,14 +15,17 @@
 	async function loadPlan()
 	{
 		const s = start();
-		const [plan, recipes, sections, fulfillment, hidden] = await Promise.all([
+		const [plan, recipes, sections, fulfillment, hidden, requests] = await Promise.all([
 			get(`/objects/meal_plan?query[]=day>=${iso(addDays(s, -1))}&query[]=day<=${iso(addDays(s, span() - 1))}`),
 			get('/objects/recipes'),
 			get('/objects/meal_plan_sections'),
 			get('/recipes/fulfillment').catch(() => []),
 			// School meals hidden for a day, to show again (Basil Server's school menu)
-			C.schoolMeals ? get(`/basil/school-meals/hidden?from=${iso(s)}&to=${iso(addDays(s, span() - 1))}`).then((r) => r.meals || []).catch(() => []) : []
+			C.schoolMeals ? get(`/basil/school-meals/hidden?from=${iso(s)}&to=${iso(addDays(s, span() - 1))}`).then((r) => r.meals || []).catch(() => []) : [],
+			// Recipes people asked for, which the ideas card and the recipe picker put first
+			B.loadRecipeRequests ? B.loadRecipeRequests() : []
 		]);
+		S.data.recipeRequests = requests;
 		S.data.mealplan = plan;
 		S.data.schoolHidden = hidden;
 		S.data.recipes = recipes;
@@ -835,7 +838,10 @@
 	// could, or leftovers in stock (planned as a note, as the leftovers card does). From an empty meal's
 	// chip it goes in that meal; from the + button the meal is picked after.
 	const KINDS = [['recipe', 'Recipe', 'book'], ['product', 'Product', 'box'], ['leftover', 'Leftovers', 'takeout'], ['note', 'Note', 'note']];
-	const planRecipes = () => S.data.recipes.filter((r) => !r.type || r.type === 'normal').sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+	// Recipes to plan: the requested ones first, most wanted first, then the rest A to Z
+	const requestRank = (r) => { const q = B.recipeRequestOf && B.recipeRequestOf(r.id); return q ? S.data.recipeRequests.indexOf(q) : Infinity; };
+	const planRecipes = () => S.data.recipes.filter((r) => !r.type || r.type === 'normal')
+		.sort((a, b) => requestRank(a) - requestRank(b) || (a.name || '').localeCompare(b.name || ''));
 
 	function productChoices(q)
 	{
@@ -868,8 +874,11 @@
 				return list.map((r) =>
 				{
 					const f = S.data.fulfillment.find((x) => x.recipe_id == r.id);
-					const sub = f && !B.noIngredients(f) ? (f.missing_products_count > 0 ? `Missing ${f.missing_products_count}` : 'In stock') : '';
-					return `<button class="dlg-item ${st.id == r.id ? 'on' : ''}" data-pick="${r.id}">${recipeThumb(r, 'sm')}<span><b>${esc(r.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+					const stock = f && !B.noIngredients(f) ? (f.missing_products_count > 0 ? `Missing ${f.missing_products_count}` : 'In stock') : '';
+					const q = B.recipeRequestOf && B.recipeRequestOf(r.id);
+					const asked = q ? `${icon(q.mine ? 'thumbUp' : 'thumbUpLine', 'tiny')}${esc(`Requested by ${B.whoAsked(q)}`)}` : '';
+					const sub = [asked, esc(stock)].filter(Boolean).join(' · ');
+					return `<button class="dlg-item ${st.id == r.id ? 'on' : ''}" data-pick="${r.id}">${recipeThumb(r, 'sm')}<span><b>${esc(r.name)}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
 				}).join('');
 			}
 			if (st.kind === 'leftover')

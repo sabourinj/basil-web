@@ -36,6 +36,8 @@
 		const names = q.by.concat(q.mine ? ['you'] : []);
 		return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
 	}
+	// The Plan screen's ideas card and recipe picker put requested recipes first too
+	Object.assign(B, { loadRecipeRequests: loadRequests, recipeRequestOf: requestOf, whoAsked });
 	const requestTag = (q) => (q ? `<span class="tag ${q.mine ? 'green' : ''}" title="Requested by ${esc(whoAsked(q))}">${icon(q.mine ? 'thumbUp' : 'thumbUpLine', 'tiny')}${q.count === 1 ? '1 request' : `${q.count} requests`}</span>` : '');
 
 	async function toggleRequest(el)
