@@ -1,5 +1,5 @@
 /* Basil Web: Chores, a page past the tabs (More on phones, the side menu on wider screens).
- * Grocy's chores by when they're due, marked done (with undo), skipped or done at another time,
+ * Grocy's chores by when they're due, marked done (with undo), skipped, done at another time or rescheduled,
  * and added or edited with their schedule, whose turn it is, and a product used up each time.
  * Loaded after app.js (the shared core, Basil) and stock.js. */
 (function (B)
@@ -65,6 +65,16 @@
 		if (!c || !c.paused_until) return '';
 		if (paused(c)) return `Paused until ${pauseDay(c.paused_until)}`;
 		return `Pausing ${pauseDay(c.paused_from)} to ${pauseDay(c.paused_until)}`;
+	}
+
+	// A reschedule (Grocy's): the next time only is on another day, someone else's turn, or both.
+	// chores_current gives is_rescheduled and is_reassigned while it lasts; doing or skipping it ends it.
+	function onceText(c)
+	{
+		if (!c) return '';
+		const moved = c.is_rescheduled == 1 && scheduled(c) ? `Moved to ${asDate(c.next_estimated_execution_time).toLocaleDateString(C.locale, { weekday: 'short', month: 'short', day: 'numeric' })}` : '';
+		const who = c.is_reassigned == 1 && turnOf(c) ? (mine(c) ? 'Your turn' : `${turnOf(c)}’s turn`) : '';
+		return [moved, who].filter(Boolean).join(' · ');
 	}
 
 	// When a chore is next due, as words and how urgent: red past due, warn today and soon
@@ -308,6 +318,7 @@
 				<button class="btn primary" data-act="chore-done" data-id="${id}">${icon('check')}Done now</button>
 				<button class="btn" data-act="chore-done-at" data-id="${id}">${icon('editDate')}Done another day</button>
 				${scheduled(c) ? `<button class="btn" data-act="chore-skip" data-id="${id}">${icon('chevR')}Skip this time</button>` : ''}
+				<button class="btn" data-act="chore-reschedule" data-id="${id}">${icon('update')}Reschedule</button>
 				${C.chorePause && scheduled(c) || c.paused_until ? `<button class="btn" data-act="chore-pause" data-id="${id}">${icon('pause')}${c.paused_until ? 'Change pause' : 'Pause'}</button>` : ''}
 				<button class="btn" data-act="chore-edit" data-id="${id}">${icon('pencil')}Edit</button>
 			</div>
@@ -315,6 +326,7 @@
 			<div class="section-label" style="margin-top:16px">Schedule</div>
 			<div class="ingredients">
 				<div class="ingredient ok"><span class="mark">${icon('calendar', 'tiny')}</span><span class="what"><b>${esc(scheduleText(d))}</b>${scheduled(c) ? `<small>Next: ${esc(asDate(c.next_estimated_execution_time).toLocaleDateString(C.locale, { weekday: 'long', month: 'short', day: 'numeric' }))}</small>` : ''}</span></div>
+				${onceText(c) ? `<div class="ingredient ok"><span class="mark">${icon('update', 'tiny')}</span><span class="what"><b>${esc(onceText(c))}</b><small>Just for the next time, then it’s back to usual</small></span></div>` : ''}
 				<div class="ingredient ok"><span class="mark">${icon('checks', 'tiny')}</span><span class="what"><b>${esc(agoText('last_tracked' in details ? details.last_tracked : c.last_tracked_time))}</b><small>${esc([details.tracked_count ? `${nf.format(details.tracked_count)} time${details.tracked_count == 1 ? '' : 's'} in all` : '', details.last_done_by ? `last by ${userName(details.last_done_by)}` : '', avg ? `about every ${avg >= 48 ? `${nf.format(Math.round(avg / 24))} days` : `${nf.format(Math.round(avg))} hours`}` : ''].filter(Boolean).join(' · '))}</small></span></div>
 				${p ? `<div class="ingredient ok"><span class="mark">${icon('stock', 'tiny')}</span><span class="what"><b>Uses ${esc(B.amountText(parseFloat(d.product_amount) || 1, p.qu_id_stock))} of ${esc(p.name)}</b><small>Taken from stock each time it’s done</small></span></div>` : ''}
 			</div>
@@ -427,6 +439,66 @@
 		await loadChores().catch(() => {});
 		const now = currentOf(id);
 		toast(r === 'off' ? `${name} isn’t paused` : `${pauseText(now) || 'Paused'}: ${name}`);
+		redrawAll(id);
+	}
+
+	// Reschedule, as Grocy's: the next time only is due on another day, or is someone else's turn. Once it's
+	// done or skipped, the chore is back to its usual schedule and turns. Back to usual undoes it before then.
+	async function rescheduleChore(id)
+	{
+		const d = defOf(id) || {};
+		const c = currentOf(id) || {};
+		const name = d.name || c.chore_name || 'Chore';
+		const users = S.data.users || [];
+		const was = { day: scheduled(c) ? String(c.next_estimated_execution_time).slice(0, 10) : '', who: c.next_execution_assigned_to_user_id ? String(c.next_execution_assigned_to_user_id) : '' };
+		const st = { ...was };
+		const once = c.is_rescheduled == 1 || c.is_reassigned == 1;
+		const r = await dialog(`
+			${B.dlgTitle(`Reschedule ${esc(name)}`)}
+			<p>Just for the next time. Once it’s done, it’s back to its usual schedule and turns.</p>
+			<div class="field"><label>Next due</label><input type="date" data-day value="${esc(st.day)}" min="${esc(B.iso(today()))}"></div>
+			${users.length > 1 ? `<label class="dlg-label">Whose turn</label>
+			<div class="chips" data-who>${users.map((u) => `<button type="button" class="chip ${String(u.id) === st.who ? 'on' : ''}" data-v="${u.id}">${icon('user')}${esc(userName(u))}</button>`).join('')}</div>` : ''}
+			<div class="dlg-btns">
+				${once ? '<button class="btn" data-dlg="off">Back to usual</button>' : '<button class="btn" data-dlg="cancel">Cancel</button>'}
+				<button class="btn primary" data-dlg="ok">Reschedule</button>
+			</div>`, (box) =>
+		{
+			box.addEventListener('input', (ev) => { if (ev.target.matches('[data-day]')) st.day = ev.target.value; });
+			box.addEventListener('click', (ev) =>
+			{
+				const chip = ev.target.closest('[data-who] [data-v]');
+				if (!chip) return;
+				st.who = chip.dataset.v;
+				box.querySelectorAll('[data-who] [data-v]').forEach((b) => b.classList.toggle('on', b === chip));
+			});
+		});
+		if (!r) return;
+		let body = {};
+		if (r === 'off') body = { rescheduled_date: null, rescheduled_next_execution_assigned_to_user_id: null };
+		else
+		{
+			if (st.day && st.day !== was.day)
+			{
+				if (daysUntil(st.day) < 0) return toast('That day has already gone by.', { error: true });
+				// At the time of day it's usually due
+				const time = d.track_date_only == 1 || !scheduled(c) ? '00:00:00' : String(c.next_estimated_execution_time).slice(11, 19) || '00:00:00';
+				body.rescheduled_date = `${st.day} ${time}`;
+			}
+			if (st.who && st.who !== was.who) body.rescheduled_next_execution_assigned_to_user_id = parseInt(st.who, 10);
+			if (!Object.keys(body).length) return;
+		}
+		try
+		{
+			await put(`/objects/chores/${id}`, body);
+			// Whose turn it is next is worked out by Grocy after a change
+			await post('/chores/executions/calculate-next-assignments', { chore_id: parseInt(id, 10) }).catch(() => {});
+		}
+		catch (e) { return toast(e.message, { error: true }); }
+		await loadChores().catch(() => {});
+		const now = currentOf(id);
+		const turn = now && turnOf(now) ? (mine(now) ? 'your turn' : `${turnOf(now)}’s turn`) : '';
+		toast(r === 'off' ? `${name} is back to usual` : `${name}: ${[now ? dueOf(now).label : '', turn].filter(Boolean).join(' · ')}`);
 		redrawAll(id);
 	}
 
@@ -613,6 +685,7 @@
 		'chore-save': (el) => saveChore(el.dataset.id),
 		'chore-delete': (el) => deleteChore(el.dataset.id),
 		'chore-pause': (el) => pauseChore(el.dataset.id),
+		'chore-reschedule': (el) => rescheduleChore(el.dataset.id),
 		'chores-mine': (el) => { B.setChoresMine(!!el.dataset.id); renderView(); },
 		'chores-view': (el) => { setPref('choresView', el.dataset.v); renderView(); }
 	});
