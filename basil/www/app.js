@@ -1393,7 +1393,8 @@
 	function menuItems()
 	{
 		const all = NAV.filter((n) => n.id !== 'more').concat(pageList().filter((p) => p.menu !== false));
-		const order = C.navOrder || [];
+		// Activity was Recently added ("recent") before 0.5.98: an order saved then keeps its place
+		const order = (C.navOrder || []).map((id) => (id === 'recent' ? 'activity' : id));
 		const rank = (n, i) => (order.indexOf(n.id) >= 0 ? order.indexOf(n.id) : order.length + i);
 		return all.map((n, i) => [rank(n, i), n]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 	}
