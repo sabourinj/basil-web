@@ -139,6 +139,13 @@
 		const path = pic ? '/files/userfiles/' + pic + '?force_serve_as=picture&best_fit_width=256&best_fit_height=256' : '';
 		// A school meal, from the school's menu: the school's icon, and it stays on its day
 		if (m.basil_school) return { title: note, note: true, school: true, th: `<div class="thumb sm school">${icon('school')}</div>`, path: '' };
+		// A planned leftover, with no picture of its own: its leftover's, as Stock shows it
+		const lo = !pic && leftoverOf(m);
+		if (lo)
+		{
+			const loPath = lo.picture_file_name && !window.BasilMockApi ? B.productPictureUrl(lo.picture_file_name, 256) : '';
+			return { title: note, note: true, th: thumb(lo, 104, 'sm'), path: loPath, instructions: ufv(m, 'instructions') };
+		}
 		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions: ufv(m, 'instructions'), ai: flagged(m, 'ai_generated') };
 	}
 
@@ -386,14 +393,23 @@
 	const showChip = (h, sec) => `<button class="chip school" data-act="school-show" data-day="${h.day}" data-section="${h.section_id}" title="Show the school's ${esc(sec.name.toLowerCase())} again: ${esc(h.note)}">${icon('school')}Show ${esc(sec.name.toLowerCase())}</button>`;
 	const mealLabel = (sec) => `<span class="ml">${sec ? `<b>${esc(sec.name)}</b><span>${esc(timeLabel(sec))}</span>` : ''}</span>`;
 
-	// A meal that's a leftover already: a leftover product, or a note named after one (as a leftover is
-	// planned, addPlanNote). Not a recipe: a leftover is named after the meal it came from.
+	// The leftover a planned note is: the product it's linked to (product_id, as a leftover is planned since
+	// 0.5.101), else a leftover named the same (as one was planned before). Null for any other note.
+	function leftoverOf(m)
+	{
+		if (m.type !== 'note' || m.basil_school) return null;
+		const linked = m.product_id && S.data.productsById.get(String(m.product_id));
+		if (linked) return linked;
+		const t = (m.note || '').trim().toLowerCase();
+		return (t && [...S.data.productsById.values()].find((p) => flagged(p, 'leftover') && (p.name || '').trim().toLowerCase() === t)) || null;
+	}
+
+	// A meal that's a leftover already: a leftover product, or a planned leftover (a note linked to one, kept
+	// once the leftover's all eaten and gone). Not a recipe: a leftover is named after the meal it came from.
 	function isLeftoverMeal(m)
 	{
 		if (m.type === 'product') return flagged(S.data.productsById.get(String(m.product_id)), 'leftover');
-		if (m.type !== 'note' || m.basil_school) return false;
-		const t = (m.note || '').trim().toLowerCase();
-		return !!t && [...S.data.productsById.values()].some((p) => flagged(p, 'leftover') && (p.name || '').trim().toLowerCase() === t);
+		return m.type === 'note' && !m.basil_school && (!!m.product_id || !!leftoverOf(m));
 	}
 
 	// The meal under way, large, with its picture and Save leftovers
@@ -515,9 +531,10 @@
 			const slots = openMeals(2);
 			// Leftovers already planned: notes from today on, as a leftover is planned (addPlanNote). Not recipes or
 			// products: a leftover is named after the meal it came from, so tonight's dinner would hide its own.
-			const planned = new Set(S.data.mealplan.filter((m) => m.type === 'note' && !m.basil_school && m.day >= day0)
-				.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
-			const leftovers = leftoversFor(slots.length ? slots[0].day : day0).filter((x) => !planned.has(x.p.name.toLowerCase()));
+			const notes = S.data.mealplan.filter((m) => m.type === 'note' && !m.basil_school && m.day >= day0);
+			const planned = new Set(notes.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
+			const linked = new Set(notes.map((m) => String(m.product_id || '')).filter(Boolean));
+			const leftovers = leftoversFor(slots.length ? slots[0].day : day0).filter((x) => !planned.has(x.p.name.toLowerCase()) && !linked.has(String(x.p.id)));
 			if (leftovers.length)
 			{
 				const slot = slots[0];
@@ -809,6 +826,8 @@
 		const note = fields.has('instructions') || !o.instructions ? o.title : `${o.title}\n\n${o.instructions}`;
 		const body = { day: o.day, type: 'note', note };
 		if (o.section) body.section_id = parseInt(o.section, 10);
+		// A leftover's note is linked to it: its picture, and Basil Server marks the meal done when it's eaten
+		if (o.productId) body.product_id = parseInt(o.productId, 10);
 		const r = await post('/objects/meal_plan', body);
 		const id = r && r.created_object_id;
 		const uf = {};
@@ -834,7 +853,7 @@
 		el.disabled = true;
 		try
 		{
-			await addPlanNote({ day: to.day, section: to.section, title: p.name });
+			await addPlanNote({ day: to.day, section: to.section, title: p.name, productId: p.id });
 			toast(`Planned ${p.name} for ${when(to.day, to.section)}`);
 		}
 		catch (e) { toast('Failed to add to the meal plan: ' + e.message, { error: true }); }
@@ -983,7 +1002,7 @@
 		{
 			if (r !== 'ok' || !valid()) return null;
 			if (st.kind === 'note') return { kind: 'note', title: st.note.trim() };
-			if (st.kind === 'leftover') { const p = pickedP(); return p && { kind: 'note', title: p.name }; }
+			if (st.kind === 'leftover') { const p = pickedP(); return p && { kind: 'note', title: p.name, productId: p.id }; }
 			if (st.kind === 'recipe') { const rec = pickedR(); return rec && { kind: 'recipe', id: rec.id, n: st.n, title: rec.name }; }
 			const p = pickedP();
 			return p && { kind: 'product', id: p.id, n: st.n, qu: p.qu_id_stock, title: p.name };
@@ -1005,7 +1024,7 @@
 		}
 		try
 		{
-			if (what.kind === 'note') await addPlanNote({ day: to.day, section: to.section, title: what.title });
+			if (what.kind === 'note') await addPlanNote({ day: to.day, section: to.section, title: what.title, productId: what.productId });
 			else
 			{
 				const body = what.kind === 'recipe'

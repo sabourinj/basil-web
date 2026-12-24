@@ -482,6 +482,13 @@
 				if (!left) break;
 			}
 			entries = entries.filter((e) => e.amount > 0);
+			// Basil Server 0.8.34: a leftover eaten marks the first meal it's planned for, today or before, done
+			if (!body.spoiled && (ufValues.get('products:' + p.id) || {}).leftover === '1')
+			{
+				const meal = meal_plan.filter((m) => m.product_id == p.id && (m.type === 'note' || m.type === 'product') && m.done != 1 && m.day <= day(0))
+					.sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id)[0];
+				if (meal) meal.done = 1;
+			}
 			return log();
 		}
 		if (kind === 'open')

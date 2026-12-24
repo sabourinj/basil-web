@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.101
+
+- **A planned leftover is linked to its leftover**, as on Android and iOS. Planning one from Leftovers to eat, or adding Leftovers to a meal, saves the meal with the leftover's product as well as its name.
+  - **It shows the leftover's picture** in place of the note icon: the takeout box, or the meal's picture when the leftover was saved from one. A leftover planned before this, by name only, gets it too.
+  - **It's marked done once the leftover is eaten**, on Basil Server 0.8.34 or later: scanning the leftover out marks the first meal it's planned for, today or earlier, as done. Throwing it out doesn't.
+  - The meal keeps its name once the leftover is all eaten and removed.
+
 ## 0.5.100
 
 - **Plan: no Save leftovers under a meal that's a leftover already**, as on Android and iOS. A leftover planned from Leftovers to eat (or added from the leftovers in stock) is one, and so is a leftover product put on the plan.
