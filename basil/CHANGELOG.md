@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.94
+
+- **Edit product: Notes fold away**, like Due dates. Notes is closed for a product without any, and tapping it opens the box; a product that has notes opens with them showing.
+- **Edit product: Use first shows a location**, not "Its default location". With none set, it shows the product's own location, selected, and follows Default location if that changes; picking that same location keeps none set. Grocy uses a product with none set from wherever it's opened or due soonest, so picking any location, the product's own once another was set, sets it. Move when opened needs a location set to move to, so saving a product that moves when opened, with none set, sets the product's own.
+
 ## 0.5.93
 
 - **Chores: Reschedule**, as Grocy's. A chore's sheet has Reschedule, which moves the next time to another day, makes it someone else's turn, or both. It's for the next time only: once it's done or skipped, the chore is back to its usual schedule and turns. While it lasts, the sheet says so under Schedule ("Moved to Fri, Dec 26 · Sam's turn"), and Reschedule offers Back to usual. It changes the chore, so it needs Manage on Chores, as Pause and Edit do.
