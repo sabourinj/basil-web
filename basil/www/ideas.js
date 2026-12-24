@@ -37,12 +37,25 @@
 	window.addEventListener('hashchange', () => { shuffle = {}; });
 	const shuffled = (id) => (id in shuffle ? shuffle[id] : (shuffle[id] = Math.random()));
 
+	// Under a tile: who asked for it, or why it's there
+	function tileSub(f)
+	{
+		const q = B.recipeRequestOf && B.recipeRequestOf(f.recipe_id);
+		if (q) return `${icon(q.mine ? 'thumbUp' : 'thumbUpLine', 'tiny')}${esc('Requested by ' + B.whoAsked(q))}`;
+		return f.due_score > 0 ? 'Uses things due soon' : 'All in stock';
+	}
+
 	function ideasCard(slot)
 	{
 		const ai = aiReady();
 		const recipe = (id) => S.data.recipes.find((r) => r.id == id);
-		const cookable = S.data.fulfillment.filter((f) => f.need_fulfilled == 1 && !B.noIngredients(f) && recipe(f.recipe_id) && recipe(f.recipe_id).type === 'normal')
-			.sort((a, b) => ((b.due_score || 0) > 0) - ((a.due_score || 0) > 0) || shuffled(a.recipe_id) - shuffled(b.recipe_id)).slice(0, 6);
+		const fulfil = (id) => S.data.fulfillment.find((f) => f.recipe_id == id) || { recipe_id: id };
+		// Recipes people asked for come first, most wanted first, whether or not they're all in stock; then
+		// what's all in stock, the ones using things due soon first
+		const requested = (S.data.recipeRequests || []).filter((q) => recipe(q.recipe_id) && recipe(q.recipe_id).type === 'normal').map((q) => fulfil(q.recipe_id));
+		const asked = new Set(requested.map((f) => String(f.recipe_id)));
+		const cookable = requested.concat(S.data.fulfillment.filter((f) => f.need_fulfilled == 1 && !B.noIngredients(f) && recipe(f.recipe_id) && recipe(f.recipe_id).type === 'normal' && !asked.has(String(f.recipe_id)))
+			.sort((a, b) => ((b.due_score || 0) > 0) - ((a.due_score || 0) > 0) || shuffled(a.recipe_id) - shuffled(b.recipe_id))).slice(0, Math.max(6, requested.length));
 		const sec = slot.section ? slot.section.id : '';
 		const at = `data-day="${slot.day}" data-section="${sec}"`;
 		const working = I.state === 'loading';
@@ -58,7 +71,7 @@
 			// Tapped, it opens the recipe, as a meal on the plan does; held, it drags onto a meal
 			const opens = !!B.openRecipe;
 			return `<div class="lo${opens ? ' opens' : ''}" data-recipe="${r.id}" ${opens ? `data-act="recipe-open" data-id="${r.id}"` : ''} title="${opens ? `Open ${esc(r.name)}, or drag it onto a meal to plan it` : 'Drag onto a meal to plan it'}">${links() && !opens ? `<a href="${U('/recipes?recipe=' + r.id)}" title="Open ${esc(r.name)} in Grocy">${pic}</a>` : pic}
-				<div class="lb"><b>${esc(r.name)}</b><small>${f.due_score > 0 ? 'Uses things due soon' : 'All in stock'}</small>
+				<div class="lb"><b>${esc(r.name)}</b><small>${tileSub(f)}</small>
 				<button class="btn" data-act="make-plan" data-id="${r.id}" ${at}>${icon('calendar')}Plan</button></div></div>`;
 		}).join('');
 		const ask = ai ? `<button class="lo ask" data-act="ideas-open" ${at}>${icon('sparkle')}<b>${working ? 'Working…' : 'Suggest'}</b><small>New ideas from Gemini</small></button>` : '';

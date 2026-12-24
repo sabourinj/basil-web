@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.85
+
+- **Plan puts requested recipes first.** What can I make? starts with the recipes people asked for, most wanted first, even ones missing something, each saying who asked; then what's all in stock. Adding a recipe to the plan lists the requested ones first too. Marking one done on the plan clears its requests, so it drops back.
+
 ## 0.5.84
 
 - **Request a recipe.** Anyone who can see the recipes can tap **Request it** on one to ask for it to be made, once each; tap again (**Requested**) to take it back. A card shows how many asked, and the recipe says who. The new **Requested** filter lists the requested recipes, most wanted first. Requests stay until the recipe is marked done on the meal plan. Needs Basil Server 0.8.25.
