@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.87
+
+- **A recipe's ingredient search lists parent products first.** As you type, parent products (any of their kinds will do) come first, then a Specific products divider and the individual products.
+- **Produce in the ingredient search.** With Produce without barcodes on, fruit and vegetables that aren't products yet are listed under Produce; picking one makes it a product, as the produce picker does.
+
 ## 0.5.86
 
 - **Dashboards, one at a time.** With more than one (Stock and each custom entity shown on Dashboards), a dropdown beside the period picks which to show; the choice is kept.

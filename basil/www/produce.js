@@ -326,5 +326,24 @@
 		drawAmount(s);
 	});
 
-	Object.assign(B, { openProduce, loadCatalog, emojiPicture });
+	// For other searches (a recipe's ingredients): produce matching [q] that isn't a product yet, the catalogue
+	// loading the first time (empty until it has); and a pick made a product, its id
+	function produceMatches(q, limit)
+	{
+		if (!catalog) { loadCatalog().catch(() => {}); return []; }
+		if (!q.trim() || /^\d+$/.test(q.trim())) return [];
+		const have = inGrocy();
+		return search(q, '').filter((it) => !have.has(plu(it, false))).slice(0, limit || 4);
+	}
+	async function produceProduct(code)
+	{
+		const it = (catalog || []).find((x) => x.code === code);
+		if (!it) throw new Error('That produce isn’t in the list.');
+		remember(plu(it, false));
+		const made = await ensureProduct(it, false);
+		await loadStock();
+		return made.id;
+	}
+
+	Object.assign(B, { openProduce, loadCatalog, emojiPicture, produceMatches, produceProduct });
 })(window.Basil);
