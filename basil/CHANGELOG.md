@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.81
+
+- **A recipe leads with Cook step by step**, where Use ingredients was. Use ingredients took a recipe's whole ingredient list out of stock in one tap, often more than was really used, so the card no longer has it. Cooking mode's last page still offers **Take the ingredients out of stock**, once you've stepped through the recipe. A recipe with no steps yet shows **Add steps** there instead, to someone who can edit it.
+- **Edit product folds Location and Product group** to one row each saying what's chosen, like a custom entity's pick fields. Tap a row to show its chips; picking one folds it again.
+
 ## 0.5.80
 
 - **The Act as bar fits its Stop button.** The bar is a little taller (52px), so Stop sits inside it instead of hanging over the page. It's the same yellow in light and dark themes, as in the Android app.

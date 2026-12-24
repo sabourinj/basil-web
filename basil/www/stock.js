@@ -782,6 +782,20 @@
 			freeze: parseInt(p.default_best_before_days_after_freezing, 10) || 0, thaw: parseInt(p.default_best_before_days_after_thawing, 10) || 0,
 			noFreeze: p.should_not_be_frozen == 1, notes: htmlToText(p.description), brand: p.brand || '', x: {}
 		};
+		// Location and Product group fold to one row saying what's chosen, like a custom entity's
+		// pick-from-a-list field; tapping it shows the chips, and picking one folds it again
+		const locName = (v) => (S.data.locations.find((l) => String(l.id) === v) || {}).name || 'None';
+		const grpName = (v) => (v && (S.data.groups.find((g) => String(g.id) === v) || {}).name) || 'Ungrouped';
+		const foldPick = (k, label, chosen, chips) => `<div class="field pick-field" data-fold-field="${k}"><label>${label}</label>
+			<button type="button" class="pick-sum" data-fold="${k}" aria-expanded="false"><span>${esc(chosen)}</span>${icon('chevD')}</button>
+			<div class="chips" data-pick="${k}">${chips}</div></div>`;
+		const fold = (field, open) =>
+		{
+			field.classList.toggle('open', open);
+			const b = field.querySelector('[data-fold]');
+			b.setAttribute('aria-expanded', open);
+			b.querySelector('svg').outerHTML = icon(open ? 'chevU' : 'chevD');
+		};
 		const dayField = (k, label) => `<div class="field"><label>${label}</label><input type="number" min="0" inputmode="numeric" data-f="${k}" value="${st[k] || ''}" placeholder="0 (off)"></div>`;
 		const sheet = openSheet(`
 			<div class="grab"></div>
@@ -794,11 +808,9 @@
 			<form id="edit-form">
 				<div class="field"><label>Item name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
 				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
-				<label class="dlg-label">Default location</label>
-				<div class="chips" data-pick="location_id">${S.data.locations.map((l) => `<button type="button" class="chip ${String(l.id) === st.location_id ? 'on' : ''}" data-v="${l.id}">${locIcon(l)}${esc(l.name)}</button>`).join('')}</div>
+				${foldPick('location_id', 'Default location', locName(st.location_id), S.data.locations.map((l) => `<button type="button" class="chip ${String(l.id) === st.location_id ? 'on' : ''}" data-v="${l.id}">${locIcon(l)}${esc(l.name)}</button>`).join(''))}
 				${useUpFrom(p)}
-				<label class="dlg-label">Product group</label>
-				<div class="chips" data-pick="product_group_id">${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button></div>
+				${foldPick('product_group_id', 'Product group', grpName(st.product_group_id), `${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button>`)}
 				<label class="dlg-label">Low alert at</label>
 				<div class="stepper small"><div class="what"><div class="big" data-out="min">${nf.format(st.min)}</div><div class="muted">${esc(B.quName(p.qu_id_stock, 2))}</div></div>
 					<button type="button" class="round" data-step="-1">${icon('minus')}</button><button type="button" class="round" data-step="1">${icon('plus')}</button></div>
@@ -818,12 +830,26 @@
 		sheet._edit = st;
 		sheet.addEventListener('click', (e) =>
 		{
+			const toggle = e.target.closest('[data-fold]');
+			if (toggle)
+			{
+				const field = toggle.closest('.pick-field');
+				const open = !field.classList.contains('open');
+				sheet.querySelectorAll('.pick-field.open').forEach((f) => fold(f, false));
+				fold(field, open);
+			}
 			const chip = e.target.closest('[data-pick] [data-v]');
 			if (chip)
 			{
 				const k = chip.parentNode.dataset.pick;
 				st[k] = k === 'due_type' ? parseInt(chip.dataset.v, 10) : chip.dataset.v;
 				chip.parentNode.querySelectorAll('[data-v]').forEach((c) => c.classList.toggle('on', c === chip));
+				const field = chip.closest('.pick-field');
+				if (field)
+				{
+					field.querySelector('[data-fold] span').textContent = k === 'location_id' ? locName(st[k]) : grpName(st[k]);
+					fold(field, false);
+				}
 			}
 			const step = e.target.closest('[data-step]');
 			if (step)

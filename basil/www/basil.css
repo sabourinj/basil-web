@@ -1135,6 +1135,12 @@ button.card:active {
 	border-radius: 25px;
 }
 
+/* The lead action takes a whole row; a button left alone after it fills its row too. */
+.action-grid .btn.wide,
+.action-grid .btn.wide ~ .btn:last-child:nth-child(even) {
+	grid-column: 1 / -1;
+}
+
 .stepper {
 	display: flex;
 	align-items: center;
@@ -1250,6 +1256,15 @@ button.card:active {
 
 .pick-field.open .pick-sum {
 	border-color: var(--border-strong);
+}
+
+/* Edit product renders its chips up front and folds them with the row */
+.pick-field:not(.open) > .chips[data-pick] {
+	display: none;
+}
+
+.pick-field > .chips[data-pick] {
+	margin-top: 10px;
 }
 
 .field input:focus,
@@ -4908,23 +4923,6 @@ button.ingredient:hover {
 }
 
 /* A recipe's steps, numbered in green circles */
-.steps-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	margin: 18px 0 10px;
-}
-
-.steps-head .section-label {
-	margin: 0 6px;
-}
-
-.steps-head .btn {
-	height: 40px;
-	padding: 0 16px;
-}
-
 ol.recipe-steps {
 	list-style: none;
 	counter-reset: step;
