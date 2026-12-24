@@ -6737,3 +6737,18 @@ select.chip.dash-board,
 		box-shadow: inset 3px 0 var(--accent);
 	}
 }
+
+/* An unknown barcode's Create product sits at the right of the alert, so the card stays thin;
+   on a phone it says only Create */
+.result.err > .pills {
+	flex: none;
+	align-self: center;
+	margin-top: 0;
+	white-space: nowrap;
+}
+
+@media (max-width: 699px) {
+	.result.err > .pills .wide {
+		display: none;
+	}
+}

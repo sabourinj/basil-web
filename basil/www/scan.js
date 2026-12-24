@@ -195,7 +195,7 @@
 		{
 			// An unknown barcode: Create product here, and on grocy its own page beside it
 			const create = r.unknown && r.code && !/^grcy:/i.test(r.code);
-			return `<div class="card result err">${icon('alert')}<div class="body"><div class="title">${esc(r.error).replace(/\n/g, '<br>')}</div>${r.code ? `<div class="faint">${esc(r.code)}</div>` : ''}${create ? `<div class="pills"><button class="pill" data-act="r-create">${icon('plus', 'tiny')}Create product</button>${links() ? `<a class="muted" href="${U('/purchase?barcode=' + encodeURIComponent(r.code))}">Create it in Grocy →</a>` : ''}</div>` : ''}</div>${close}</div>`;
+			return `<div class="card result err">${icon('alert')}<div class="body"><div class="title">${esc(r.error).replace(/\n/g, '<br>')}</div>${r.code ? `<div class="faint">${esc(r.code)}${create && links() ? ` · <a class="muted" href="${U('/purchase?barcode=' + encodeURIComponent(r.code))}">Create it in Grocy →</a>` : ''}</div>` : ''}</div>${create ? `<div class="pills"><button class="pill" data-act="r-create" title="Create product">${icon('plus', 'tiny')}Create<span class="wide">&nbsp;product</span></button></div>` : ''}${close}</div>`;
 		}
 		if (r.linking)
 		{

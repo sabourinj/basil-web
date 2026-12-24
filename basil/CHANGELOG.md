@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.109
+
+- **An unknown barcode's alert stays thin.** Create product moved to the right of the alert, beside its close button, instead of on a line of its own; on grocy, *Create it in Grocy* follows the barcode. On a phone the button says only Create.
+
 ## 0.5.108
 
 - **Plan: a note can be edited.** Its ⋯ menu has Edit note, to change what it says. A school meal's can't: it comes from the school's menu.
