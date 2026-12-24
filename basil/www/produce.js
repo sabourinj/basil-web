@@ -246,6 +246,9 @@
 		if (same)
 		{
 			await post('/objects/product_barcodes', { product_id: same.id, barcode: code, amount: 1 });
+			// Its emoji fills a missing picture, as on Android and iOS; one it has stays
+			if (!same.picture_file_name)
+				emojiPicture(it.emoji).then((blob) => B.setProductPicture(same.id, blob)).then(() => loadStock()).catch(() => {});
 			return { id: same.id, newly: false };
 		}
 		let group = S.data.groups.find((g) => /^fresh produce$/i.test(g.name)) || S.data.groups.find((g) => /^produce$/i.test(g.name));

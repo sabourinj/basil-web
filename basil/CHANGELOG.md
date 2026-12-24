@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.99
+
+- **Produce without a barcode: a product already there by that name gets its emoji as a picture only if it has none**, as on Android and iOS. Before, it got no picture at all.
+
 ## 0.5.98
 
 - **Activity**, in place of Recently added, on Basil Server 0.8.32 or later: what's happened across the household, newest first, as a timeline by day. Stock added, used, thrown out, opened and moved; new products; what went on the shopping lists; recipes added, cooked and asked for; meals planned; chores done and skipped; your custom lists' items and logs; and for admins, people added, API keys, devices paired and sign-ins. Each says who did it and how they were connected ("Sam · Basil Capture · Kitchen"); an undone change is struck through. Someone sees the modules they manage, and an admin everything. Filters at the top pick the sources, kept in this browser; Show older goes back further.
