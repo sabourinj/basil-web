@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.80
+
+- **The Act as bar fits its Stop button.** The bar is a little taller (52px), so Stop sits inside it instead of hanging over the page. It's the same yellow in light and dark themes, as in the Android app.
+
 ## 0.5.79
 
 - **Settings shows only what you can change.** On Basil Server, Locations, Product groups, Quantity units, Unit conversions and Stores show to people with Manage on Stock. Shopping lists show to people with Manage on the shopping list, and the meals of a day to people with Manage on the meal plan. Custom entities lists only the ones you manage, and Add custom entity shows only to admins. A module you can't see has no settings at all. Before, these rows were there for everyone, and adding or changing one was refused by the server.

@@ -5728,7 +5728,11 @@ html.cooking body {
 	box-shadow: 0 6px 12px -8px rgba(0, 0, 0, .35);
 }
 
-/* Act as: a bar across the top while an admin uses Basil as someone else */
+/* Act as: a bar across the top while an admin uses Basil as someone else. The same yellow in
+   both themes, and in the Android app's ActingBar; tall enough for its Stop button */
+:root {
+	--acting-h: 52px;
+}
 .acting-bar {
 	position: sticky;
 	top: 0;
@@ -5736,11 +5740,11 @@ html.cooking body {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	height: 44px;
+	height: var(--acting-h);
 	padding: 0 12px 0 16px;
 	padding-top: env(safe-area-inset-top);
 	box-sizing: content-box;
-	background: var(--warn);
+	background: #ffd59a;
 	color: #3a2a10;
 	font-size: 14px;
 }
@@ -5758,15 +5762,15 @@ html.cooking body {
 	white-space: nowrap;
 }
 .acting-bar .btn {
-	min-height: 32px;
-	padding: 4px 14px;
+	height: 36px;
+	padding: 0 16px;
 	background: rgba(0, 0, 0, .12);
 	color: inherit;
 	border-color: transparent;
 }
 body.acting .sidenav {
-	top: calc(44px + env(safe-area-inset-top));
-	height: calc(100vh - 44px - env(safe-area-inset-top));
+	top: calc(var(--acting-h) + env(safe-area-inset-top));
+	height: calc(100vh - var(--acting-h) - env(safe-area-inset-top));
 }
 
 /* A custom entity's fields: drag one by its handle to reorder them */
