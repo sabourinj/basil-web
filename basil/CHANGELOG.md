@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.93
+
+- **Chores: Reschedule**, as Grocy's. A chore's sheet has Reschedule, which moves the next time to another day, makes it someone else's turn, or both. It's for the next time only: once it's done or skipped, the chore is back to its usual schedule and turns. While it lasts, the sheet says so under Schedule ("Moved to Fri, Dec 26 · Sam's turn"), and Reschedule offers Back to usual. It changes the chore, so it needs Manage on Chores, as Pause and Edit do.
+
 ## 0.5.92
 
 - **Dashboards: the dashboard picker is on the right**, after the period, as Shop's list picker sits. On a phone it wraps under the period, still on the right.

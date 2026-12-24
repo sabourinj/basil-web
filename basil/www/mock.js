@@ -297,6 +297,7 @@
 	const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 	function nextDue(c)
 	{
+		if (c.rescheduled_date) return c.rescheduled_date;
 		if (c.period_type === 'manually') return '2999-12-31 23:59:59';
 		const last = choreLog(c.id)[0];
 		const start = asDate(c.start_date);
@@ -334,7 +335,7 @@
 			const who = users.find((u) => u.id == c.next_execution_assigned_to_user_id) || null;
 			return {
 				id: c.id, chore_id: c.id, chore_name: c.name, last_tracked_time: last ? last.tracked_time : null, track_date_only: c.track_date_only,
-				next_estimated_execution_time: nextDue(c), next_execution_assigned_to_user_id: c.next_execution_assigned_to_user_id, is_rescheduled: 0, is_reassigned: 0,
+				next_estimated_execution_time: nextDue(c), next_execution_assigned_to_user_id: c.next_execution_assigned_to_user_id, is_rescheduled: c.rescheduled_date ? 1 : 0, is_reassigned: c.rescheduled_next_execution_assigned_to_user_id ? 1 : 0,
 				next_execution_assigned_user: who
 			};
 		});
@@ -668,6 +669,10 @@
 				const t = body.tracked_time ? (body.tracked_time.length === 10 ? body.tracked_time + ' 00:00:00' : body.tracked_time) : stamp(new Date());
 				const row = { id: nextChoreLog++, chore_id: c.id, tracked_time: c.track_date_only == 1 ? t.slice(0, 10) + ' 00:00:00' : t, done_by_user_id: body.done_by || 1, skipped: body.skipped ? 1 : 0, undone: 0 };
 				chores_log.push(row);
+				// A reschedule is for the next time only
+				c.rescheduled_date = null;
+				c.rescheduled_next_execution_assigned_to_user_id = null;
+				if (c._usual !== undefined) { c.next_execution_assigned_to_user_id = c._usual; delete c._usual; }
 				assignNext(c);
 				return row;
 			}
@@ -680,7 +685,18 @@
 			}
 			if (path === '/chores/executions/calculate-next-assignments')
 			{
-				for (const c of chores.filter((x) => !body.chore_id || x.id == body.chore_id)) if (!c.next_execution_assigned_to_user_id || !String(c.assignment_config).split(',').includes(String(c.next_execution_assigned_to_user_id))) assignNext(c);
+				for (const c of chores.filter((x) => !body.chore_id || x.id == body.chore_id))
+				{
+					// Reassigned for the next time: theirs, and whose turn it was comes back with Back to usual
+					if (c.rescheduled_next_execution_assigned_to_user_id)
+					{
+						if (c._usual === undefined) c._usual = c.next_execution_assigned_to_user_id;
+						c.next_execution_assigned_to_user_id = c.rescheduled_next_execution_assigned_to_user_id;
+						continue;
+					}
+					if (c._usual !== undefined) { c.next_execution_assigned_to_user_id = c._usual; delete c._usual; continue; }
+					if (!c.next_execution_assigned_to_user_id || !String(c.assignment_config).split(',').includes(String(c.next_execution_assigned_to_user_id))) assignNext(c);
+				}
 				return null;
 			}
 			if ((m = path.match(/^\/recipes\/(\d+)\/consume$/)))
