@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.103
+
+- **A planned leftover keeps its picture once it's eaten**, on Basil Server 0.8.37 or later, which copies the leftover's picture to the meals it was planned for before the leftover is removed. Without one, the meal shows the takeout box instead of the note icon, as Android and iOS do.
+
 ## 0.5.102
 
 - **Plan: a leftover leading today keeps its small picture** beside its name, as on Android, instead of a large one across the top of the card. That picture is most often the takeout box.

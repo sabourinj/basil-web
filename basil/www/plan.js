@@ -146,6 +146,8 @@
 			const loPath = lo.picture_file_name && !window.BasilMockApi ? B.productPictureUrl(lo.picture_file_name, 256) : '';
 			return { title: note, note: true, th: thumb(lo, 104, 'sm'), path: loPath, instructions: ufv(m, 'instructions') };
 		}
+		// Its leftover all eaten and gone, with no picture kept (Basil Server 0.8.37 keeps one): the takeout box
+		if (!pic && m.product_id) return { title: note, note: true, th: `<div class="thumb sm">${icon('takeout')}</div>`, path: '', instructions: ufv(m, 'instructions') };
 		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions: ufv(m, 'instructions'), ai: flagged(m, 'ai_generated') };
 	}
 
