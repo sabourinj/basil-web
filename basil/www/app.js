@@ -191,7 +191,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.85';
+	const VERSION = '0.5.86';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1025,7 +1025,7 @@
 		userfields: new Set(),
 		ui: {
 			q: '', loc: 'all', showAll: false, onlyLow: false, onlyDue: false, group: 'all',
-			listId: 1, listOpen: true, lowOpen: false, dueOpen: false,
+			listId: 1, lowOpen: false, dueOpen: false,
 			weekOffset: 0,
 			scanMode: 'purchase', scans: []
 		},
@@ -1956,6 +1956,8 @@
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
 		// A chore paused for a stretch of days: chores.paused_from and paused_until (chores.js)
 		C.chorePause = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('chore_pause'));
+		// A shopping list note's product group and store (shopping_list.product_group_id and shopping_location_id)
+		C.noteDetails = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('shopping_note_details'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
 			? await get('/basil/me/modules').catch(() => null) : null;

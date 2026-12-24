@@ -15,6 +15,11 @@
 	const DAYS_KEY = 'basil.dashboardDays';
 	const days = () => { const d = parseInt(localStorage.getItem(DAYS_KEY), 10); return PERIODS.some((p) => p.days === d) ? d : 30; };
 
+	// With more than one (stock, and each custom entity shown on Dashboards), one at a time, picked from a
+	// dropdown and kept: its key, "stock" or "entity:<id>"
+	const BOARD_KEY = 'basil.dashboardBoard';
+	const pickedSection = (sections) => sections.find((s) => s.key === localStorage.getItem(BOARD_KEY)) || sections[0];
+
 	// The server has them, and this user isn't None on the dashboards module (Basil Server 0.8.17)
 	const shown = () => !!C.dashboards && B.can('dashboards', 'view');
 
@@ -143,16 +148,21 @@
 	{
 		const board = S.data.dashboard && S.data.dashboard.days === days() ? S.data.dashboard : null;
 		if (!board && !loading && failed !== days()) reload();
-		const picker = `<div class="seg dash-period" role="group" aria-label="Period">${PERIODS.map((p) =>
+		const period = `<div class="seg dash-period" role="group" aria-label="Period">${PERIODS.map((p) =>
 			`<button type="button" class="${p.days === days() ? 'on' : ''}" data-act="dash-days" data-days="${p.days}" aria-pressed="${p.days === days()}">${esc(p.label)}</button>`).join('')}</div>`;
+		const sections = board ? board.sections : [];
+		const one = sections.length > 1 ? pickedSection(sections) : null;
+		const boards = one ? `<select class="chip dash-board" data-act-change="dash-board" aria-label="Dashboard">${sections.map((s) =>
+			`<option value="${esc(s.key)}" ${s === one ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}</select>` : '';
+		const picker = `<div class="dash-head">${boards}${period}</div>`;
 		let body;
 		if (!board && failed === days())
 			body = `<div class="empty">${icon('alert')}<b>Couldn’t load the figures</b><div><button type="button" class="btn" data-act="dash-retry" style="margin-top:12px">${icon('refresh')}Try again</button></div></div>`;
 		else if (!board) body = `<div class="stack">${'<div class="skeleton"></div>'.repeat(4)}</div>`;
 		else if (!board.sections.length)
 			body = `<div class="empty">${icon('chart')}<b>Nothing to show yet</b><div>Turn on Show on Dashboards in a custom entity’s settings to see it here.</div></div>`;
-		else body = board.sections.map((s) => `
-			<div class="section-label">${esc(s.title)}</div>
+		else body = (one ? [one] : board.sections).map((s) => `
+			${one ? '' : `<div class="section-label">${esc(s.title)}</div>`}
 			<div class="dash-kpis">${s.kpis.map((k) => kpiTile(k, board)).join('')}</div>
 			<div class="grid dash-charts">${s.charts.map((c) => chartCard(c, board)).join('')}</div>`).join('')
 			+ (board.sections.some((s) => s.entity_id != null) ? '' : `<p class="faint dash-hint">To see a custom entity here too, turn on Show on Dashboards in its settings.</p>`);
@@ -172,6 +182,13 @@
 			renderView();  // asks for the new period
 		},
 		'dash-retry': () => reload()
+	});
+
+	document.addEventListener('change', (e) =>
+	{
+		if (e.target.dataset.actChange !== 'dash-board') return;
+		localStorage.setItem(BOARD_KEY, e.target.value);
+		renderView();
 	});
 
 	Object.assign(B, { loadDashboard });

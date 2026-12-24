@@ -30,8 +30,8 @@
 		for (const it of shownOpen.concat(shown.filter((i) => i.done == 1)))
 		{
 			const p = it.product_id ? d.productsById.get(String(it.product_id)) : null;
-			// A leftover is listed under Leftovers, ahead of the product groups
-			const key = !p ? '' : B.flagged(p, 'leftover') ? LEFT : (grp(p.product_group_id) || {}).name || '';
+			// A leftover is listed under Leftovers, ahead of the product groups; a note under the group it was given
+			const key = !p ? (grp(it.product_group_id) || {}).name || '' : B.flagged(p, 'leftover') ? LEFT : (grp(p.product_group_id) || {}).name || '';
 			if (!groups.has(key)) groups.set(key, []);
 			groups.get(key).push(it);
 		}
@@ -45,18 +45,15 @@
 		const listed = onList();
 		const lowRows = d.missing.slice().sort((a, b) => a.amount - b.amount || byName(a, b));
 		const dueRows = productRows().filter((r) => r.amount > 0 && r.due && r.due.days <= C.dueSoonDays).sort((a, b) => a.due.days - b.due.days || byName(a, b));
-		const canCollapse = items.length > 0;
-		const listOpen = S.ui.listOpen || !canCollapse;
 
 		v.innerHTML = `
 			${topbar('Shop')}
 			<div class="list-head">
 				${icon('cart')}<h2>${esc((list || {}).name || 'Shopping list')}</h2>
 				<span class="count-pill">${picked.length ? `${shownOpen.length} of ${open.length}` : open.length}</span>
-				${listPicker}
-				${canCollapse ? `<button class="btn ghost" data-act="toggle-list">${listOpen ? 'Collapse' : 'Expand'} ${icon(listOpen ? 'chevU' : 'chevD')}</button>` : ''}
+				<!-- The list always shows; which list it is, when there's more than one, on the right -->
+				<span class="list-head-end">${listPicker}</span>
 			</div>
-			${listOpen ? `
 			<div class="scroller" style="margin-bottom:6px">
 				<button class="chip" data-act="shop-notes">${icon('editNote')}Notes${hasNotes ? '<span class="dot"></span>' : ''}</button>
 				${storeChip(items, picked)}
@@ -68,7 +65,7 @@
 				${anyGroup ? `<div class="section-label">${esc(name === LEFT ? 'Leftovers' : name || 'Other')}</div>` : ''}
 				<div class="grid">${its.map(shopItem).join('')}</div>`).join('')
 				: items.length ? `<div class="empty">${icon('search')}<div>Nothing on this list from ${esc(picked.length === 1 ? storeName(picked[0]) : 'these stores')}.</div><button type="button" class="btn" data-act="shop-stores-clear" style="margin-top:12px">Clear filter</button></div>`
-				: `<div class="empty">${icon('cart')}<b>Your shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}` : ''}
+				: `<div class="empty">${icon('cart')}<b>Your shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}
 
 			<button class="collapsible-head" data-act="toggle-low">${icon('alert', lowRows.length ? '' : 'faint')}Low stock <span class="count-pill">${lowRows.length}</span><span class="act">${S.ui.lowOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.lowOpen ? 'chevU' : 'chevD')}</span></button>
 			${S.ui.lowOpen ? (lowRows.length ? `<div class="grid">${lowRows.map((r) => `
@@ -90,7 +87,7 @@
 						<span class="tag ${r.due.level === 'red' ? 'red' : 'amber'}">${esc(r.due.label)}</span></div>
 					${listed.has(String(r.p.id)) ? `<span class="tag green">${icon('check', 'tiny')}On list</span>` : `<button class="btn" data-act="shop-add-product" data-id="${r.p.id}" data-amount="1" title="An expiring product goes on the list to be replaced">${icon('plus')}Add to list</button>`}
 				</div>`).join('')}</div>` : ''}` : ''}
-			${listOpen ? `<button class="fab" data-act="shop-add" title="Add item" aria-label="Add item">${icon('plus')}</button>` : ''}`;
+			<button class="fab" data-act="shop-add" title="Add item" aria-label="Add item">${icon('plus')}</button>`;
 	}
 
 	const byName = (a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: 'base' });
@@ -102,11 +99,12 @@
 
 	const NO_STORE = 'none';
 	const storeById = (id) => S.data.stores.find((s) => s.id == id);
-	// The key an item files under: its product's store, or none (notes and products without one)
+	// The key an item files under: its product's store, a note's own, or none
 	function storeOf(it)
 	{
 		const p = it.product_id ? S.data.productsById.get(String(it.product_id)) : null;
-		const s = p && p.shopping_location_id ? storeById(p.shopping_location_id) : null;
+		const id = p ? p.shopping_location_id : it.shopping_location_id;
+		const s = id ? storeById(id) : null;
 		return s ? String(s.id) : NO_STORE;
 	}
 	const storeName = (key) => (key === NO_STORE ? 'No store' : (storeById(key) || {}).name || '');
@@ -357,6 +355,10 @@
 			</div>
 			<div class="faint add-hint" id="add-hint"></div>
 			<div class="suggest static" id="add-suggest"></div>
+			${C.noteDetails ? `<div class="note-details" id="add-details" hidden>
+				<div class="field"><label>Product group</label><select data-note="group"><option value="">None</option>${S.data.groups.slice().sort(B.byName).map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></div>
+				<div class="field"><label>Store</label><select data-note="store"><option value="">None</option>${S.data.stores.slice().sort(B.byName).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+			</div>` : ''}
 			<div class="stepper small">
 				<div class="what"><div class="big" id="add-amount">1</div><div class="muted">Amount</div></div>
 				<button class="round" data-act="add-step" data-n="-1">${icon('minus')}</button>
@@ -374,6 +376,9 @@
 			sheet._exact = exact;
 			$('[data-act="add-clear"]', sheet).hidden = !raw;
 			$('#add-hint', sheet).textContent = exact ? 'A product: it comes off the list once it’s bought' : raw ? 'Goes on the list as a note' : '';
+			// A note can say where it files and where it's bought, as a product does
+			const details = $('#add-details', sheet);
+			if (details) details.hidden = !raw || !!exact;
 			$('#add-suggest', sheet).innerHTML = exact && hits.length === 1 ? '' : hits.map((p) =>
 			{
 				const r = S.data.rowsById.get(String(p.id));
@@ -401,10 +406,12 @@
 			return shopAddProduct(sheet._exact.p.id, amount);
 		}
 		const note = q.value.trim().slice(0, 200);
+		const pick = (k) => { const el = sheet.querySelector(`[data-note="${k}"]`); return el && el.value ? parseInt(el.value, 10) : null; };
+		const details = C.noteDetails ? { product_group_id: pick('group'), shopping_location_id: pick('store') } : {};
 		closeSheet();
 		try
 		{
-			await post('/objects/shopping_list', { product_id: null, note, amount: Math.max(0.1, Math.min(10000, amount)), shopping_list_id: listId(), done: 0 });
+			await post('/objects/shopping_list', { product_id: null, note, amount: Math.max(0.1, Math.min(10000, amount)), shopping_list_id: listId(), done: 0, ...details });
 			toast(`Added "${note}" to the shopping list`);
 			await loadShop();
 			renderView();
@@ -426,7 +433,6 @@
 		'shop-stores-clear': () => setStores([]),
 		'shop-add-product': (el) => shopAddProduct(el.dataset.id, el.dataset.amount),
 		'p-shop': (el) => shopAddProduct(el.dataset.id, 1),
-		'toggle-list': () => { S.ui.listOpen = !S.ui.listOpen; renderView(); },
 		'toggle-low': () => { S.ui.lowOpen = !S.ui.lowOpen; renderView(); },
 		'toggle-due': () => { S.ui.dueOpen = !S.ui.dueOpen; renderView(); },
 		'add-pick': (el) => { const q = $('#add-q'); q.value = el.dataset.name; $('.sheet.open')._draw(); q.focus(); },
