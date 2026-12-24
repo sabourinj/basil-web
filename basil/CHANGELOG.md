@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.94
+
+- **Recently added**, on Basil Server 0.8.30 or later, for admins and anyone with Manage on Stock. A new page in the menu lists the products made since someone last looked them over, newest first, with when each was made, who made it and how ("Today, 9:20 AM · Sam · Basil Capture · Kitchen"), and its brand, group and location, so a wrong group, a brand stuck in a name, or what the rest of the household added gets noticed. Fix opens its name, brand, product group, default location and picture in place; Save keeps the fix and takes it off the list. Tick some and choose Looks fine, or All look fine. Either way they come off the list for everyone, in every app. The menu shows how many are waiting.
+- More shows a page's count on its card, as the side menu does: Chores' due count, and Recently added's.
+
 ## 0.5.93
 
 - **Chores: Reschedule**, as Grocy's. A chore's sheet has Reschedule, which moves the next time to another day, makes it someone else's turn, or both. It's for the next time only: once it's done or skipped, the chore is back to its usual schedule and turns. While it lasts, the sheet says so under Schedule ("Moved to Fri, Dec 26 · Sam's turn"), and Reschedule offers Back to usual. It changes the chore, so it needs Manage on Chores, as Pause and Edit do.
