@@ -282,7 +282,9 @@
 			<div class="sheet-head ${r.picture_file_name || r._emoji ? '' : 'no-pic'}">
 				${r.picture_file_name && !window.BasilMockApi ? `<span data-act="photo" data-path="${esc(picturePath(r, 256))}">${recipeThumb(r, 'lg')}</span>` : r._emoji ? recipeThumb(r, 'lg') : ''}
 				<div class="action-grid">
-					<button class="btn primary" data-act="recipe-cook" data-id="${r.id}" ${resolved.length ? '' : 'disabled'}>${icon('dining')}Use ingredients</button>
+					${steps.length
+						? `<button class="btn primary wide" data-act="recipe-cookmode" data-id="${r.id}" title="Cooking mode: one step at a time, full screen">${icon('utensils')}Cook step by step</button>`
+						: `<button class="btn primary wide" data-act="recipe-edit" data-id="${r.id}" title="Add the instructions, one step each, to cook it step by step">${icon('pencil')}Add steps</button>`}
 					<button class="btn" data-act="recipe-shop" data-id="${r.id}" ${short ? '' : 'disabled'}>${icon('cart')}Missing to list</button>
 					${inPlan ? `<button class="btn" data-act="recipe-plan" data-id="${r.id}">${icon('calendar')}Plan it</button>` : ''}
 					<button class="btn" data-act="recipe-edit" data-id="${r.id}">${icon('pencil')}Edit</button>
@@ -297,8 +299,7 @@
 			${resolved.length ? sorted.map(([g, xs]) => `${g ? `<div class="set-sub">${esc(g)}</div>` : ''}<div class="ingredients">${xs.map(ingredientRow).join('')}</div>`).join('')
 				: `<div class="card note-card"><b>No ingredients yet</b><div class="muted">Add them with Edit, and Basil checks them against your stock.</div></div>`}
 			${f && parseFloat(f.costs) > 0 ? `<div class="faint" style="margin:8px 4px 0">About ${esc(money(parseFloat(f.costs)))} at last prices</div>` : ''}
-			${steps.length ? `<div class="steps-head"><div class="section-label">Instructions</div>
-				<button class="btn primary" data-act="recipe-cookmode" data-id="${r.id}" title="Cooking mode: one step at a time, full screen">${icon('utensils')}Cook step by step</button></div>
+			${steps.length ? `<div class="section-label" style="margin-top:16px">Instructions</div>
 				<ol class="card recipe-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`;
 	}
 
@@ -712,7 +713,6 @@
 		recipe: (el) => openRecipe(el.dataset.id),
 		'recipe-filter': (el) => { S.ui.recipeFilter = el.dataset.id; renderView(); },
 		'recipe-servings': (el) => changeServings(el.dataset.id, parseInt(el.dataset.n, 10)),
-		'recipe-cook': (el) => cook(el.dataset.id),
 		'recipe-cookmode': (el) => B.cookMode(el.dataset.id),
 		'recipe-shop': (el) => shopMissing(el.dataset.id),
 		'recipe-plan': (el) => planRecipe(el.dataset.id),

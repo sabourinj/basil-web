@@ -44,8 +44,9 @@ the features only Basil Server has (such as its shared Gemini key), and installs
   pictures, drag and drop to another day or meal, and a menu to move or delete a meal. Leftovers to eat and yesterday's unfinished meals show up
   on top. **What can I make?** lists Grocy recipes you can cook from stock; with Gemini it suggests meals from
   what's expiring, with pictures, and plans them.
-* **Recipes:** Grocy's recipes with what's in stock for each, servings, **Cook it** (takes the ingredients out
-  of stock), **Missing to list**, **Plan it**, and adding or editing recipes and their ingredients.
+* **Recipes:** Grocy's recipes with what's in stock for each, servings, **Cook step by step** (cooking mode,
+  whose last step can take the ingredients out of stock), **Missing to list**, **Plan it**, and adding or
+  editing recipes, their ingredients and their steps.
 * **Chores:** what's overdue, due today and due soon, ticked off with undo, skipped or done another day, and
   added or edited with their schedule, whose turn it is, and a product each one uses up.
 * **Custom entities:** a page for each of Grocy's custom entities (your own lists), with their items and fields. On
