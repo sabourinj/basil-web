@@ -859,7 +859,7 @@ button.card:active {
 	color: var(--text-2);
 }
 
-.empty svg {
+.empty > svg {
 	width: 40px;
 	height: 40px;
 	color: var(--text-3);

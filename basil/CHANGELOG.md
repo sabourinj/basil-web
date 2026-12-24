@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.107
+
+- **The Clear and Scan buttons on an empty Stock line their icons up with their words again.** The empty state's big icon rule also reached the buttons' icons and lifted them 8px.
+
 ## 0.5.106
 
 - **Create product takes a name another product has, on Basil Server 0.8.38 or later**, where two products may share a name. The sheet says so under the name and suggests a brand to tell them apart. On grocy, whose names must differ, it still refuses the name, and now says so as you type.
