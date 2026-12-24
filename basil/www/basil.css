@@ -5087,7 +5087,9 @@ html.cooking body {
 @media not ((min-width: 760px) and (min-aspect-ratio: 1/1)) {
 	.cook.has-pic > * { grid-column: 1; }
 	.cook.has-pic > .cook-top { grid-row: 1; }
-	.cook.has-pic > .cook-bar { grid-row: 2; margin-bottom: 12px; }
+	/* The slice stands half again as tall as the header and bar it sits behind (90px of them without a notch,
+	   so 45px more, and half of whatever a notch adds), so the picture shows, as on Basil Android */
+	.cook.has-pic > .cook-bar { grid-row: 2; margin-bottom: calc(57px + max(0px, env(safe-area-inset-top, 0px) - 20px) / 2); }
 	.cook.has-pic > .cook-view { grid-row: 3; }
 	.cook.has-pic > .cook-nav { grid-row: 4; }
 

@@ -697,6 +697,32 @@
 				}
 				return null;
 			}
+			// Basil Server's recipe from a meal idea or an import, roughly: each ingredient on the product of that name,
+			// or a new one; a staple or water none matches is left out. Amounts are shown as written.
+			if (path === '/basil/recipes')
+			{
+				const recipe = { id: nextId('recipes'), name: body.name, type: 'normal', base_servings: body.servings || 1, desired_servings: body.servings || 1,
+					description: (body.steps || []).map((x) => `<p>${String(x).replace(/</g, '&lt;')}</p>`).join(''), picture_file_name: null, not_check_shoppinglist: 0 };
+				recipes.push(recipe);
+				const norm = (x) => String(x || '').trim().toLowerCase().replace(/(es|s)$/, '');
+				const made = (body.ingredients || []).map((g) =>
+				{
+					let p = products.find((x) => norm(x.name) === norm(g.stock_item)) || products.find((x) => norm(x.name) === norm(g.name));
+					let created = false;
+					if (!p)
+					{
+						if (g.from === 'staple' || /^(water|ice)$/i.test(g.name)) return { name: g.name, product_id: null, product_name: null, created: false, skipped: true };
+						const name = g.name[0].toUpperCase() + g.name.slice(1);
+						p = { id: nextId('products'), name, active: 1, location_id: 3, qu_id_stock: 1, qu_id_purchase: 1, qu_id_consume: 1, product_group_id: null, picture_file_name: null, description: '', min_stock_amount: 0, default_best_before_days: 0, due_type: 1 };
+						products.push(p);
+						created = true;
+					}
+					recipes_pos.push({ id: nextPos++, recipe_id: recipe.id, product_id: p.id, amount: 1, qu_id: p.qu_id_stock, ingredient_group: null, note: g.note || null,
+						variable_amount: [g.amount, g.unit].filter((x) => x != null && x !== '').join(' ') || null, only_check_single_unit_in_stock: 1, not_check_stock_fulfillment: 0, price_factor: 1 });
+					return { name: g.name, product_id: p.id, product_name: p.name, created, skipped: false };
+				});
+				return { created_object_id: recipe.id, ingredients: made };
+			}
 			if (path === '/stock/shoppinglist/clear')
 			{
 				shopping_list = shopping_list.filter((i) => !(i.shopping_list_id == (body.list_id || 1) && (!body.done_only || i.done == 1)));

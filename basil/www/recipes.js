@@ -384,17 +384,35 @@
 
 	async function addRecipe()
 	{
+		// With Gemini and Basil Server, a recipe can come from a photo of it or a file instead
+		const importable = canImport();
 		const r = await dialog(`
 			<h3>Add recipe</h3>
+			${importable ? `<p class="faint" style="margin:-4px 0 10px">Import one from a photo of the page or card, or a file (a picture, PDF or text), and Gemini reads it in. Or give a name and write it yourself.</p>
+			<div class="action-grid" style="margin-bottom:14px">
+				<button class="btn" data-import="camera">${icon('camera')}Take a picture</button>
+				<button class="btn" data-import="file">${icon('file')}Choose a file</button>
+			</div>
+			<input type="file" accept="image/*" capture="environment" multiple hidden data-pick="camera">
+			<input type="file" accept="${IMPORT_ACCEPT}" multiple hidden data-pick="file">`
+				: C.recipeSteps && B.aiAllowed() ? '<p class="faint" style="margin:-4px 0 10px">Turn on Gemini AI in Settings to import a recipe from a photo or file.</p>' : ''}
 			<div class="field"><label>Name</label><input data-name maxlength="120" placeholder="Taco night"></div>
-			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Next</button></div>`, (box) =>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Next</button></div>`, (box, done) =>
 		{
 			const input = box.querySelector('[data-name]');
 			input.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.querySelector('[data-dlg="ok"]').click(); });
 			box._name = () => input.value.trim();
-			setTimeout(() => input.focus(), 50);
+			box.querySelectorAll('[data-import]').forEach((b) => b.addEventListener('click', () => box.querySelector(`[data-pick="${b.dataset.import}"]`).click()));
+			box.querySelectorAll('[data-pick]').forEach((f) => f.addEventListener('change', () =>
+			{
+				if (!f.files.length) return;
+				box._files = [...f.files];
+				done('import');
+			}));
+			if (!importable) setTimeout(() => input.focus(), 50);
 			S.ui.dlgBox = box;
 		});
+		if (r === 'import') return importRecipe(S.ui.dlgBox._files);
 		const name = S.ui.dlgBox._name();
 		if (r !== 'ok') return;
 		if (!name) return toast('Give it a name.', { error: true });
@@ -406,6 +424,160 @@
 			openEditor(res.created_object_id);
 		}
 		catch (e) { toast(/UNIQUE/i.test(e.message) ? `There's already a recipe called ${name}.` : e.message, { error: true }); }
+	}
+
+	// ---------------------------------------------------------------- import
+
+	// A recipe from a photo or a file: Gemini reads it into the shape Basil Server's POST /basil/recipes takes (as a
+	// saved meal idea is), and the server matches each ingredient to a product, or makes one for what's missing.
+	// Android's RecipeImport asks Gemini the same, word for word: change both together.
+	const canImport = () => C.recipeSteps && B.aiReady();
+	const IMPORT_ACCEPT = 'image/*,application/pdf,text/plain,text/markdown,text/html,.txt,.md,.html,.htm';
+	// What Gemini is sent at most: the server passes on 20 MB, and base64 makes a file a third bigger
+	const IMPORT_MAX_BYTES = 14 * 1024 * 1024;
+	const IMPORT_MAX_PRODUCTS = 1000;
+
+	function importPrompt(products)
+	{
+		const listed = products.slice(0, IMPORT_MAX_PRODUCTS);
+		return [
+			"You are reading a recipe for Basil, a household's kitchen app, from what's attached: a photo of a cookbook page or a handwritten card, a screenshot, or a document.",
+			'A recipe can run across several pages or photos: read everything attached, in order, as one recipe.',
+			'If nothing attached is a recipe, answer with "found": false and, in "problem", one short sentence saying what you see instead. Otherwise "found" is true and "problem" is "".',
+			'',
+			"Copy the recipe as it is written. Don't invent, improve, convert or translate anything. Where a word is hard to read, give your best reading rather than leaving it out.",
+			'',
+			'"title": the recipe\'s own name. Leave out words like "Recipe:", page numbers and credits. If it is written in capitals, give it in title case.',
+			'',
+			'"servings": how many people it serves, as a whole number. For a range ("serves 4-6"), the smaller number. For a yield ("makes 24 cookies", "1 loaf") that doesn\'t say how many people, how many it would usually serve. When it doesn\'t say at all, your best estimate from the amounts.',
+			'',
+			'"ingredients": every ingredient line, in the recipe\'s order, each once. Include the lines under subheadings ("For the sauce:") but not the subheadings themselves, and leave out equipment. A line that names two ingredients ("salt and pepper") is two ingredients.',
+			'- "name": the food itself, as written, without its amount, unit, size, ripeness or preparation: "red onion", "all-purpose flour", "eggs". "2 large ripe bananas, mashed" is "bananas", with "large, ripe, mashed" in "note".',
+			'- "amount": a number: 0.5 for ½, 1.5 for 1 ½, 0.33 for ⅓. For a range ("2-3"), the smaller number. null when the line has no amount ("salt to taste", "oil for frying").',
+			'- "unit": for these units, one of g, kg, mg, ml, l, tsp, tbsp, cup, oz, lb, however the recipe writes them ("tablespoons" is tbsp, "grams" is g). Any other unit as one short singular word, as written ("clove", "can", "pinch", "slice", "stick", "bunch"). "" for a plain count ("3 eggs", "2 onions"). Keep the recipe\'s own unit: never convert one unit into another. When a line gives two ("1 cup (240 ml)"), use the first.',
+			'- "note": the rest of the line, short: preparation, size and anything else ("finely chopped", "softened", "large", "optional", "plus more to serve"), and a range or second unit you didn\'t use ("2-3", "240 ml"). "" when there\'s nothing.',
+			'- "stock_item": when the ingredient is plainly one of the household\'s products listed below, that product\'s name exactly as listed; otherwise "". Only the same food: "Large Brown Eggs" for eggs, but not "Butter" for margarine or "Milk" for buttermilk.',
+			'- "from": "stock" when "stock_item" is set; otherwise "staple" for salt, pepper, cooking oil and water; otherwise "buy".',
+			'',
+			'"steps": the method, in order: one step for each numbered step or paragraph, worded as the recipe words it, without the numbers. Keep the amounts, times and temperatures in them. Leave out stories, tips, nutrition and serving suggestions that aren\'t part of making it.',
+			'',
+			"The household's products:",
+			...(listed.length ? listed : ['(none)']),
+			...(products.length > listed.length ? [`(and ${products.length - listed.length} more)`] : []),
+			'',
+			'Answer only with JSON in exactly this shape:',
+			'{"found": true, "problem": "", "title": "the recipe\'s name", "servings": 4, "ingredients": [{ "amount": 2, "unit": "tbsp", "name": "olive oil", "note": "", "stock_item": "Olive Oil", "from": "stock" }], "steps": ["one step of the method"]}'
+		].join('\n');
+	}
+
+	// The answer's shape, for Gemini's structured output
+	const IMPORT_SCHEMA = {
+		type: 'OBJECT', required: ['found', 'problem', 'title', 'servings', 'ingredients', 'steps'],
+		propertyOrdering: ['found', 'problem', 'title', 'servings', 'ingredients', 'steps'],
+		properties: {
+			found: { type: 'BOOLEAN' }, problem: { type: 'STRING' }, title: { type: 'STRING' }, servings: { type: 'INTEGER', nullable: true },
+			ingredients: {
+				type: 'ARRAY',
+				items: {
+					type: 'OBJECT', required: ['amount', 'unit', 'name', 'note', 'stock_item', 'from'],
+					propertyOrdering: ['amount', 'unit', 'name', 'note', 'stock_item', 'from'],
+					properties: {
+						amount: { type: 'NUMBER', nullable: true }, unit: { type: 'STRING' }, name: { type: 'STRING' }, note: { type: 'STRING' },
+						stock_item: { type: 'STRING' }, from: { type: 'STRING', enum: ['stock', 'staple', 'buy'] }
+					}
+				}
+			},
+			steps: { type: 'ARRAY', items: { type: 'STRING' } }
+		}
+	};
+
+	// Gemini's answer as the body of POST /basil/recipes; an Error saying what's wrong when it found no recipe
+	function parseImport(j)
+	{
+		if (!j || typeof j !== 'object') throw new Error('Gemini gave no recipe. Try again.');
+		const text = (x) => String(x == null ? '' : x).trim();
+		if (j.found === false) throw new Error(text(j.problem) ? `That doesn't look like a recipe: ${text(j.problem).replace(/\.$/, '')}.` : "That doesn't look like a recipe.");
+		const ingredients = (Array.isArray(j.ingredients) ? j.ingredients : []).filter((g) => g && text(g.name)).map((g) => ({
+			name: text(g.name), amount: typeof g.amount === 'number' && g.amount > 0 ? g.amount : null, unit: text(g.unit),
+			note: text(g.note), stock_item: text(g.stock_item), from: ['stock', 'staple', 'buy'].includes(g.from) ? g.from : 'buy'
+		}));
+		// Numbers some recipes keep on their steps ("1.", "Step 2:") go; cooking mode numbers them itself
+		const steps = (Array.isArray(j.steps) ? j.steps : []).map((x) => text(x).replace(/^(?:step\s*)?\d+\s*[.):-]\s*/i, '')).filter(Boolean);
+		if (!ingredients.length && !steps.length) throw new Error('Gemini found no ingredients or steps in it. Try a clearer picture.');
+		const servings = Math.round(Number(j.servings));
+		// A title still in capitals, as a cookbook prints it, in title case
+		let name = text(j.title);
+		if (name && name === name.toUpperCase() && /[A-Z]/.test(name)) name = name.toLowerCase().replace(/(^|[\s(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+		return { name: name || 'Imported recipe', servings: servings >= 1 && servings <= 100 ? servings : 4, ingredients, steps };
+	}
+
+	// A name no recipe has yet: "Banana Bread (2)" beside "Banana Bread"
+	function freeName(name)
+	{
+		const taken = new Set(S.data.recipes.map((r) => String(r.name || '').toLowerCase()));
+		let out = name.slice(0, 190);
+		for (let n = 2; taken.has(out.toLowerCase()); n++) out = `${name.slice(0, 185)} (${n})`;
+		return out;
+	}
+
+	// A file as Gemini takes it: a picture shrunk to a readable JPEG, a PDF as it is, a text file as text
+	async function importPart(file)
+	{
+		const type = file.type || '';
+		if (type.startsWith('image/'))
+		{
+			const blob = await B.shrinkImage(file, 2000, 0.85);
+			return { mimeType: 'image/jpeg', data: await blobBase64(blob), size: blob.size };
+		}
+		if (type === 'application/pdf' || /\.pdf$/i.test(file.name)) return { mimeType: 'application/pdf', data: await blobBase64(file), size: file.size };
+		if (/^text\//.test(type) || /\.(txt|md|html?)$/i.test(file.name))
+		{
+			const words = await file.text();
+			const plain = /html/.test(type) || /\.html?$/i.test(file.name) ? B.htmlToText(words) : words;
+			return { text: `${file.name}:\n${plain.slice(0, 200000)}`, size: plain.length };
+		}
+		throw new Error(`${file.name} isn't a picture, PDF or text file.`);
+	}
+
+	const blobBase64 = (blob) => new Promise((resolve, reject) =>
+	{
+		const fr = new FileReader();
+		fr.onload = () => resolve(String(fr.result).replace(/^data:[^,]*,/, ''));
+		fr.onerror = () => reject(new Error('The file couldn’t be read.'));
+		fr.readAsDataURL(blob);
+	});
+
+	async function importRecipe(files)
+	{
+		if (!files || !files.length) return;
+		const sheet = openSheet(`<div class="grab"></div><h2>Importing a recipe</h2>
+			<p class="muted" data-import-step>Reading ${files.length === 1 ? 'it' : `the ${files.length} pages`}…</p><div class="skeleton"></div>`);
+		const step = (t) => { const el = sheet.querySelector('[data-import-step]'); if (el) el.textContent = t; };
+		try
+		{
+			const parts = [];
+			for (const f of files) parts.push(await importPart(f));
+			if (parts.reduce((n, x) => n + x.size, 0) > IMPORT_MAX_BYTES) throw new Error('That’s too much to send at once. Try fewer pages, or a smaller file.');
+			step('Gemini is reading the recipe…');
+			const products = S.data.products.filter((x) => x.active != 0).map((x) => x.name).sort((a, b) => a.localeCompare(b));
+			const body = parseImport(await B.ai.json(importPrompt(products), 0, IMPORT_SCHEMA, parts.map(({ size, ...x }) => x)));
+			body.name = freeName(body.name);
+			step(`Saving ${body.name}…`);
+			const res = await post('/basil/recipes', body);
+			const made = res.ingredients || [];
+			await Promise.all([loadRecipes(), made.some((g) => g.created) ? B.loadStock().catch(() => {}) : null]);
+			if (S.route === 'recipes') renderView();
+			closeSheet(true);
+			openRecipe(res.created_object_id);
+			const added = made.filter((g) => g.created).map((g) => g.product_name);
+			const left = made.filter((g) => g.skipped).map((g) => g.name);
+			toast(`Imported ${body.name}${added.length ? `. New product${added.length === 1 ? '' : 's'} for what's missing: ${added.join(', ')}` : ''}${left.length ? `. Left out as staples: ${left.join(', ')}` : ''}`);
+		}
+		catch (e)
+		{
+			closeSheet(true);
+			toast("Couldn't import the recipe: " + e.message, { error: true });
+		}
 	}
 
 	async function openEditor(id)

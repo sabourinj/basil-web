@@ -48,15 +48,17 @@
 
 	const model = () => prefs.geminiModel || 'gemini-flash-latest';
 
-	// A JSON answer to a prompt; with a schema (Gemini's OpenAPI subset), in exactly that shape
-	async function json(prompt, temperature, schema)
+	// A JSON answer to a prompt; with a schema (Gemini's OpenAPI subset), in exactly that shape. [attachments] go
+	// before the prompt, for it to read: { mimeType, data } (base64: a picture, a PDF) or { text } (a text file).
+	async function json(prompt, temperature, schema, attachments)
 	{
 		const generationConfig = { responseMimeType: 'application/json', temperature: temperature || 0 };
 		if (schema) generationConfig.responseSchema = schema;
+		const parts = (attachments || []).map((a) => (a.text != null ? { text: a.text } : { inlineData: { mimeType: a.mimeType, data: a.data } }));
 		const j = await call(`models/${model()}:generateContent`, {
-			contents: [{ role: 'user', parts: [{ text: prompt }] }],
+			contents: [{ role: 'user', parts: parts.concat({ text: prompt }) }],
 			generationConfig
-		});
+		}, attachments && attachments.length ? 180000 : 0);
 		const cand = (j.candidates || [])[0];
 		if (!cand)
 		{
