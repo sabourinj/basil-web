@@ -705,7 +705,7 @@
 		// A redraw while typing (Sync finishing) keeps the search box focused where it was
 		const typing = document.activeElement && document.activeElement.id === 'entity-q' ? document.activeElement.selectionStart : null;
 		v.innerHTML = `
-			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="History" aria-label="History">${icon('clock')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
+			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="History" aria-label="History">${icon('history')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${S.ui.entityQ ? '' : 'hidden'}>${icon('x')}</button></label>` : ''}
 			<div class="entity-bar">
@@ -1495,7 +1495,7 @@
 		const amount = st.logAmount && st.logAmount[f.name] != null ? st.logAmount[f.name] : lg.step;
 		return `<div class="field log-field"><label>${label}</label>
 			<div class="log-top"><div class="log-total"><b>${esc(nf.format(parseFloat(v) || 0))}</b>${lg.unit ? `<span>${esc(lg.unit)}</span>` : ''}</div>
-				${log ? `<button type="button" class="btn log-hist" data-log-history="${f.id}">${icon('clock')}History${week.length ? ` · ${esc(amountText(sumOf(week), lg))} this week` : ''}</button>` : ''}</div>
+				${log ? `<button type="button" class="btn log-hist" data-log-history="${f.id}">${icon('history')}History${week.length ? ` · ${esc(amountText(sumOf(week), lg))} this week` : ''}</button>` : ''}</div>
 			${!log ? '<p class="faint" style="margin:4px 0 0">Loading the log…</p>' : !canLog(e) ? '' : `
 			${logsForOthers(log) ? `<div class="chips log-who" role="group" aria-label="Who">${log.people.map((p) => `<button type="button" class="chip ${p.id == who ? 'on' : ''}" data-log-who="${f.id}" data-v="${p.id}" aria-pressed="${p.id == who}">${esc(p.name)}</button>`).join('')}</div>`
 				: `<p class="faint log-as">Logging as ${esc(personName(log, who))}</p>`}
