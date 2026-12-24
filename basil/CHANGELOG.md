@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.108
+
+- **Plan: a note can be edited.** Its ⋯ menu has Edit note, to change what it says. A school meal's can't: it comes from the school's menu.
+
 ## 0.5.107
 
 - **The Clear and Scan buttons on an empty Stock line their icons up with their words again.** The empty state's big icon rule also reached the buttons' icons and lifted them 8px.

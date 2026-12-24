@@ -727,12 +727,14 @@
 			<div class="dlg-list">
 				${m.type === 'recipe' && B.openRecipe && S.data.recipes.some((x) => x.id == m.recipe_id) ? '<button class="dlg-item" data-dlg="recipe"><span><b>Open recipe</b><small>Ingredients, cooking and instructions</small></span></button>' : ''}
 				${info.school ? '' : `<button class="dlg-item" data-dlg="done"><b>${m.done == 1 ? 'Mark not done' : 'Mark done'}</b></button>`}
+				${info.note && !info.school ? '<button class="dlg-item" data-dlg="edit"><b>Edit note</b></button>' : ''}
 				${info.school ? `<button class="dlg-item" data-dlg="hide"><span><b>Hide for ${esc(when(m.day.slice(0, 10)))}</b><small>From the school's menu, so it stays on its day</small></span></button>`
 					: '<button class="dlg-item" data-dlg="move"><b>Change day or meal</b></button><button class="dlg-item danger" data-dlg="delete"><b>Delete</b></button>'}
 			</div>
 			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button></div>`);
 		if (r === 'recipe') return B.openRecipe(m.recipe_id);
 		if (r === 'done') return mealToggle(id);
+		if (r === 'edit') return editNote(m);
 		if (r === 'hide') return hideSchool(m, info);
 		if (r === 'move')
 		{
@@ -753,6 +755,38 @@
 			await loadPlan().catch(() => {});
 			renderView();
 		}
+	}
+
+	// A note's text, as it was added (a meal idea's instructions are in it where Grocy has no userfield for them)
+	async function editNote(m)
+	{
+		const original = (m.note || '').trim();
+		let text = original;
+		const r = await dialog(`
+			<h3>Edit note</h3>
+			<div class="field"><textarea data-note rows="4" maxlength="500" aria-label="Note">${esc(original)}</textarea></div>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok" disabled>Save</button></div>`, (box) =>
+		{
+			const ta = box.querySelector('textarea'), ok = box.querySelector('[data-dlg="ok"]');
+			ta.addEventListener('input', () => { text = ta.value.trim(); ok.disabled = !text || text === original; });
+			setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 50);
+		});
+		if (r !== 'ok' || !text || text === original) return;
+		const was = m.note;
+		m.note = text;
+		renderView();
+		try
+		{
+			await put(`/objects/meal_plan/${m.id}`, { note: text });
+			toast('Note saved');
+		}
+		catch (e)
+		{
+			m.note = was;
+			toast(`Couldn't save the note: ${e.message}`, { error: true });
+		}
+		await loadPlan().catch(() => {});
+		renderView();
 	}
 
 	// A school meal hidden for its day: off the plan, and the server doesn't add it back. Show puts it back.
