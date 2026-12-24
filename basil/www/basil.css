@@ -3213,6 +3213,16 @@ body.auditing .tabbar {
 	margin: 0;
 }
 
+/* Consume's own choice, above the modes; the chosen one in Consume's colour */
+.scan-bottom .scan-sub {
+	margin: 0;
+}
+
+.scan-sub .chip.on {
+	background: var(--warn-soft);
+	color: var(--warn);
+}
+
 #scan-log:not(:empty) {
 	max-width: 760px;
 	margin: 0 auto;
