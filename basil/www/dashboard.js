@@ -154,7 +154,8 @@
 		const one = sections.length > 1 ? pickedSection(sections) : null;
 		const boards = one ? `<select class="chip dash-board" data-act-change="dash-board" aria-label="Dashboard">${sections.map((s) =>
 			`<option value="${esc(s.key)}" ${s === one ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}</select>` : '';
-		const picker = `<div class="dash-head">${boards}${period}</div>`;
+		// The dashboard picked sits on the right, as Shop's list picker does
+		const picker = `<div class="dash-head">${period}${boards}</div>`;
 		let body;
 		if (!board && failed === days())
 			body = `<div class="empty">${icon('alert')}<b>Couldn’t load the figures</b><div><button type="button" class="btn" data-act="dash-retry" style="margin-top:12px">${icon('refresh')}Try again</button></div></div>`;

@@ -6187,18 +6187,23 @@ a.dlg-item {
 
 /* ---------- Dashboards (dashboard.js) ---------- */
 
-/* The dashboard picked (with more than one), and the period */
+/* The period, and the dashboard picked (with more than one) on the right, as Shop's list picker */
 .dash-head {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 12px;
-	margin: 4px 0 6px;
+	margin: 8px 0 16px;
 }
 
 .dash-period {
 	flex: 1 1 280px;
 	max-width: 420px;
+	margin: 0; /* .seg's own, which would sit it 3px above the dashboard picker */
+}
+
+.dash-board {
+	margin-left: auto;
 }
 
 select.chip.dash-board,

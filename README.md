@@ -30,7 +30,7 @@ the features only Basil Server has (such as its shared Gemini key), and installs
     device's location, Do Not Buy, and auto-printed labels.
   * The result card counts down and offers **Undo**, **×N** quantity, **Print**, **Open** and **Link** (a
     multipack to its single item); consumes offer **Shop** and **Block** (Do Not Buy).
-  * **Transfer mode** moves everything scanned to one location. **Leftovers** makes a short-lived product
+  * **Move** moves everything scanned to one location. **Leftovers** makes a short-lived product
     with a label, and deletes it once it's eaten. **Produce** picks fruit and vegetables by name or PLU code.
   * Sounds, vibration, and a **Scan only** mode for a dedicated scanning device.
 * **Stock:** search with suggestions (locations, groups, products), product group cards, filters (in stock / all,

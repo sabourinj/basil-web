@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.92
+
+- **Dashboards: the dashboard picker is on the right**, after the period, as Shop's list picker sits. On a phone it wraps under the period, still on the right.
+
+## 0.5.91
+
+- **Transfer mode is now Move**, as the rest of Scan already says it ("Moving scanned items to", Moved): Move to, Moving to…, Moved!, and Move failed. The server's endpoint is still /transfer.
+
+## 0.5.90
+
+- **Dashboards: the dashboard picker and the period sit level.** The picker sat a few pixels lower than the period selector (7 days to Year) beside it.
+
 ## 0.5.89
 
 - **Scan's Consume: Open or Discard, for the next scan only.** The chips above the modes now read "Next scan only:" Open and Discard. Neither is on until tapped, and a second tap turns it off. Open marks one as opened; Discard uses it up as spoiled (Grocy's spoiled flag), and the result says Discarded. After the scan it's plain Consume again.

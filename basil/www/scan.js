@@ -101,7 +101,7 @@
 		v.innerHTML = `
 			${topbar('Scan', `
 				<button class="icon-btn" data-act="leftovers" title="Add leftovers">${icon('takeout')}</button>
-				<button class="icon-btn ${S.ui.transfer ? 'on' : ''}" data-act="transfer" title="Transfer mode">${icon('moveDown')}</button>`)}
+				<button class="icon-btn ${S.ui.transfer ? 'on' : ''}" data-act="transfer" title="Move">${icon('moveDown')}</button>`)}
 			<div class="scan-screen" id="scan-screen">
 				<div class="scan-input-row">
 					<label class="search">
@@ -828,8 +828,8 @@
 	{
 		if (S.ui.transfer) return endTransfer();
 		const id = await pickDialog({
-			title: 'Transfer to',
-			body: 'Every item you scan moves here, until you end transfer mode.',
+			title: 'Move to',
+			body: 'Every item you scan moves here, until you tap End.',
 			items: S.data.locations.map((l) => ({ value: String(l.id), label: (l.is_freezer == 1 ? '❄ ' : '') + l.name }))
 		});
 		if (!id) return;
@@ -847,7 +847,7 @@
 	async function transferScan(code, opts)
 	{
 		const to = loc(S.ui.transfer);
-		loading(`Transferring to ${to ? to.name : ''}…`, code);
+		loading(`Moving to ${to ? to.name : ''}…`, code);
 		let found;
 		try { found = await productByBarcode(code); }
 		catch (e) { return fail(e.status ? 'Product not found.' : 'Connection Error: Check your network.', code, { server: !e.status }); }
@@ -867,17 +867,17 @@
 			const log = await post(`/stock/products/${p.id}/transfer`, { amount, location_id_from: parseInt(from, 10), location_id_to: parseInt(S.ui.transfer, 10) });
 			const after = await get(`/stock/products/${p.id}`).catch(() => null);
 			showResult({ mode: 'purchase', transfer: true, p, amount, code, time: now(), tid: Array.isArray(log) && log[0] ? log[0].transaction_id : null,
-				stock: after ? parseFloat(after.stock_amount) || 0 : 0, message: 'Transferred!',
-				transferText: `${nf.format(amount)} unit${amount === 1 ? '' : 's'} of ${p.name} transferred from ${(loc(from) || {}).name || '?'} to ${to.name}` });
+				stock: after ? parseFloat(after.stock_amount) || 0 : 0, message: 'Moved!',
+				transferText: `${nf.format(amount)} unit${amount === 1 ? '' : 's'} of ${p.name} moved from ${(loc(from) || {}).name || '?'} to ${to.name}` });
 			buzz(200);
 			flutter();
 			loadStock().catch(() => {});
 		}
 		catch (e)
 		{
-			if (e.status === 405) return fail('Transfer not allowed (Parent Product). Check settings.', code);
+			if (e.status === 405) return fail('Move not allowed (Parent Product). Check settings.', code);
 			if (cantReach(e)) return fail(B.UNREACHABLE, code, { server: true });
-			fail(e.status === 400 ? `The server refused the transfer: ${e.message}` : `Transfer failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
+			fail(e.status === 400 ? `The server refused the move: ${e.message}` : `Move failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
 		}
 	}
 
