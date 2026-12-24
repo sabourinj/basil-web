@@ -1,9 +1,10 @@
 /* Basil Web: Recently added, a page past the tabs (More on phones, the side menu on wider screens).
  * The products made since someone last looked them over (Basil Server's /basil/products/recent, feature
  * "product_review"), newest first, with when, who made them and how they were connected (a Basil Capture,
- * a Basil Bulk panel, a phone, Basil Web). Fix the name, brand, group, location and picture in place, or
- * mark them fine: either takes them off the list for everyone, in every app. For admins and anyone with
- * Manage on Stock. The count beside it in the menu is how many are waiting.
+ * a Basil Bulk panel, a phone, Basil Web). Parent products never wait: the server leaves them out. Tap one
+ * to fix its name, brand, group, location and picture in place, or tick some and Dismiss them (Dismiss with
+ * none ticked is all of them): either takes them off the list for everyone, in every app. For admins and
+ * anyone with Manage on Stock. The count beside it in the menu is how many are waiting.
  * Two views, kept in this browser: cards, one fix open at a time, and a table, a row per product with its
  * cells edited where they are, to go through many at once. A phone scrolls the table sideways, the name
  * staying put. Basil for Android has the cards, in the same words. Loaded after app.js (the shared core, Basil). */
@@ -17,7 +18,7 @@
 
 	S.data.recent = S.data.recent || null;  // the products waiting, once loaded
 	S.data.recentCount = S.data.recentCount || 0;  // how many, for the menu
-	const picked = new Set();  // ids ticked for Looks fine
+	const picked = new Set();  // ids ticked to dismiss
 	let fixing = null;  // the card whose fix is open: { id, name, brand, group, location, photo, preview }
 	const drafts = new Map();  // the table's edits not saved yet, by id, shaped like fixing
 	let loading = null, failed = false;
@@ -112,14 +113,14 @@
 		return `
 			<div class="card recent-item ${on ? 'picked' : ''}">
 				<button type="button" class="check ${on ? 'on' : ''}" data-act="recent-pick" data-id="${it.id}" aria-label="Select ${esc(it.name)}" aria-pressed="${on}">${icon('check')}</button>
-				${thumb(asProduct(it), 104, 'sm')}
-				<div class="body">
-					<div class="title">${esc(it.name)}</div>
-					<div class="meta">${esc(details(it))}</div>
-					<div class="meta faint">${esc(origin(it))}</div>
-				</div>
-				<button type="button" class="icon-btn" data-act="recent-fix" data-id="${it.id}" title="Fix" aria-label="Fix ${esc(it.name)}">${icon('pencil')}</button>
-				<button type="button" class="icon-btn" data-act="recent-ok" data-id="${it.id}" title="Looks fine" aria-label="${esc(it.name)} looks fine">${icon('checkCircle')}</button>
+				<button type="button" class="recent-open" data-act="recent-fix" data-id="${it.id}" title="Fix">
+					${thumb(asProduct(it), 104, 'sm')}
+					<span class="body">
+						<span class="title">${esc(it.name)}</span>
+						<span class="meta">${esc(details(it))}</span>
+						<span class="meta faint">${esc(origin(it))}</span>
+					</span>
+				</button>
 			</div>`;
 	}
 
@@ -137,7 +138,7 @@
 			<div class="card recent-fix" data-fix="${it.id}">
 				<div class="edit-head">
 					<span data-act="recent-photo" data-id="${it.id}" title="Change picture" role="button">${picture}<i>${icon('camera')}</i></span>
-					<div><h2 style="margin:0">Fix</h2><div class="muted">${esc(origin(it))}</div></div>
+					<div><h2 style="margin:0">${esc(it.name)}</h2><div class="muted">${esc(origin(it))}</div></div>
 				</div>
 				<div class="field"><label for="rf-name">Item name</label><input id="rf-name" data-rf="name" value="${esc(f.name)}" maxlength="120"></div>
 				<div class="field"><label for="rf-brand">Brand</label><input id="rf-brand" data-rf="brand" value="${esc(f.brand)}" maxlength="80"></div>
@@ -150,10 +151,10 @@
 
 	// ---------------------------------------------------------------- table
 
-	// A row's last button: Save once something in it changed, Looks fine until then
+	// A row's last cell: Save, once something in it changed
 	const rowButton = (it) => (edited(it)
 		? `<button type="button" class="icon-btn save" data-act="recent-row-ok" data-id="${it.id}" title="Save" aria-label="Save ${esc(it.name)}">${icon('check')}</button>`
-		: `<button type="button" class="icon-btn" data-act="recent-row-ok" data-id="${it.id}" title="Looks fine" aria-label="${esc(it.name)} looks fine">${icon('checkCircle')}</button>`);
+		: '');
 
 	function tableRow(it)
 	{
@@ -182,7 +183,7 @@
 				<table class="recent-table">
 					<thead><tr>
 						<th class="pick"><button type="button" class="check ${all ? 'on' : ''}" data-act="recent-pick-all" aria-label="${all ? 'Select none' : 'Select all'}" aria-pressed="${all}">${icon('check')}</button></th>
-						<th class="name">Name</th><th>Brand</th><th>Product group</th><th>Default location</th><th>Added</th><th>By</th><th class="acts"><span class="sr-only">Save or looks fine</span></th>
+						<th class="name">Name</th><th>Brand</th><th>Product group</th><th>Default location</th><th>Added</th><th>By</th><th class="acts"><span class="sr-only">Save</span></th>
 					</tr></thead>
 					<tbody>${items.map(tableRow).join('')}</tbody>
 				</table>
@@ -225,8 +226,7 @@
 			${n ? `<div class="scroller recent-bar" style="margin-bottom:6px">
 				<button type="button" class="chip" data-act="recent-pick-all">${icon('checks')}${some === n ? 'Select none' : 'Select all'}</button>
 				${asTable ? saveChip(editedIds().length) : ''}
-				${some ? `<button type="button" class="chip on" data-act="recent-ok-picked">${icon('checkCircle')}Looks fine (${some})</button>` : ''}
-				<button type="button" class="chip" data-act="recent-ok-all">${icon('checkCircle')}All look fine</button>
+				<button type="button" class="chip recent-dismiss ${some ? 'on' : ''}" data-act="recent-dismiss">${icon('checkCircle')}${some ? `Dismiss (${some})` : 'Dismiss'}</button>
 			</div>` : ''}`;
 		let body;
 		if (!items && failed)
@@ -241,8 +241,8 @@
 
 	// ---------------------------------------------------------------- doing
 
-	// Takes them off the list at once: saves what was changed in any of them, then marks them all looked
-	// over, as a fix is a look-over. One that fails comes back with what was typed. Gives back the ids that failed
+	// Takes them off the list at once: saves what was changed in any of them, then dismisses them all, as
+	// a fix is a look-over. One that fails comes back with what was typed. Gives back the ids that failed
 	async function commit(ids)
 	{
 		const before = S.data.recent || [];
@@ -309,12 +309,12 @@
 		return [...lost.keys()];
 	}
 
-	// What a toast says once they're saved or marked fine
+	// What a toast says once they're saved or dismissed
 	function doneText(ok)
 	{
-		if (ok.length === 1) return ok[0].fix ? `Saved ${ok[0].body.name || ok[0].it.name}` : `${ok[0].it.name} looks fine`;
+		if (ok.length === 1) return ok[0].fix ? `Saved ${ok[0].body.name || ok[0].it.name}` : `Dismissed ${ok[0].it.name}`;
 		const fixed = ok.filter((w) => w.fix).length;
-		return [fixed && `Saved ${fixed}`, ok.length - fixed && `${ok.length - fixed} marked fine`].filter(Boolean).join(' · ');
+		return [fixed && `Saved ${fixed}`, ok.length - fixed && `Dismissed ${ok.length - fixed}`].filter(Boolean).join(' · ');
 	}
 
 	function openFix(id)
@@ -332,7 +332,7 @@
 		renderView();
 	}
 
-	// The open card's fix goes the same way as the table's: saved, then marked fine
+	// The open card's fix goes the same way as the table's: saved, then dismissed
 	async function saveFix(id)
 	{
 		const it = find(id);
@@ -425,21 +425,21 @@
 			if (picked.size === items.length) picked.clear(); else items.forEach((i) => picked.add(i.id));
 			renderView();
 		},
-		'recent-ok': (el) => { const it = find(el.dataset.id); if (it) commit([it.id]); },
 		'recent-row-ok': (el) => { const it = find(el.dataset.id); if (it) commit([it.id]); },
-		'recent-ok-picked': () => { if (picked.size) commit([...picked]); },
 		'recent-save-edits': () => { const ids = editedIds(); if (ids.length) commit(ids); },
-		'recent-ok-all': async () =>
+		// The ones ticked, or with none ticked all of them, after asking
+		'recent-dismiss': async () =>
 		{
+			if (picked.size) return commit([...picked]);
 			// The ones on screen: one made since it loaded still waits to be seen
 			const ids = (S.data.recent || []).map((i) => i.id);
 			if (!ids.length) return;
 			const one = ids.length === 1 ? S.data.recent[0] : null;
 			const changes = editedIds().length;
-			const ok = await confirmDialog({ icon: 'checkCircle', title: one ? `${one.name} looks fine?` : `All ${ids.length} look fine?`,
+			const ok = await confirmDialog({ icon: 'checkCircle', title: one ? `Dismiss ${one.name}?` : `Dismiss all ${ids.length}?`,
 				body: (one ? 'It comes off Recently added for everyone.' : 'They come off Recently added for everyone.')
 					+ (changes ? (changes === 1 ? ' The change you made is saved first.' : ` The ${changes} you changed are saved first.`) : ''),
-				ok: one ? 'Looks fine' : 'All look fine' });
+				ok: 'Dismiss' });
 			if (ok) commit(ids);
 		},
 		'recent-fix': (el) => openFix(el.dataset.id),

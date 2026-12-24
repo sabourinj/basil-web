@@ -6354,16 +6354,33 @@ select.chip.dash-board,
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	padding: 10px 8px 10px 14px;
+	padding: 10px 14px;
 }
 
 .recent-item.picked {
 	border-color: var(--accent);
 }
 
+.recent-item .recent-open {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	text-align: left;
+	background: none;
+	padding: 0;
+	color: inherit;
+}
+
 .recent-item .body {
 	flex: 1;
 	min-width: 0;
+	display: block;
+}
+
+.recent-item .body > span {
+	display: block;
 }
 
 .recent-item .title {
@@ -6381,8 +6398,9 @@ select.chip.dash-board,
 	color: var(--text-3);
 }
 
-.recent-item .icon-btn {
-	flex: none;
+/* Dismiss sits at the end of its row */
+.recent-bar .recent-dismiss {
+	margin-left: auto;
 }
 
 .recent-fix {

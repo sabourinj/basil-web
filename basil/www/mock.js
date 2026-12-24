@@ -149,7 +149,7 @@
 		return out.sort((a, b) => b.count - a.count);
 	}
 	const oneRequest = (id) => recipeRequests().find((q) => q.recipe_id == id) || { recipe_id: parseInt(id, 10), count: 0, mine: false, by: [] };
-	// Recently added (Basil Server's basil_product_review): products waiting to be looked over, by product id,
+	// Recently added (Basil Server's basil_product_review): products waiting to be looked over (never a parent), by product id,
 	// with when they were made, who made them and how they were connected. A new product waits too.
 	const ago = (hours) => { const d = new Date(); d.setMinutes(d.getMinutes() - Math.round(hours * 60)); return d; };
 	const review = new Map([
@@ -160,7 +160,7 @@
 	]);
 	function recentProducts()
 	{
-		const rows = [...review.entries()].map(([id, r]) => [products.find((p) => p.id === id), r]).filter(([p]) => p)
+		const rows = [...review.entries()].map(([id, r]) => [products.find((p) => p.id === id), r]).filter(([p]) => p && !+p.no_own_stock)
 			.sort((a, b) => a[1].hours - b[1].hours);
 		return rows.map(([p, r]) => ({ id: p.id, name: p.name, brand: p.brand || null, product_group_id: p.product_group_id, location_id: p.location_id,
 			picture_file_name: p.picture_file_name, active: p.active == 1, created: stamp(ago(r.hours)), created_by: r.by,
