@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.89
+
+- **Scan's Consume: Open or Discard, for the next scan only.** The chips above the modes now read "Next scan only:" Open and Discard. Neither is on until tapped, and a second tap turns it off. Open marks one as opened; Discard uses it up as spoiled (Grocy's spoiled flag), and the result says Discarded. After the scan it's plain Consume again.
+
 ## 0.5.88
 
 - **Open from Scan.** Choosing Consume shows two chips above the modes, Consume and Open. Open marks one as opened instead of using it up, for that one scan; then it's back to Consume. Undo undoes it.

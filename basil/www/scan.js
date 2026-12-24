@@ -22,11 +22,12 @@
 	const modes = () => (B.scanOnly() ? MODES.concat([{ id: 'stock', label: 'Stock', icon: 'stock', verb: '' }]) : MODES);
 	const mode = () => modes().find((m) => m.id === S.ui.scanMode) || MODES[0];
 	const deviceLoc = () => (prefs.deviceLocation && loc(prefs.deviceLocation)) || null;
-	// Consume's own choice, in chips above the modes: use it up, or open one. Open lasts one scan,
-	// then it's back to Consume (as Capture's one-off actions do)
+	// Consume's one-off choices, in chips above the modes: open one instead, or discard it (consumed as
+	// spoiled). Either lasts one scan, then it's plain Consume again, as Capture's Opened and Discard do
 	const subHtml = () => `
-		<button class="chip ${S.ui.scanOpen ? '' : 'on'}" data-act="scan-sub" data-id="consume" role="tab">${icon('dining')}Consume</button>
-		<button class="chip ${S.ui.scanOpen ? 'on' : ''}" data-act="scan-sub" data-id="open" role="tab">${icon('open')}Open</button>`;
+		<span class="faint">Next scan only:</span>
+		<button class="chip ${S.ui.scanOnce === 'open' ? 'on' : ''}" data-act="scan-sub" data-id="open" aria-pressed="${S.ui.scanOnce === 'open'}">${icon('open')}Open</button>
+		<button class="chip ${S.ui.scanOnce === 'discard' ? 'on' : ''}" data-act="scan-sub" data-id="discard" aria-pressed="${S.ui.scanOnce === 'discard'}">${icon('trash')}Discard</button>`;
 	const paintSub = () => { const el = $('#scan-sub'); if (el) el.innerHTML = subHtml(); };
 
 	// ---------------------------------------------------------------- camera on the Scan tab
@@ -118,7 +119,7 @@
 					${S.ui.transfer ? `
 					<div class="banner transfer">${icon('moveDown')}<span>Moving scanned items to<b>${esc((loc(S.ui.transfer) || {}).name || '?')}</b></span><button class="btn danger" data-act="transfer-end">End</button></div>` : `
 					${dl && (m.id === 'purchase' || m.id === 'consume') ? `<div class="faint scan-loc">${B.locIcon(dl)}${m.id === 'purchase' ? 'Purchases go to' : 'Consumes from'} ${esc(dl.name)}${m.id === 'consume' ? ' first' : ''}</div>` : ''}
-					${m.id === 'consume' ? `<div class="chips center scan-sub" id="scan-sub" role="tablist">${subHtml()}</div>` : ''}
+					${m.id === 'consume' ? `<div class="chips center scan-sub" id="scan-sub">${subHtml()}</div>` : ''}
 					<div class="mode-switch m-${m.id}" role="tablist">
 						${modes().map((x) => `<button class="${x.id === m.id ? 'on' : ''}" data-act="scan-mode" data-id="${x.id}" role="tab">${icon(x.icon)}${x.label}</button>`).join('')}
 					</div>`}
@@ -178,7 +179,7 @@
 
 	// ---------------------------------------------------------------- the result card
 
-	const verbFor = (r) => r.transfer ? 'Moved' : { purchase: 'Added', consume: 'Used', open: 'Opened' }[r.mode] || '';
+	const verbFor = (r) => r.transfer ? 'Moved' : r.spoiled ? 'Discarded' : { purchase: 'Added', consume: 'Used', open: 'Opened' }[r.mode] || '';
 
 	function resultHtml()
 	{
@@ -348,8 +349,8 @@
 			busy = false;
 			last.at = Date.now();
 			if (liveCam) liveCam.wake();
-			// Open was for this one scan
-			if (S.ui.scanOpen && !S.ui.transfer) { S.ui.scanOpen = false; paintSub(); }
+			// Open or Discard was for this one scan
+			if (S.ui.scanOnce && !S.ui.transfer) { S.ui.scanOnce = null; paintSub(); }
 		}
 	}
 
@@ -384,7 +385,8 @@
 		let row = null;
 		try { row = await barcodeRow(found); } catch (e) { /* use 1 */ }
 		const amount = opts.amount || (row && parseFloat(row.amount) > 0 ? parseFloat(row.amount) : 1);
-		const r = { mode: m.id === 'consume' && S.ui.scanOpen ? 'open' : m.id, code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce };
+		const once = m.id === 'consume' ? S.ui.scanOnce : null;
+		const r = { mode: once === 'open' ? 'open' : m.id, spoiled: once === 'discard', code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce };
 		if (m.id === 'purchase') return purchase(r, found.info);
 		return consumeOrOpen(r);
 	}
@@ -549,11 +551,11 @@
 	{
 		const p = r.p;
 		const dl = deviceLoc();
-		loading(r.mode === 'open' ? 'Opening…' : 'Consuming stock…', r.code);
+		loading(r.mode === 'open' ? 'Opening…' : r.spoiled ? 'Discarding…' : 'Consuming stock…', r.code);
 		const [uf] = await Promise.all([get(`/userfields/products/${p.id}`).catch(() => ({}))]);
 		r.leftover = truthy((uf || {}).leftover);
 		const body = { amount: r.amount };
-		if (r.mode === 'consume') Object.assign(body, { transaction_type: 'consume', spoiled: false });
+		if (r.mode === 'consume') Object.assign(body, { transaction_type: 'consume', spoiled: !!r.spoiled });
 		// Take from this device's location when it has enough there; otherwise let Grocy choose
 		if (dl && r.mode === 'consume')
 		{
@@ -1027,8 +1029,9 @@
 	B.views.scan = renderScan;
 
 	Object.assign(actions, {
-		'scan-mode': (el) => { S.ui.scanMode = el.dataset.id; S.ui.scanOpen = false; S.ui.result = null; buzz(10); renderView(); },
-		'scan-sub': (el) => { S.ui.scanOpen = el.dataset.id === 'open'; buzz(10); paintSub(); },
+		'scan-mode': (el) => { S.ui.scanMode = el.dataset.id; S.ui.scanOnce = null; S.ui.result = null; buzz(10); renderView(); },
+		// A second tap on the chosen one turns it off
+		'scan-sub': (el) => { S.ui.scanOnce = S.ui.scanOnce === el.dataset.id ? null : el.dataset.id; buzz(10); paintSub(); },
 		'cam-start': () => startLiveCam(),
 		'result-close': () => { if (S.ui.link) cancelLink(); else { S.ui.result = null; paintResult(); } },
 		'r-qty': () => changeQty(),

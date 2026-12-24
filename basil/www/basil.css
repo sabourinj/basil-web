@@ -3213,9 +3213,15 @@ body.auditing .tabbar {
 	margin: 0;
 }
 
-/* Consume's own choice, above the modes; the chosen one in Consume's colour */
+/* Consume's one-off choices, above the modes, after their label; the chosen one in Consume's colour */
 .scan-bottom .scan-sub {
 	margin: 0;
+	align-items: center;
+}
+
+.scan-sub > span {
+	font-size: 13px;
+	font-weight: 600;
 }
 
 .scan-sub .chip.on {
