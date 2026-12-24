@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.102
+
+- **Plan: a leftover leading today keeps its small picture** beside its name, as on Android, instead of a large one across the top of the card. That picture is most often the takeout box.
+
 ## 0.5.101
 
 - **A planned leftover is linked to its leftover**, as on Android and iOS. Planning one from Leftovers to eat, or adding Leftovers to a meal, saves the meal with the leftover's product as well as its name.

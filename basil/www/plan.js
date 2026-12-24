@@ -417,9 +417,11 @@
 	{
 		const info = entryInfo(m);
 		if (!info) return '';
-		const big = info.path ? info.path.replace(/best_fit_width=\d+/, 'best_fit_width=960').replace(/&best_fit_height=\d+/, '') : '';
+		const leftover = isLeftoverMeal(m);
+		// A leftover's picture (most often the takeout box) stays small, beside its name
+		const big = info.path && !leftover ? info.path.replace(/best_fit_width=\d+/, 'best_fit_width=960').replace(/&best_fit_height=\d+/, '') : '';
 		// A school meal is eaten at school, and a leftover is one already: nothing to save
-		const save = !info.school && !isLeftoverMeal(m) && B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
+		const save = !info.school && !leftover && B.flag('STOCK') && B.can('stock', 'edit') ? `<div class="hero-acts"><button class="btn" data-act="leftovers">${icon('takeout')}Save leftovers</button></div>` : '';
 		return `
 			<div class="card meal hero ${info.school ? 'school' : ''} ${m.done == 1 ? 'done' : ''} ${drag && drag.id == m.id ? 'lifted' : ''}" data-meal="${m.id}" data-from="${from}" ${info.school ? 'data-fixed="1"' : ''} data-act="meal-open" data-id="${m.id}">
 				${big ? `<div class="hero-pic" ${info.note ? `data-act="photo" data-path="${esc(info.path)}"` : ''}>${imgTag(big)}</div>` : ''}
