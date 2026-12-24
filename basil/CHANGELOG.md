@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.104
+
+- **Scanning out the last of a leftover deletes it again on Basil Server.** The scanner looked for the Leftover flag where grocy keeps it, not where Basil Server does, so an eaten leftover stayed in Stock as out of stock.
+- **An eaten leftover leaves Stock straight away**, instead of showing as out of stock until the next refresh.
+
 ## 0.5.103
 
 - **A planned leftover keeps its picture once it's eaten**, on Basil Server 0.8.37 or later, which copies the leftover's picture to the meals it was planned for before the leftover is removed. Without one, the meal shows the takeout box instead of the note icon, as Android and iOS do.

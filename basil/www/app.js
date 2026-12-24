@@ -194,7 +194,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.103';
+	const VERSION = '0.5.104';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1182,26 +1182,36 @@
 			d.barcodesByProduct.get(k).push(b.barcode);
 		}
 		d.rows = d.products.filter((p) => !isParent(p)).map(makeRow);
+		// An eaten leftover is on its way out: it's deleted, and no list shows it meanwhile
+		const gone = stockOk ? cleanLeftovers(d.rows) : new Set();
+		if (gone.size)
+		{
+			d.products = d.products.filter((p) => !gone.has(String(p.id)));
+			gone.forEach((id) => d.productsById.delete(id));
+			d.rows = d.rows.filter((r) => !gone.has(String(r.p.id)));
+		}
 		d.rowsById = new Map(d.rows.map((r) => [String(r.p.id), r]));
 		// Without Stock, nothing counts as low: every product would read as empty otherwise
 		d.missing = stockOk ? d.rows.filter((r) => r.low) : [];
 		d.missingById = new Map(d.missing.map((r) => [String(r.p.id), r]));
-		cleanLeftovers();
 	}
 
 	// Generic parents (Basil's enrichment makes them) only gather their children's stock
 	const isParent = (p) => flagged(p, 'parent_product');
 
-	// A leftover that's been eaten has no reason to stay in Grocy
-	function cleanLeftovers()
+	// A leftover that's been eaten has no reason to stay in Grocy: deletes them, and returns their ids
+	function cleanLeftovers(rows)
 	{
 		const old = Date.now() - 5 * 60000;
-		for (const r of S.data.rows)
+		const gone = new Set();
+		for (const r of rows)
 		{
 			if (r.amount > 0 || !flagged(r.p, 'leftover')) continue;
 			if (r.p.row_created_timestamp && new Date(r.p.row_created_timestamp.replace(' ', 'T')).getTime() > old) continue;
+			gone.add(String(r.p.id));
 			del(`/objects/products/${r.p.id}`).catch(() => {});
 		}
+		return gone;
 	}
 
 	async function loadShop()

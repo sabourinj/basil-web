@@ -552,8 +552,8 @@
 		const p = r.p;
 		const dl = deviceLoc();
 		loading(r.mode === 'open' ? 'Opening…' : r.spoiled ? 'Discarding…' : 'Consuming stock…', r.code);
-		const [uf] = await Promise.all([get(`/userfields/products/${p.id}`).catch(() => ({}))]);
-		r.leftover = truthy((uf || {}).leftover);
+		// Leftover is the product's own column on Basil Server, a userfield on grocy
+		r.leftover = 'leftover' in p ? truthy(p.leftover) : truthy((await get(`/userfields/products/${p.id}`).catch(() => ({})) || {}).leftover);
 		const body = { amount: r.amount };
 		if (r.mode === 'consume') Object.assign(body, { transaction_type: 'consume', spoiled: !!r.spoiled });
 		// Take from this device's location when it has enough there; otherwise let Grocy choose
