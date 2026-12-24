@@ -384,24 +384,37 @@
 
 	async function addRecipe()
 	{
-		// With Gemini and Basil Server, a recipe can come from a photo of it or a file instead
+		// With Gemini and Basil Server it opens on importing one from a photo of it or a file; Manual entry
+		// switches to giving it a name and writing it yourself, where it opens without them
 		const importable = canImport();
 		const r = await dialog(`
 			<h3>Add recipe</h3>
-			${importable ? `<p class="faint" style="margin:-4px 0 10px">Import one from a photo of the page or card, or a file (a picture, PDF or text), and Gemini reads it in. Or give a name and write it yourself.</p>
-			<div class="action-grid" style="margin-bottom:14px">
-				<button class="btn" data-import="camera">${icon('camera')}Take a picture</button>
-				<button class="btn" data-import="file">${icon('file')}Choose a file</button>
-			</div>
-			<input type="file" accept="image/*" capture="environment" multiple hidden data-pick="camera">
-			<input type="file" accept="${IMPORT_ACCEPT}" multiple hidden data-pick="file">`
-				: C.recipeSteps && B.aiAllowed() ? '<p class="faint" style="margin:-4px 0 10px">Turn on Gemini AI in Settings to import a recipe from a photo or file.</p>' : ''}
-			<div class="field"><label>Name</label><input data-name maxlength="120" placeholder="Taco night"></div>
-			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Next</button></div>`, (box, done) =>
+			${importable ? `<div data-step="import">
+				<div class="import-hero">${icon('sparkle')}</div>
+				<p class="faint import-say">Snap a recipe card or cookbook page, or choose a picture, PDF or text file. Gemini reads in its title, ingredients and steps.</p>
+				<div class="import-btns">
+					<button class="btn primary" data-import="camera">${icon('camera')}Take a picture</button>
+					<button class="btn" data-import="file">${icon('file')}Choose a file</button>
+				</div>
+				<input type="file" accept="image/*" capture="environment" multiple hidden data-pick="camera">
+				<input type="file" accept="${IMPORT_ACCEPT}" multiple hidden data-pick="file">
+				<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn" data-manual>Manual entry</button></div>
+			</div>` : ''}
+			<div data-step="manual"${importable ? ' hidden' : ''}>
+				${C.recipeSteps && B.aiAllowed() && !importable ? '<p class="faint" style="margin:-4px 0 10px">Turn on Gemini AI in Settings to import a recipe from a photo or file.</p>' : ''}
+				<div class="field"><label>Name</label><input data-name maxlength="120" placeholder="Taco night"></div>
+				<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Next</button></div>
+			</div>`, (box, done) =>
 		{
 			const input = box.querySelector('[data-name]');
 			input.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.querySelector('[data-dlg="ok"]').click(); });
 			box._name = () => input.value.trim();
+			box.querySelector('[data-manual]')?.addEventListener('click', () =>
+			{
+				box.querySelector('[data-step="import"]').hidden = true;
+				box.querySelector('[data-step="manual"]').hidden = false;
+				input.focus();
+			});
 			box.querySelectorAll('[data-import]').forEach((b) => b.addEventListener('click', () => box.querySelector(`[data-pick="${b.dataset.import}"]`).click()));
 			box.querySelectorAll('[data-pick]').forEach((f) => f.addEventListener('change', () =>
 			{
@@ -551,7 +564,9 @@
 	{
 		if (!files || !files.length) return;
 		const sheet = openSheet(`<div class="grab"></div><h2>Importing a recipe</h2>
-			<p class="muted" data-import-step>Reading ${files.length === 1 ? 'it' : `the ${files.length} pages`}…</p><div class="skeleton"></div>`);
+			<div class="ideas-loading"><canvas class="salad" width="360" height="300"></canvas>
+			<b data-import-step>Reading ${files.length === 1 ? 'it' : `the ${files.length} pages`}…</b></div>`);
+		B.chefJuggle(sheet.querySelector('canvas'));
 		const step = (t) => { const el = sheet.querySelector('[data-import-step]'); if (el) el.textContent = t; };
 		try
 		{

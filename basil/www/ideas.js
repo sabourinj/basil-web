@@ -499,23 +499,76 @@
 	// ---------------------------------------------------------------- salad toss
 	// A bowl tosses its salad while Gemini thinks (Android's SaladToss, drawn on a canvas)
 
+	// The colours the salad and the juggling chef are drawn in: the theme's text colour, with the cuts in the
+	// sheet's own colour (white on the dark sheet as on Android, plum on the light one)
+	function inkAndCut(canvas)
+	{
+		const css = getComputedStyle(document.documentElement);
+		const sheet = canvas.closest('.sheet') || document.body;
+		const bg = getComputedStyle(sheet).backgroundColor;
+		return {
+			ink: css.getPropertyValue('--text').trim() || '#fff',
+			cut: bg && !/rgba\(.*,\s*0\)|transparent/.test(bg) ? bg : css.getPropertyValue('--bg').trim() || '#6A4560'
+		};
+	}
+
+	// One piece of salad, centred on the origin, [u] its unit and [s] its size: a leaf, a slice of tomato,
+	// cucumber or onion, a crouton, an olive
+	function saladBit(ctx, c, u, kind, s)
+	{
+		const { ink, cut } = c;
+		ctx.fillStyle = ink;
+		ctx.strokeStyle = cut;
+		ctx.lineWidth = u * 0.12 * s;
+		ctx.beginPath();
+		if (kind === 'leaf')
+		{
+			ctx.moveTo(-u * 1.3 * s, 0);
+			ctx.bezierCurveTo(-u * 0.5 * s, -u * 0.9 * s, u * 0.6 * s, -u * 0.8 * s, u * 1.3 * s, 0);
+			ctx.bezierCurveTo(u * 0.6 * s, u * 0.8 * s, -u * 0.5 * s, u * 0.9 * s, -u * 1.3 * s, 0);
+			ctx.fill();
+			ctx.beginPath(); ctx.moveTo(-u * 1.1 * s, 0); ctx.lineTo(u * 1.1 * s, 0);
+			for (const x of [-0.5, 0, 0.5]) { ctx.moveTo(x * u * s, 0); ctx.lineTo((x + 0.3) * u * s, -u * 0.4 * s); ctx.moveTo(x * u * s, 0); ctx.lineTo((x + 0.3) * u * s, u * 0.4 * s); }
+			ctx.stroke();
+		}
+		else if (kind === 'tomato' || kind === 'cucumber' || kind === 'onion')
+		{
+			ctx.arc(0, 0, u * s, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.beginPath();
+			ctx.arc(0, 0, u * 0.7 * s, 0, Math.PI * 2);
+			if (kind === 'onion') ctx.arc(0, 0, u * 0.4 * s, 0, Math.PI * 2);
+			ctx.stroke();
+			if (kind !== 'onion') for (let i = 0; i < (kind === 'tomato' ? 3 : 6); i++)
+			{
+				const a = i / (kind === 'tomato' ? 3 : 6) * Math.PI * 2;
+				ctx.beginPath(); ctx.fillStyle = cut;
+				ctx.arc(Math.cos(a) * u * 0.38 * s, Math.sin(a) * u * 0.38 * s, u * 0.1 * s, 0, Math.PI * 2);
+				ctx.fill(); ctx.fillStyle = ink;
+			}
+		}
+		else if (kind === 'crouton')
+		{
+			ctx.roundRect ? ctx.roundRect(-u * 0.7 * s, -u * 0.7 * s, u * 1.4 * s, u * 1.4 * s, u * 0.25 * s) : ctx.rect(-u * 0.7 * s, -u * 0.7 * s, u * 1.4 * s, u * 1.4 * s);
+			ctx.fill();
+			ctx.fillStyle = cut;
+			for (const [x, y] of [[-0.3, -0.2], [0.25, 0.1], [-0.05, 0.35]]) { ctx.beginPath(); ctx.arc(x * u * s, y * u * s, u * 0.1 * s, 0, Math.PI * 2); ctx.fill(); }
+		}
+		else
+		{
+			ctx.ellipse(0, 0, u * 0.9 * s, u * 0.65 * s, 0, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.beginPath(); ctx.fillStyle = cut; ctx.arc(u * 0.3 * s, 0, u * 0.2 * s, 0, Math.PI * 2); ctx.fill();
+		}
+	}
+
 	function saladToss(canvas)
 	{
 		if (!canvas) return;
 		const ctx = canvas.getContext('2d');
 		const W = canvas.width, H = canvas.height;
-		// Drawn in the theme's text colour, with the cuts in the sheet's own colour: white on the dark
-		// sheet as on Android, plum on the light one (white there vanished into the sheet)
-		let ink = '#fff', cut = '#6A4560';
-		const colours = () =>
-		{
-			const css = getComputedStyle(document.documentElement);
-			ink = css.getPropertyValue('--text').trim() || '#fff';
-			const sheet = canvas.closest('.sheet') || document.body;
-			const bg = getComputedStyle(sheet).backgroundColor;
-			cut = bg && !/rgba\(.*,\s*0\)|transparent/.test(bg) ? bg : css.getPropertyValue('--bg').trim() || cut;
-		};
-		colours();
+		let c = inkAndCut(canvas), ink = c.ink, cut = c.cut;
+		const colours = () => { c = inkAndCut(canvas); ink = c.ink; cut = c.cut; };
 		let checked = 0;
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const PIECES = [
@@ -524,52 +577,7 @@
 			['olive', 0.20, 0.02, 0.30, -200, 0.15, 0.65], ['leaf', -0.02, 0.14, 0.60, 160, 0.10, 0.95]
 		];
 		const u = H * 0.06;
-		const glyph = (kind, s) =>
-		{
-			ctx.fillStyle = ink;
-			ctx.strokeStyle = cut;
-			ctx.lineWidth = u * 0.12 * s;
-			ctx.beginPath();
-			if (kind === 'leaf')
-			{
-				ctx.moveTo(-u * 1.3 * s, 0);
-				ctx.bezierCurveTo(-u * 0.5 * s, -u * 0.9 * s, u * 0.6 * s, -u * 0.8 * s, u * 1.3 * s, 0);
-				ctx.bezierCurveTo(u * 0.6 * s, u * 0.8 * s, -u * 0.5 * s, u * 0.9 * s, -u * 1.3 * s, 0);
-				ctx.fill();
-				ctx.beginPath(); ctx.moveTo(-u * 1.1 * s, 0); ctx.lineTo(u * 1.1 * s, 0);
-				for (const x of [-0.5, 0, 0.5]) { ctx.moveTo(x * u * s, 0); ctx.lineTo((x + 0.3) * u * s, -u * 0.4 * s); ctx.moveTo(x * u * s, 0); ctx.lineTo((x + 0.3) * u * s, u * 0.4 * s); }
-				ctx.stroke();
-			}
-			else if (kind === 'tomato' || kind === 'cucumber' || kind === 'onion')
-			{
-				ctx.arc(0, 0, u * s, 0, Math.PI * 2);
-				ctx.fill();
-				ctx.beginPath();
-				ctx.arc(0, 0, u * 0.7 * s, 0, Math.PI * 2);
-				if (kind === 'onion') ctx.arc(0, 0, u * 0.4 * s, 0, Math.PI * 2);
-				ctx.stroke();
-				if (kind !== 'onion') for (let i = 0; i < (kind === 'tomato' ? 3 : 6); i++)
-				{
-					const a = i / (kind === 'tomato' ? 3 : 6) * Math.PI * 2;
-					ctx.beginPath(); ctx.fillStyle = cut;
-					ctx.arc(Math.cos(a) * u * 0.38 * s, Math.sin(a) * u * 0.38 * s, u * 0.1 * s, 0, Math.PI * 2);
-					ctx.fill(); ctx.fillStyle = ink;
-				}
-			}
-			else if (kind === 'crouton')
-			{
-				ctx.roundRect ? ctx.roundRect(-u * 0.7 * s, -u * 0.7 * s, u * 1.4 * s, u * 1.4 * s, u * 0.25 * s) : ctx.rect(-u * 0.7 * s, -u * 0.7 * s, u * 1.4 * s, u * 1.4 * s);
-				ctx.fill();
-				ctx.fillStyle = cut;
-				for (const [x, y] of [[-0.3, -0.2], [0.25, 0.1], [-0.05, 0.35]]) { ctx.beginPath(); ctx.arc(x * u * s, y * u * s, u * 0.1 * s, 0, Math.PI * 2); ctx.fill(); }
-			}
-			else
-			{
-				ctx.ellipse(0, 0, u * 0.9 * s, u * 0.65 * s, 0, 0, Math.PI * 2);
-				ctx.fill();
-				ctx.beginPath(); ctx.fillStyle = cut; ctx.arc(u * 0.3 * s, 0, u * 0.2 * s, 0, Math.PI * 2); ctx.fill();
-			}
-		};
+		const glyph = (kind, s) => saladBit(ctx, c, u, kind, s);
 		const frame = (now) =>
 		{
 			if (!canvas.isConnected) return;
@@ -618,6 +626,121 @@
 		requestAnimationFrame(frame);
 	}
 
+	// ---------------------------------------------------------------- juggling chef
+	// A chef juggling a tomato, a slice of cucumber and a leaf while Gemini reads a recipe, drawn like the salad
+	// toss (and Android's ChefJuggle, the same numbers): a three-piece cascade, each thrown from near the middle,
+	// across, and caught out at the side. Its time runs in beats, six to the loop: a throw every beat, from
+	// alternate hands, each piece in the air for 2.4 beats and in a hand for 0.6.
+
+	const JUGGLE = { beatMs: 400, air: 2.4, inner: 0.10, outer: 0.30, hand: 0.70, high: 0.52, pieces: [['tomato', 1, 300], ['cucumber', 0.95, -240], ['leaf', 0.85, 200]] };
+
+	// Where a hand is, [side] -1 left or 1 right, at [beat] (0 to 6): it throws as its beat comes round, swings
+	// out empty to catch the next piece 1.4 beats later, and scoops it back in to throw
+	function jugglerHand(side, beat, H)
+	{
+		const J = JUGGLE;
+		const u = ((beat - (side < 0 ? 0 : 1)) % 2 + 2) % 2;
+		const catchAt = J.air - 1;
+		if (u < catchAt)
+		{
+			const e = (1 - Math.cos(Math.PI * u / catchAt)) / 2;
+			return [side * H * (J.inner + (J.outer - J.inner) * e), H * (J.hand - 0.03 * Math.sin(Math.PI * e))];
+		}
+		const q = (u - catchAt) / (2 - catchAt);
+		return [side * H * (J.outer + (J.inner - J.outer) * q), H * (J.hand + 0.04 * Math.sin(Math.PI * q))];
+	}
+
+	// Where piece [k] is at [beat], as [x from the middle, y, how far through its flight (-1 in a hand)]
+	function jugglePiece(k, beat, H)
+	{
+		const J = JUGGLE;
+		const s = ((beat - k) % 3 + 3) % 3;
+		const thrown = Math.round(beat - s + 6) % 6;
+		const from = thrown % 2 ? 1 : -1;
+		if (s >= J.air)
+		{
+			const [x, y] = jugglerHand(-from, beat, H);
+			return [x, y - H * 0.035, -1];
+		}
+		const p = s / J.air;
+		return [H * (from * J.inner + (-from * J.outer - from * J.inner) * p), H * (J.hand - 0.035) - H * J.high * 4 * p * (1 - p), p];
+	}
+
+	function chefJuggle(canvas)
+	{
+		if (!canvas) return;
+		const ctx = canvas.getContext('2d');
+		const W = canvas.width, H = canvas.height, cx = W / 2, u = H * 0.06;
+		let c = inkAndCut(canvas), checked = 0;
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const circle = (x, y, r, colour) => { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+		const line = (pts, width, colour) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
+		const frame = (now) =>
+		{
+			if (!canvas.isConnected) return;
+			if (now - checked > 500) { c = inkAndCut(canvas); checked = now; }
+			const { ink, cut } = c;
+			const beat = still ? 0.9 : (now % (JUGGLE.beatMs * 6)) / JUGGLE.beatMs;
+			ctx.clearRect(0, 0, W, H);
+			// A little dip of the knees with every throw
+			const bob = H * 0.006 * (1 - Math.cos(2 * Math.PI * beat)) / 2;
+			const pieces = JUGGLE.pieces.map((_, k) => jugglePiece(k, beat, H));
+			ctx.save();
+			ctx.translate(0, bob);
+			ctx.fillStyle = 'rgba(0,0,0,.14)';
+			ctx.beginPath(); ctx.ellipse(cx, H * 0.965 - bob, H * 0.24, H * 0.02, 0, 0, Math.PI * 2); ctx.fill();
+			// The jacket, double-breasted, with a neckerchief
+			ctx.fillStyle = ink;
+			ctx.beginPath();
+			ctx.moveTo(cx - H * 0.07, H * 0.665);
+			ctx.lineTo(cx + H * 0.07, H * 0.665);
+			ctx.quadraticCurveTo(cx + H * 0.15, H * 0.665, cx + H * 0.15, H * 0.73);
+			ctx.lineTo(cx + H * 0.18, H * 0.95);
+			ctx.lineTo(cx - H * 0.18, H * 0.95);
+			ctx.lineTo(cx - H * 0.15, H * 0.73);
+			ctx.quadraticCurveTo(cx - H * 0.15, H * 0.665, cx - H * 0.07, H * 0.665);
+			ctx.fill();
+			line([[cx - H * 0.06, H * 0.67], [cx, H * 0.73], [cx + H * 0.06, H * 0.67]], H * 0.014, cut);
+			for (const y of [0.78, 0.845, 0.91]) for (const x of [-0.04, 0.04]) circle(cx + H * x, H * y, H * 0.012, cut);
+			// The head, eyes on the highest piece, and a smile
+			circle(cx, H * 0.57, H * 0.075, ink);
+			const top = pieces.reduce((a, b) => (b[1] < a[1] ? b : a));
+			const look = Math.max(-1, Math.min(1, top[0] / (H * 0.3))) * H * 0.012;
+			for (const x of [-0.028, 0.028]) circle(cx + H * x + look, H * 0.552, H * 0.011, cut);
+			ctx.strokeStyle = cut; ctx.lineWidth = H * 0.01; ctx.lineCap = 'round';
+			ctx.beginPath(); ctx.arc(cx + look * 0.5, H * 0.585, H * 0.026, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+			// The toque: three puffs on a band, cut from the brow
+			for (const [x, y, r] of [[-0.05, 0.43, 0.045], [0.05, 0.43, 0.045], [0, 0.40, 0.06]]) circle(cx + H * x, H * y, H * r, ink);
+			ctx.fillStyle = ink;
+			ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - H * 0.065, H * 0.445, H * 0.13, H * 0.06, H * 0.012) : ctx.rect(cx - H * 0.065, H * 0.445, H * 0.13, H * 0.06); ctx.fill();
+			line([[cx - H * 0.055, H * 0.455], [cx + H * 0.055, H * 0.455]], H * 0.01, cut);
+			line([[cx - H * 0.06, H * 0.508], [cx + H * 0.06, H * 0.508]], H * 0.012, cut);
+			// The arms, from the shoulders out to the elbows and in to the hands, cut from the jacket they cross
+			for (const side of [-1, 1])
+			{
+				const [hx, hy] = jugglerHand(side, beat, H);
+				const arm = [[cx + side * H * 0.13, H * 0.71], [cx + side * H * 0.25, H * 0.81], [cx + hx, hy - bob]];
+				line(arm, H * 0.08, cut);
+				line(arm, H * 0.05, ink);
+				circle(cx + hx, hy - bob, H * 0.032, ink);
+			}
+			ctx.restore();
+			// The pieces, each with a rim of the sheet's colour to stand clear of the chef
+			pieces.forEach(([x, y, p], k) =>
+			{
+				const [kind, size, spin] = JUGGLE.pieces[k];
+				circle(cx + x, y, u * 1.2 * size, cut);
+				ctx.save();
+				ctx.translate(cx + x, y);
+				ctx.rotate((p < 0 ? 0 : spin * p) * Math.PI / 180);
+				saladBit(ctx, c, u, kind, size);
+				ctx.restore();
+			});
+			if (!still) requestAnimationFrame(frame);
+		};
+		requestAnimationFrame(frame);
+	}
+
 	// ---------------------------------------------------------------- events
 
 	Object.assign(actions, {
@@ -652,5 +775,5 @@
 
 	B.on('route', (r) => { if (r === 'plan' && S.ui.planNews) { S.ui.planNews = false; renderNav(); } });
 
-	Object.assign(B, { ideasCard, saladToss, planCookable });
+	Object.assign(B, { ideasCard, saladToss, chefJuggle, planCookable });
 })(window.Basil);

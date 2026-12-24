@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.83
+
+- **Add recipe opens on importing one**, under the AI sparkle: **Take a picture** or **Choose a file**. **Manual entry** switches to naming a new recipe and writing it yourself, which is where it opens when Gemini or Basil Server isn't there to import.
+- **A chef juggles a tomato, a cucumber slice and a leaf** while Gemini reads an imported recipe, drawn like the salad toss of meal ideas.
+- **Swipe a sheet down to close it** on a phone, as on Android: pull from its top, or from anywhere once it's scrolled to the top. Let go short of the way and it springs back; a quick flick closes it too. With a mouse, drag it by the grab bar.
+- **The + sits in the same place on every screen** with a mouse or trackpad. Before, a screen short enough not to scroll (often Plan) had no scroll bar, so its + and page sat a bar's width further right than on Stock. Every page now keeps the bar's room, with nothing drawn where nothing scrolls.
+
 ## 0.5.82
 
 - **Import a recipe from a photo or a file.** Recipes' **+** now offers **Take a picture** (of a cookbook page or a handwritten card) and **Choose a file** (a picture, PDF, text, Markdown or a saved web page; several pages at once read as one recipe). Gemini reads the title, servings, ingredients and steps, matching each ingredient to a product you have where it can; Basil Server saves the recipe, makes a product for anything missing, and leaves out water and staples you don't keep as products, like salt. The new recipe opens, and a note says what was made new and what was left out. Needs Basil Server and Gemini AI.
