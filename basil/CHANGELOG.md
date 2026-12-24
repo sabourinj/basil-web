@@ -1,9 +1,14 @@
 # Changelog
 
-## 0.5.94
+## 0.5.95
 
 - **Recently added**, on Basil Server 0.8.30 or later, for admins and anyone with Manage on Stock. A new page in the menu lists the products made since someone last looked them over, newest first, with when each was made, who made it and how ("Today, 9:20 AM · Sam · Basil Capture · Kitchen"), and its brand, group and location, so a wrong group, a brand stuck in a name, or what the rest of the household added gets noticed. Fix opens its name, brand, product group, default location and picture in place; Save keeps the fix and takes it off the list. Tick some and choose Looks fine, or All look fine. Either way they come off the list for everyone, in every app. The menu shows how many are waiting.
 - More shows a page's count on its card, as the side menu does: Chores' due count, and Recently added's.
+
+## 0.5.94
+
+- **Edit product: Notes fold away**, like Due dates. Notes is closed for a product without any, and tapping it opens the box; a product that has notes opens with them showing.
+- **Edit product: Use first shows a location**, not "Its default location". With none set, it shows the product's own location, selected, and follows Default location if that changes; picking that same location keeps none set. Grocy uses a product with none set from wherever it's opened or due soonest, so picking any location, the product's own once another was set, sets it. Move when opened needs a location set to move to, so saving a product that moves when opened, with none set, sets the product's own.
 
 ## 0.5.93
 
