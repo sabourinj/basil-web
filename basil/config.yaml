@@ -1,7 +1,7 @@
 name: Basil Web
 version: "0.5.84"
 slug: basil
-description: Your pantry on Basil Server or Grocy - scan, check stock, plan meals and shop
+description: Scan things in and out, see what's in the cupboard, plan meals and shop, in your browser
 url: https://github.com/sabourinj/basil-web
 arch:
   - aarch64

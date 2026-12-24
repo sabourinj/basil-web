@@ -1,7 +1,9 @@
-# Basil
+# Basil Web
 
-A friendlier front end for [Grocy](https://grocy.info/): scan, check stock, plan meals and shop.
-The web sibling of [Basil for Android](https://github.com/sabourinj/basil-android).
+Scan things in and out, see what's in the cupboard, plan meals and shop, from any computer or tablet.
+It has the same screens as [Basil for Android](https://github.com/sabourinj/basil-android), and it's the
+handiest place to plan the week and set things up.
 
-Basil opens from Home Assistant's sidebar and uses Home Assistant's login. It works with the
-Grocy community add-on, unmodified. See the **Documentation** tab to set it up.
+Basil Web opens from Home Assistant's sidebar and uses your Home Assistant login. It works with
+[Basil Server](https://github.com/sabourinj/basil-server), or with a Grocy server you already have, as it is.
+See the **Documentation** tab to set it up.
