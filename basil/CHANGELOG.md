@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.98
+
+- **Activity**, in place of Recently added, on Basil Server 0.8.32 or later: what's happened across the household, newest first, as a timeline by day. Stock added, used, thrown out, opened and moved; new products; what went on the shopping lists; recipes added, cooked and asked for; meals planned; chores done and skipped; your custom lists' items and logs; and for admins, people added, API keys, devices paired and sign-ins. Each says who did it and how they were connected ("Sam · Basil Capture · Kitchen"); an undone change is struck through. Someone sees the modules they manage, and an admin everything. Filters at the top pick the sources, kept in this browser; Show older goes back further.
+- **Activity: Needs a look** is the new products no one has looked over, for anyone with Manage on Stock: the table from Recently added, with Dismiss and Save changes as before, and a new product in the timeline that still needs a look says so. The cards view is gone; on a phone, each row's cells stack instead of the table scrolling sideways. The menu's count is still how many need a look.
+- Recently added's old address opens Activity.
+
 ## 0.5.97
 
 - **Custom entities: History has the history icon**, a clock with an arrow going back, as on Android. It was a calendar.

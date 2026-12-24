@@ -151,8 +151,8 @@
 		'set-loc': S_MANAGE, 'set-group': S_MANAGE, 'set-qu': S_MANAGE, 'set-conv': S_MANAGE, 'set-store': S_MANAGE,
 		'set-list': L_MANAGE, 'set-section': M_MANAGE, 'set-section-move': M_MANAGE,
 		// Recently added is for whoever sets up Stock (recent.js)
-		'recent-pick': S_MANAGE, 'recent-pick-all': S_MANAGE, 'recent-dismiss': S_MANAGE,
-		'recent-fix': S_MANAGE, 'recent-save': S_MANAGE, 'recent-photo': S_MANAGE, 'recent-row-ok': S_MANAGE, 'recent-save-edits': S_MANAGE,
+		'recent-pick': S_MANAGE, 'recent-pick-all': S_MANAGE, 'recent-dismiss': S_MANAGE, 'act-review': S_MANAGE,
+		'recent-photo': S_MANAGE, 'recent-row-ok': S_MANAGE, 'recent-save-edits': S_MANAGE,
 		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
 		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
 		'item-save': (el) => [entityModule(el), 'edit'],
@@ -194,7 +194,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.97';
+	const VERSION = '0.5.98';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1967,8 +1967,10 @@
 		C.chorePause = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('chore_pause'));
 		// A shopping list note's product group and store (shopping_list.product_group_id and shopping_location_id)
 		C.noteDetails = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('shopping_note_details'));
-		// Recently added: new products waiting to be looked over (recent.js)
+		// Activity's Needs a look: new products waiting to be looked over (activity.js)
 		C.productReview = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_review'));
+		// Activity: what's happened across the household, by module (activity.js)
+		C.activity = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
 			? await get('/basil/me/modules').catch(() => null) : null;
