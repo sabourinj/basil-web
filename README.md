@@ -138,7 +138,7 @@ for Android scans, instead of typing the URL and key.
 | `repository.yaml` | Makes this repository a Home Assistant add-on repository |
 | `basil/` | The add-on and Docker image: `config.yaml`, `Dockerfile`, `DOCS.md`, `rootfs/` |
 | `basil/rootfs/usr/local/bin/basil-start` | Start script: picks add-on or container mode, writes nginx's site and `config.js` |
-| `basil/www/` | The web app: `index.html`, `basil.css`, `config.js`, `assets/`, `manifest.webmanifest`, and one script per part: `app.js` (core), `camera.js`, `lookup.js`, `stock.js`, `audit.js`, `shop.js`, `scan.js`, `produce.js`, `plan.js`, `ai.js`, `ideas.js`, `recipes.js`, `chores.js`, `entities.js`, `dashboard.js`, `recent.js`, `settings.js` |
+| `basil/www/` | The web app: `index.html`, `basil.css`, `config.js`, `assets/`, `manifest.webmanifest`, and one script per part: `app.js` (core), `camera.js`, `lookup.js`, `stock.js`, `audit.js`, `shop.js`, `scan.js`, `produce.js`, `plan.js`, `ai.js`, `ideas.js`, `recipes.js`, `chores.js`, `entities.js`, `dashboard.js`, `activity.js`, `settings.js` |
 | `basil/www/demo.html`, `mock.js` | Demo with fake data |
 | `extras/grocy-fork/` | Optional: serve it from a Grocy fork |
 

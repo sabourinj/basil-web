@@ -6344,78 +6344,115 @@ select.chip.dash-board,
 	margin: 18px 6px;
 }
 
-/* ---------- Recently added (recent.js) ---------- */
+/* ---------- Activity (activity.js) ---------- */
 
-.recent-grid {
-	align-items: start;
+.act-filters {
+	margin-bottom: 12px;
 }
 
-.recent-item {
+.act-day {
+	margin: 18px 4px 8px;
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--text-2);
+}
+
+.act-day:first-of-type {
+	margin-top: 4px;
+}
+
+.act-list {
+	padding: 4px 0;
+}
+
+.act-item {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: 12px;
-	padding: 10px 14px;
+	padding: 10px 16px;
 }
 
-.recent-item.picked {
-	border-color: var(--accent);
+.act-item + .act-item {
+	border-top: 1px solid var(--border);
 }
 
-.recent-item .recent-open {
+.act-icon {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	background: var(--sunken);
+	color: var(--text-2);
+}
+
+.act-icon svg {
+	width: 20px;
+	height: 20px;
+}
+
+.act-item .body {
 	flex: 1;
 	min-width: 0;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	text-align: left;
-	background: none;
-	padding: 0;
-	color: inherit;
 }
 
-.recent-item .body {
-	flex: 1;
-	min-width: 0;
-	display: block;
-}
-
-.recent-item .body > span {
-	display: block;
-}
-
-.recent-item .title {
+.act-item .title {
 	font-weight: 600;
-	font-size: 16px;
 	overflow-wrap: anywhere;
 }
 
-.recent-item .meta {
+.act-item .meta {
 	font-size: 13px;
 	color: var(--text-2);
 }
 
-.recent-item .meta.faint {
+.act-item .meta.faint {
 	color: var(--text-3);
 }
 
-/* Dismiss sits at the end of its row */
+.act-item.undone .title {
+	color: var(--text-2);
+	text-decoration: line-through;
+	text-decoration-thickness: 1px;
+}
+
+.act-pill {
+	display: inline-block;
+	vertical-align: 1px;
+	margin-left: 4px;
+	padding: 1px 8px;
+	border-radius: 10px;
+	font-size: 12px;
+	font-weight: 700;
+	background: var(--surface-2);
+	color: var(--text-2);
+	text-decoration: none;
+}
+
+.act-pill.warn {
+	background: var(--accent);
+	color: var(--accent-ink);
+	cursor: pointer;
+}
+
+.act-more {
+	display: flex;
+	justify-content: center;
+	margin: 16px 0 8px;
+}
+
+/* Needs a look: Dismiss sits at the end of its row */
+.recent-bar {
+	margin-bottom: 8px;
+}
+
 .recent-bar .recent-dismiss {
 	margin-left: auto;
 }
 
-.recent-fix {
-	padding: 16px;
-	border-color: var(--accent);
-}
-
-.recent-fix .thumb.lg img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-}
-
 .recent-hint {
-	margin: -4px 0 12px;
+	margin: 10px 2px 0;
 	font-size: 13px;
 }
 
@@ -6430,12 +6467,8 @@ select.chip.dash-board,
 	padding: 1px 7px;
 }
 
-/* Recently added's table: a row per product, its cells edited in place. A phone scrolls it sideways,
-   the tick and the name staying put */
-.list-head .recent-views {
-	margin-left: auto;
-}
-
+/* Needs a look's table: a row per product, its cells edited in place. A wide screen scrolls it sideways
+   if it must, the tick and the name staying put; a phone stacks each row's cells */
 .recent-table-wrap {
 	position: relative;
 	padding: 0;
@@ -6584,27 +6617,123 @@ select.chip.dash-board,
 	color: var(--accent);
 }
 
-.recent-table-hint {
-	margin: 10px 2px 0;
-}
-
 @media (max-width: 600px) {
 	.recent-table-wrap {
-		scroll-padding-left: 198px;
+		overflow: visible;
+		scroll-padding-left: 0;
 	}
 
-	.recent-table {
-		min-width: 860px;
+	.recent-table,
+	.recent-table tbody {
+		display: block;
+		min-width: 0;
 	}
 
+	.recent-table thead {
+		display: none;
+	}
+
+	.recent-table tr {
+		display: grid;
+		grid-template-columns: 44px 1fr 1fr auto;
+		grid-template-areas:
+			"pick name name acts"
+			". brand brand brand"
+			". group loc loc"
+			". when by by";
+		column-gap: 6px;
+		padding: 8px 8px 10px 0;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.recent-table tbody tr:last-child {
+		border-bottom: 0;
+	}
+
+	.recent-table td,
+	.recent-table tr.picked td {
+		display: block;
+		/* Chrome doesn't stretch a table cell to its grid area: size it outright */
+		width: 100%;
+		min-width: 0;
+		padding: 2px 0;
+		border: 0;
+		background: none;
+	}
+
+	.recent-table tr.picked {
+		background: var(--surface-2);
+	}
+
+	.recent-table th.pick,
+	.recent-table td.pick,
 	.recent-table th.name,
 	.recent-table td.name {
-		width: 150px;
-		min-width: 150px;
-		max-width: 150px;
+		position: static;
+		width: 100%;
+		min-width: 0;
+		max-width: none;
+		border-right: 0;
+		background: none;
 	}
 
-	.recent-table td.name input {
+	.recent-table td.pick {
+		grid-area: pick;
+		padding: 8px 0 0 10px;
+	}
+
+	.recent-table td.name {
+		grid-area: name;
+	}
+
+	.recent-table td.brand {
+		grid-area: brand;
+	}
+
+	.recent-table td.group {
+		grid-area: group;
+	}
+
+	.recent-table td.loc {
+		grid-area: loc;
+	}
+
+	.recent-table td.when {
+		grid-area: when;
+		font-size: 12px;
+		padding-left: 8px;
+	}
+
+	.recent-table td.by {
+		grid-area: by;
+		font-size: 12px;
 		min-width: 0;
+	}
+
+	.recent-table td.by div {
+		display: inline;
+	}
+
+	.recent-table td.by div::before {
+		content: " · ";
+	}
+
+	.recent-table td.acts {
+		grid-area: acts;
+		width: auto;
+	}
+
+	.recent-table input,
+	.recent-table select {
+		min-width: 0;
+		border-color: var(--border);
+	}
+
+	.recent-table tr.dirty td.pick {
+		box-shadow: none;
+	}
+
+	.recent-table tr.dirty {
+		box-shadow: inset 3px 0 var(--accent);
 	}
 }

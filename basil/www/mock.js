@@ -166,6 +166,57 @@
 			picture_file_name: p.picture_file_name, active: p.active == 1, created: stamp(ago(r.hours)), created_by: r.by,
 			created_by_name: r.by ? (users.find((u) => u.id === r.by) || {}).display_name || null : null, created_via: r.via }));
 	}
+	// Activity (Basil Server's /basil/activity): stock booked here, the new products above, chores done, what's on the
+	// lists and the meal plan, Warranties' items, and a few admin entries, newest first, every source to the demo user
+	const journal = [
+		{ hours: 0.5, product_id: 5, kind: 'consume', amount: 2, by: 2, via: 'Pixel 8' },
+		{ hours: 2, product_id: 2, kind: 'add', amount: 1, by: 1, via: 'Basil Capture · Kitchen' },
+		{ hours: 26, product_id: 17, kind: 'consume', amount: 1, spoiled: true, by: 2, via: 'Basil Web' },
+		{ hours: 30, product_id: 9, kind: 'transfer', amount: 1, by: 1, via: 'Basil Web', to: 2 },
+		{ hours: 50, product_id: 14, kind: 'open', amount: 1, by: 2, via: 'Pixel 8' }
+	];
+	const made = [...review.entries()].map(([id, r]) => ({ id, ...r }));
+	function activityFeed(params)
+	{
+		const name = (id) => (users.find((u) => u.id == id) || {}).display_name || null;
+		const pname = (id) => (products.find((p) => p.id == id) || {}).name || 'a product';
+		const lname = (id) => (locations.find((l) => l.id == id) || {}).name || '';
+		const unit = (p, n) => { const q = quantity_units.find((u) => u.id == (p && p.qu_id_stock)); return q ? (n == 1 ? q.name : q.name_plural || q.name) : ''; };
+		const items = [];
+		const add = (source, id, at, text, detail, user_id, via, extra) => items.push(Object.assign({ id, source, at, text, detail: detail || null,
+			user_id: user_id || null, user_name: name(user_id), via: via || null, undone: false }, extra || {}));
+		journal.forEach((j, i) =>
+		{
+			const p = products.find((x) => x.id == j.product_id);
+			const amt = `${j.amount} ${unit(p, j.amount)}`.trim();
+			const words = { add: [`Added ${pname(j.product_id)}`, [amt, lname(p && p.location_id)].filter(Boolean).join(' · ')],
+				consume: [j.spoiled ? `Threw out ${pname(j.product_id)}` : `Used ${pname(j.product_id)}`, amt],
+				open: [`Opened ${pname(j.product_id)}`, amt], transfer: [`Moved ${pname(j.product_id)}`, `${amt} to ${lname(j.to)}`],
+				inventory: [`Corrected ${pname(j.product_id)}`, amt] }[j.kind] || [`${j.kind} ${pname(j.product_id)}`, amt];
+			add('stock', 'stock_log:' + (i + 1), stamp(ago(j.hours)), words[0], words[1], j.by, j.via, { product_id: j.product_id });
+		});
+		made.forEach((r) => { const p = products.find((x) => x.id === r.id); if (p && !+p.no_own_stock) add('products', 'product:' + r.id, stamp(ago(r.hours)), `Created ${p.name}`,
+			[p.brand, (product_groups.find((g) => g.id == p.product_group_id) || {}).name].filter(Boolean).join(' · '), r.by, r.via, { product_id: r.id, needs_review: review.has(r.id) }); });
+		chores_log.forEach((l) => add('chores', 'chores_log:' + l.id, l.tracked_time, `${l.skipped ? 'Skipped' : 'Did'} ${(chores.find((c) => c.id == l.chore_id) || {}).name || 'a chore'}`,
+			'', l.done_by_user_id, l.done_by_user_id == 2 ? 'Pixel 8' : 'Basil Web', { undone: !!l.undone }));
+		shopping_list.forEach((s) => add('shopping', 'shopping_list:' + s.id, stamp(ago(s.id * 7)), `Put ${s.product_id ? pname(s.product_id) : s.note} on ${(shopping_lists.find((l) => l.id == s.shopping_list_id) || {}).name}`,
+			s.done ? 'Checked off' : '', s.id % 2 ? 1 : 2, s.id % 2 ? 'Basil Web' : 'Pixel 8', { product_id: s.product_id }));
+		meal_plan.forEach((m) => add('meal_plan', 'meal_plan:' + m.id, stamp(ago(m.id * 11 + 3)), `Planned ${m.type === 'recipe' ? (recipes.find((r) => r.id == m.recipe_id) || {}).name : m.type === 'product' ? pname(m.product_id) : m.note}`,
+			`For ${new Date(m.day + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, 1, 'Basil Web'));
+		userobjects.filter((o) => o.userentity_id == 1).forEach((o) => add('entity:1', 'userobjects:' + o.id, stamp(ago(o.id * 40)), 'Added an item', o.basil_code || '', 1, 'Basil Web', { object_id: o.id }));
+		add('admin', 'basil_devices:1', stamp(ago(60)), 'Paired Kitchen', 'Basil Capture', 1, 'Basil Web');
+		add('admin', 'sessions:4', stamp(ago(3)), 'Signed in', 'Chrome on Mac', 2, null);
+		const sources = [['products', 'New products'], ['stock', 'Stock'], ['shopping', 'Shopping'], ['meal_plan', 'Meal plan'], ['chores', 'Chores'], ['entity:1', 'Warranties'], ['admin', 'Admin']]
+			.map(([id, label]) => ({ id, label }));
+		const wanted = params.get('sources') ? params.get('sources').split(',') : null;
+		let list = items.filter((e) => !wanted || wanted.includes(e.source)).sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
+		const before = params.get('before');
+		if (before) { const [bat, bid] = before.split('|'); list = list.filter((e) => e.at < bat || (e.at === bat && e.id < bid)); }
+		const limit = parseInt(params.get('limit'), 10) || 100;
+		const page = list.slice(0, limit);
+		const last = page[page.length - 1];
+		return { sources, items: page, next: list.length > limit && last ? `${last.at}|${last.id}` : null, waiting: recentProducts().length };
+	}
 	const stamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
 	const at = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh || 0, mm || 0, 0, 0); return stamp(d); };
 	// [id, name, period, interval, config, day of month, date only, assignment, consume product, amount, notes]
@@ -605,6 +656,7 @@
 			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
 			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
 			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
+			if (path === '/basil/activity') return activityFeed(new URLSearchParams(qs || ''));
 			if (path === '/chores') return choresCurrent();
 			if (path === '/users') return users;
 			if ((m = path.match(/^\/chores\/(\d+)$/)))
@@ -658,7 +710,12 @@
 				const { id, row } = byBarcode(decodeURIComponent(m[1]));
 				return book(id, m[2], Object.assign({}, body, row && row.amount && !body.amount ? { amount: row.amount } : {}));
 			}
-			if ((m = path.match(/^\/stock\/products\/(\d+)\/(add|consume|open|transfer|inventory)$/))) return book(m[1], m[2], body);
+			if ((m = path.match(/^\/stock\/products\/(\d+)\/(add|consume|open|transfer|inventory)$/)))
+			{
+				const done = book(m[1], m[2], body);
+				journal.push({ hours: 0, product_id: parseInt(m[1], 10), kind: m[2], amount: parseFloat(body.amount) || 1, spoiled: !!body.spoiled, by: 1, via: 'Basil Web', to: body.location_id_to });
+				return done;
+			}
 			if ((m = path.match(/^\/stock\/transactions\/(.+)\/undo$/)))
 			{
 				if (!transactions.has(m[1])) throw err(400, 'This booking was already undone or doesn’t exist');
