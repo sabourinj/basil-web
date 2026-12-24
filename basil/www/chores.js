@@ -249,7 +249,7 @@
 		const items = listedText(d);
 		return `
 			<div class="chore-row" data-act="chore" data-id="${c.chore_id}" role="button">
-				<button class="check" data-act="chore-done" data-id="${c.chore_id}" aria-label="Done" title="Mark done">${icon('check')}</button>
+				<button class="check" data-act="chore-done" data-id="${c.chore_id}" ${mine(c) ? 'data-mine' : ''} aria-label="Done" title="Mark done">${icon('check')}</button>
 				<span class="what"><b>${esc(c.chore_name || (d && d.name) || 'Chore')}</b>${items ? `<small>${esc(items)}</small>` : ''}</span>
 				<span class="tag ${paused(c) ? '' : st.cls}">${paused(c) ? icon('pause', 'tiny') + 'Paused' : esc(st.tag)}</span>
 			</div>`;
@@ -262,7 +262,7 @@
 		const items = listedText(d);
 		return `
 			<div class="card shop-item chore-card ${due.rank === 0 ? 'bad' : ''}" data-act="chore" data-id="${c.chore_id}" role="button">
-				<button class="check" data-act="chore-done" data-id="${c.chore_id}" aria-label="Done" title="Mark done">${icon('check')}</button>
+				<button class="check" data-act="chore-done" data-id="${c.chore_id}" ${mine(c) ? 'data-mine' : ''} aria-label="Done" title="Mark done">${icon('check')}</button>
 				<div class="body">
 					<div class="title">${esc(c.chore_name || (d && d.name) || 'Chore')}</div>
 					${items ? `<div class="meta listed">${esc(items)}</div>` : ''}
@@ -315,8 +315,8 @@
 				${turn ? `<span class="tag ${mine(c) ? 'green' : ''}">${icon('user', 'tiny')}${esc(mine(c) ? 'Your turn' : turn + '’s turn')}</span>` : ''}
 			</div>
 			<div class="action-grid">
-				<button class="btn primary" data-act="chore-done" data-id="${id}">${icon('check')}Done now</button>
-				<button class="btn" data-act="chore-done-at" data-id="${id}">${icon('editDate')}Done another day</button>
+				<button class="btn primary" data-act="chore-done" data-id="${id}" ${mine(c) ? 'data-mine' : ''}>${icon('check')}Done now</button>
+				<button class="btn" data-act="chore-done-at" data-id="${id}" ${mine(c) ? 'data-mine' : ''}>${icon('editDate')}Done another day</button>
 				${scheduled(c) ? `<button class="btn" data-act="chore-skip" data-id="${id}">${icon('chevR')}Skip this time</button>` : ''}
 				<button class="btn" data-act="chore-reschedule" data-id="${id}">${icon('update')}Reschedule</button>
 				${C.chorePause && scheduled(c) || c.paused_until ? `<button class="btn" data-act="chore-pause" data-id="${id}">${icon('pause')}${c.paused_until ? 'Change pause' : 'Pause'}</button>` : ''}
@@ -334,7 +334,7 @@
 			<div class="ingredients">${log.map((l, i) => `
 				<div class="ingredient ok"><span class="mark">${icon(l.skipped == 1 ? 'chevR' : 'check', 'tiny')}</span>
 					<span class="what"><b>${esc(asDate(l.tracked_time).toLocaleDateString(C.locale, { weekday: 'short', month: 'short', day: 'numeric' }))}${String(l.tracked_time).endsWith('00:00:00') ? '' : ' · ' + esc(timeText(asDate(l.tracked_time)))}</b><small>${esc([l.skipped == 1 ? 'Skipped' : 'Done', userName(userById(l.done_by_user_id))].filter(Boolean).join(' by '))}</small></span>
-					${i === 0 ? `<button class="btn ghost" data-act="chore-undo" data-id="${l.id}" data-chore="${id}">${icon('undo')}Undo</button>` : ''}
+					${i === 0 ? `<button class="btn ghost" data-act="chore-undo" data-id="${l.id}" data-chore="${id}" ${C.userId != null && l.done_by_user_id == C.userId ? 'data-mine' : ''}>${icon('undo')}Undo</button>` : ''}
 				</div>`).join('')}</div>` : ''}`;
 	}
 

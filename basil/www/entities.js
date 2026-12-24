@@ -32,6 +32,11 @@
 	// A People field (Basil Server's "user_fields") holds the ids of one or more of the household's users, "1,3"
 	const PEOPLE = 'user';
 	const isPeople = (f) => f.type === PEOPLE;
+	// Mine on a list (Basil Server's "access_mine"): the items a people field names the user on are theirs to
+	// change, all but who they name; the rest only to look at. Their controls carry data-mine (app.js).
+	const mineOn = (e) => !!(C.modules && C.modules['entity:' + e.id] === 'mine');
+	const namesMe = (e, it) => !!it && C.userId != null && fieldsOf(e).some((f) => isPeople(f) && pickedOf(it.values[f.name]).includes(String(C.userId)));
+	const mineAttr = (e, it) => (namesMe(e, it) ? 'data-mine' : '');
 	const typesOffered = () => TYPES.concat(C.userFields ? [{ id: PEOPLE, label: 'People' }] : [], C.fieldLog ? [{ id: 'log', label: 'Log' }] : []);
 	const typeLabel = (t) => (t === 'log' ? 'Log' : t === PEOPLE ? 'People' : (TYPES.find((x) => x.id === t) || { label: t }).label);
 	const presets = (f) => String(f.config || '').split(/\r\n|\r|\n/).map((x) => x.trim()).filter(Boolean);
@@ -1056,6 +1061,8 @@
 			case 'preset-list':
 			case 'preset-checklist':
 			case PEOPLE:
+				// Who an item names is for those who can edit the list to change
+				if (st.lockPeople) return `<label class="dlg-label">${label}</label><div class="set-row static"><span>${esc(pickedOf(v).map((id) => choiceLabel(f, id)).join(', ') || 'No one')}</span></div>`;
 				return pickField(f, v, st, label);
 			case 'link-with-title':
 			{
@@ -1095,7 +1102,7 @@
 	{
 		if (!C.itemLabels) return '';
 		const prefix = cleanPrefix(e.code_prefix);
-		const a = `data-entity="${e.id}" data-id="${it.id}"`;
+		const a = `data-entity="${e.id}" data-id="${it.id}" ${mineAttr(e, it)}`;
 		const sub = st.code ? 'Scan it to find this item again'
 			: prefix ? `Printing its label numbers it ${prefix}-…` : 'No code yet: use a sticker, or give the list a code prefix';
 		return `<label class="dlg-label">Label</label>
@@ -1147,7 +1154,7 @@
 		// msg: a lookup's line under its field. auto: values a lookup (or a new item's defaults) put
 		// in, which another lookup may replace without asking. looked: the code each field last looked up.
 		// pool: the values each text field can suggest. hint: what shows under it now.
-		const st = { entity: e.id, id: it ? it.id : '', code: codeOf(it), values, files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0, pool: {}, hint: {} };
+		const st = { entity: e.id, id: it ? it.id : '', code: codeOf(it), values, mineItem: namesMe(e, it), lockPeople: mineOn(e), files: {}, previews: {}, msg: {}, auto: it ? {} : Object.assign({}, values), autoFiles: {}, looked: {}, seq: 0, pool: {}, hint: {} };
 		for (const f of fieldsOf(e))
 		{
 			const pool = suggestPool(e, f, it && it.id);
@@ -1175,7 +1182,7 @@
 				</div>
 				${formFields(e).filter((f) => f !== iconField(e)).map((f) => fieldInput(f, st.values[f.name], st)).join('')}
 				${it ? labelSection(e, it, st) : ''}
-				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button>${!it && C.itemLabels && printable(e) ? `<button type="button" class="btn" data-act="item-save" data-print="1" data-entity="${e.id}" data-id="">${icon('printer')}Add &amp; print label</button>` : ''}<button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}">${it ? 'Save changes' : 'Add'}</button></div>`;
+				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button>${!it && C.itemLabels && printable(e) ? `<button type="button" class="btn" data-act="item-save" data-print="1" data-entity="${e.id}" data-id="">${icon('printer')}Add &amp; print label</button>` : ''}<button type="button" class="btn primary" data-act="item-save" data-entity="${e.id}" data-id="${it ? it.id : ''}" ${mineAttr(e, it)}>${it ? 'Save changes' : 'Add'}</button></div>`;
 			sheet.scrollTop = keep;
 			const el = focused && sheet.querySelector(`[data-uf="${CSS.escape(focused)}"]`);
 			if (el)
@@ -1460,7 +1467,7 @@
 	const personName = (log, id) => (id == null ? 'Before the log' : ((log.people || []).find((p) => p.id == id) || { name: 'Someone' }).name);
 	const startOfWeek = () => { const d = B.today(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return B.iso(d); };
 	const sumOf = (list) => list.reduce((t, x) => t + x.amount, 0);
-	const canLog = (e) => !B.can || B.can(`entity:${e.id}`, 'edit');
+	const canLog = (e, st) => !B.can || B.can(`entity:${e.id}`, 'edit') || (!!(st && st.mineItem) && B.can(`entity:${e.id}`, 'mine'));
 
 	// Who a tap logs for: the last one picked on this field, else the signed-in user. On a wall tablet
 	// everyone shares one sign-in, so it's picked rather than taken from who's signed in. Only someone who
@@ -1496,7 +1503,7 @@
 		return `<div class="field log-field"><label>${label}</label>
 			<div class="log-top"><div class="log-total"><b>${esc(nf.format(parseFloat(v) || 0))}</b>${lg.unit ? `<span>${esc(lg.unit)}</span>` : ''}</div>
 				${log ? `<button type="button" class="btn log-hist" data-log-history="${f.id}">${icon('history')}History${week.length ? ` · ${esc(amountText(sumOf(week), lg))} this week` : ''}</button>` : ''}</div>
-			${!log ? '<p class="faint" style="margin:4px 0 0">Loading the log…</p>' : !canLog(e) ? '' : `
+			${!log ? '<p class="faint" style="margin:4px 0 0">Loading the log…</p>' : !canLog(e, st) ? '' : `
 			${logsForOthers(log) ? `<div class="chips log-who" role="group" aria-label="Who">${log.people.map((p) => `<button type="button" class="chip ${p.id == who ? 'on' : ''}" data-log-who="${f.id}" data-v="${p.id}" aria-pressed="${p.id == who}">${esc(p.name)}</button>`).join('')}</div>`
 				: `<p class="faint log-as">Logging as ${esc(personName(log, who))}</p>`}
 			<div class="code-row log-add"><input type="number" step="${f.type === 'number-integral' ? '1' : 'any'}" inputmode="decimal" data-log-amount="${esc(f.name)}" value="${esc(amount)}" aria-label="How much">
@@ -1571,7 +1578,7 @@
 			mine.forEach((x) => by.set(x.user_id, (by.get(x.user_id) || 0) + x.amount));
 			return `<div class="chips" style="margin-bottom:10px">${[...by].map(([id, n]) => `<span class="chip">${esc(personName(st.log, id))} · ${esc(amountText(n, lg))}</span>`).join('')}</div>
 				<div class="log-list">${mine.map((x) => `<div class="log-entry"><div><b>${esc(personName(st.log, x.user_id))}</b> · ${esc(amountText(x.amount, lg))}<small>${esc(whenText(x.at))}${x.note && x.user_id != null ? ' · ' + esc(x.note) : ''}</small></div>
-					${canLog(e) && ownsEntry(st.log, x) ? `<button type="button" class="icon-btn" data-log-del="${x.id}" title="Delete" aria-label="Delete">${icon('trash')}</button>` : ''}</div>`).join('')}</div>`;
+					${canLog(e, st) && ownsEntry(st.log, x) ? `<button type="button" class="icon-btn" data-log-del="${x.id}" title="Delete" aria-label="Delete">${icon('trash')}</button>` : ''}</div>`).join('')}</div>`;
 		};
 		dialog(`<h3>${esc(f.caption || f.name)}</h3><div data-rows>${rows()}</div><div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, (box) =>
 		{
@@ -1832,7 +1839,7 @@
 		await loadEntities().catch(() => {});
 		// A new list gets its own access level on Basil Server: fetch them again, or its Fields chip
 		// stays locked until the page reloads
-		if (C.modules) C.modules = await get('/basil/me/modules').catch(() => C.modules);
+		if (C.modules) C.modules = await get(B.modulesPath()).catch(() => C.modules);
 		renderNav();
 		renderView();
 	}

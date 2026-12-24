@@ -119,8 +119,12 @@
 	// Basil Server gives each user None, View, Edit or Manage per module and custom entity
 	// (its "module_access" feature). None hides the module; View hides the controls that change
 	// it; Manage adds the setup ones. Without the feature (grocy) everything is allowed, as before.
-	const LEVEL_RANK = { none: 0, view: 1, edit: 2, manage: 3 };
-	const LEVEL_DOING = { view: 'see', edit: 'change', manage: 'set up' };
+	// Mine (feature "access_mine"), on Chores and the lists only, is View plus what's theirs: Done on
+	// the chores assigned to them, Undo on their own, and Save on the items a people field names them on.
+	// Those controls carry data-mine, and need only Mine.
+	const LEVEL_RANK = { none: 0, view: 1, mine: 2, edit: 3, manage: 4 };
+	const LEVEL_DOING = { view: 'see', mine: 'change', edit: 'change', manage: 'set up' };
+	const modulesPath = () => '/basil/me/modules' + (C.accessMine ? '?mine=1' : '');
 	const MODULE_NAMES = { stock: 'Stock', shopping_list: 'the shopping list', recipes: 'Recipes', meal_plan: 'the meal plan',
 		chores: 'Chores', tasks: 'Tasks', calendar: 'the calendar', dashboards: 'Dashboards' };
 	const can = (module, level) => !C.modules || LEVEL_RANK[C.modules[module] || 'edit'] >= LEVEL_RANK[level];
@@ -128,6 +132,8 @@
 		CALENDAR: 'calendar' };
 	const flag = (name) => serverFlag(name) && (!FLAG_MODULE[name] || can(FLAG_MODULE[name], 'view'));
 	const entityModule = (el) => 'entity:' + (el.dataset.entity || el.dataset.id);
+	// A control on the user's own chore or item (data-mine) needs only Mine on its module
+	const ownOr = (el, need) => (el.dataset.mine != null ? [need[0], 'mine'] : need);
 	// What each action that changes something needs: [module, level], or a function of the clicked element
 	const S_EDIT = ['stock', 'edit'], L_EDIT = ['shopping_list', 'edit'], R_EDIT = ['recipes', 'edit'], M_EDIT = ['meal_plan', 'edit'];
 	const C_EDIT = ['chores', 'edit'], C_MANAGE = ['chores', 'manage'];
@@ -145,7 +151,8 @@
 		'recipe-amount': R_EDIT, 'idea-save': R_EDIT, 'recipe-delete': ['recipes', 'manage'],
 		'recipe-plan': M_EDIT, 'meal-done': M_EDIT, 'meal-menu': M_EDIT, 'school-show': M_EDIT, 'lo-plan': M_EDIT, 'make-plan': M_EDIT, 'idea-add': M_EDIT,
 		'idea-confirm': M_EDIT, 'plan-add': M_EDIT,
-		'chore-done': C_EDIT, 'chore-done-at': C_EDIT, 'chore-skip': C_EDIT, 'chore-undo': C_EDIT,
+		'chore-done': (el) => ownOr(el, C_EDIT), 'chore-done-at': (el) => ownOr(el, C_EDIT), 'chore-skip': C_EDIT,
+		'chore-undo': (el) => ownOr(el, C_EDIT),
 		'chore-edit': C_MANAGE, 'chore-save': C_MANAGE, 'chore-delete': C_MANAGE, 'chore-pause': C_MANAGE, 'chore-reschedule': C_MANAGE,
 		// Settings' lists are setup: locations, groups, units, conversions and stores are Stock's, shopping
 		// lists the shopping list's, the meals of a day the meal plan's
@@ -156,11 +163,11 @@
 		'recent-photo': S_MANAGE, 'recent-row-ok': S_MANAGE, 'recent-save-edits': S_MANAGE,
 		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
 		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
-		'item-save': (el) => [entityModule(el), 'edit'],
+		'item-save': (el) => ownOr(el, [entityModule(el), 'edit']),
 		'item-delete': (el) => [entityModule(el), 'edit'],
-		'item-sticker': (el) => [entityModule(el), 'edit'],
-		'item-number': (el) => [entityModule(el), 'edit'],
-		'item-uncode': (el) => [entityModule(el), 'edit'],
+		'item-sticker': (el) => ownOr(el, [entityModule(el), 'edit']),
+		'item-number': (el) => ownOr(el, [entityModule(el), 'edit']),
+		'item-uncode': (el) => ownOr(el, [entityModule(el), 'edit']),
 		'field-edit': (el) => [entityModule(el), 'manage'],
 		'entity-edit': (el) => (el.dataset.id ? [entityModule(el), 'manage'] : ['admin']),
 		'entity-save': (el) => (el.dataset.id ? [entityModule(el), 'manage'] : ['admin']),
@@ -195,7 +202,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.109';
+	const VERSION = '0.5.110';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1234,7 +1241,7 @@
 		{
 			// Refresh tapped: what this user may do in each module, in case an admin changed it
 			// (sabourinj/Basil#12), and the household's people, read again first
-			if (!silent && C.modules) C.modules = await get('/basil/me/modules').catch(() => C.modules);
+			if (!silent && C.modules) C.modules = await get(modulesPath()).catch(() => C.modules);
 			if (!silent) S.data.users = null;
 			const jobs = [loadStock()];
 			if (flag('SHOPPINGLIST')) jobs.push(loadShop());
@@ -1917,7 +1924,7 @@
 	});
 
 	Object.assign(B, {
-		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, NEVER, api, get, post, put, del, on, emit, UNREACHABLE, unreachableStatus,
+		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, modulesPath, NEVER, api, get, post, put, del, on, emit, UNREACHABLE, unreachableStatus,
 		esc, $, b64, nf, byName, debounce, icon, groupIcon, ICONS, brandMark, flutter, hue, imgTag, hydrateImages, thumb, recipeThumb,
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
@@ -1986,8 +1993,9 @@
 		// Activity: what's happened across the household, by module (activity.js)
 		C.activity = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
+		C.accessMine = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('access_mine'));
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
-			? await get('/basil/me/modules').catch(() => null) : null;
+			? await get(modulesPath()).catch(() => null) : null;
 		// What an admin set for this user: Scan only, and whether AI is allowed at all
 		const mine = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('user_options')
 			? await get('/basil/me').catch(() => null) : null;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.110
+
+- **Mine, a level between View and Edit** (Basil Server 0.8.39). On Chores, someone with Mine sees every chore but only checks off the ones assigned to them, and undoes only their own; Skip and setup stay hidden. On a list, they change only the items a people field names them on, and can't change who those name; Add and Delete stay hidden. Other servers, and grocy, are as before.
+
 ## 0.5.109
 
 - **An unknown barcode's alert stays thin.** Create product moved to the right of the alert, beside its close button, instead of on a line of its own; on grocy, *Create it in Grocy* follows the barcode. On a phone the button says only Create.
