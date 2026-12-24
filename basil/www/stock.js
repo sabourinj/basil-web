@@ -610,14 +610,36 @@
 	];
 	const LABEL_TYPES = { 0: 'No label', 1: 'One label', 2: 'A label per unit' };
 
-	// Grocy's consume location, beside the product's own: using it up without picking a location takes from
-	// here first, and Move when opened moves an opened one here. Sent only when changed, like More settings.
-	function useUpFrom(p)
+	// Edit product's pickers fold to one row saying what's chosen, like a custom entity's pick-from-a-list
+	// field; tapping it shows the chips, and picking one folds it again. `chips` are .chip buttons with data-v.
+	const foldPick = (k, label, chosen, chips) => `<div class="field pick-field" data-fold-field="${k}"><label>${label}</label>
+		<button type="button" class="pick-sum" data-fold="${k}" aria-expanded="false"><span>${esc(chosen)}</span>${icon('chevD')}</button>
+		<div class="chips" data-pick="${k}">${chips}</div></div>`;
+
+	function foldTo(field, open)
+	{
+		field.classList.toggle('open', open);
+		const b = field.querySelector('[data-fold]');
+		b.setAttribute('aria-expanded', open);
+		b.querySelector('svg').outerHTML = icon(open ? 'chevU' : 'chevD');
+	}
+
+	const locChips = (on, first) => (first ? `<button type="button" class="chip ${on ? '' : 'on'}" data-v="">${esc(first)}</button>` : '')
+		+ S.data.locations.map((l) => `<button type="button" class="chip ${String(l.id) === on ? 'on' : ''}" data-v="${l.id}">${locIcon(l)}${esc(l.name)}</button>`).join('');
+
+	// Use first is Grocy's consume location, beside the product's own: using it up without picking a location
+	// takes from here first, and Move when opened moves an opened one here. Sent only when changed, like More settings.
+	function useFirst(p)
 	{
 		if (!('default_consume_location_id' in p) || S.data.locations.length < 2) return '';
-		return `<div class="field" style="margin-top:10px"><label>Use up from</label><select data-x="default_consume_location_id" data-kind="id"><option value="">Its default location</option>${S.data.locations.map((l) => `<option value="${l.id}" ${l.id == p.default_consume_location_id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>
-			${'move_on_open' in p ? `<label class="switch"><input type="checkbox" data-x="move_on_open" data-kind="bool" ${p.move_on_open == 1 ? 'checked' : ''}><span>Move when opened<small>Opening one moves it to where it’s used up from</small></span></label>` : ''}`;
+		const on = p.default_consume_location_id ? String(p.default_consume_location_id) : '';
+		const chosen = (on && (S.data.locations.find((l) => String(l.id) === on) || {}).name) || 'Its default location';
+		return `${foldPick('default_consume_location_id', 'Use first', chosen, locChips(on, 'Its default location'))}
+			${'move_on_open' in p ? `<label class="switch"><input type="checkbox" data-x="move_on_open" data-kind="bool" ${p.move_on_open == 1 ? 'checked' : ''}><span>Move when opened<small>Opening one moves it to its Use first location</small></span></label>` : ''}`;
 	}
+
+	// What the folded Due dates section says it holds: "Best before, 7 days"
+	const dueSummary = (st) => `${st.due_type === 2 ? 'Expires' : 'Best before'}${st.days === -1 ? ', never due' : st.days > 0 ? `, ${nf.format(st.days)} ${st.days === 1 ? 'day' : 'days'}` : ''}`;
 
 	function moreFields(p)
 	{
@@ -782,20 +804,8 @@
 			freeze: parseInt(p.default_best_before_days_after_freezing, 10) || 0, thaw: parseInt(p.default_best_before_days_after_thawing, 10) || 0,
 			noFreeze: p.should_not_be_frozen == 1, notes: htmlToText(p.description), brand: p.brand || '', x: {}
 		};
-		// Location and Product group fold to one row saying what's chosen, like a custom entity's
-		// pick-from-a-list field; tapping it shows the chips, and picking one folds it again
 		const locName = (v) => (S.data.locations.find((l) => String(l.id) === v) || {}).name || 'None';
 		const grpName = (v) => (v && (S.data.groups.find((g) => String(g.id) === v) || {}).name) || 'Ungrouped';
-		const foldPick = (k, label, chosen, chips) => `<div class="field pick-field" data-fold-field="${k}"><label>${label}</label>
-			<button type="button" class="pick-sum" data-fold="${k}" aria-expanded="false"><span>${esc(chosen)}</span>${icon('chevD')}</button>
-			<div class="chips" data-pick="${k}">${chips}</div></div>`;
-		const fold = (field, open) =>
-		{
-			field.classList.toggle('open', open);
-			const b = field.querySelector('[data-fold]');
-			b.setAttribute('aria-expanded', open);
-			b.querySelector('svg').outerHTML = icon(open ? 'chevU' : 'chevD');
-		};
 		const dayField = (k, label) => `<div class="field"><label>${label}</label><input type="number" min="0" inputmode="numeric" data-f="${k}" value="${st[k] || ''}" placeholder="0 (off)"></div>`;
 		const sheet = openSheet(`
 			<div class="grab"></div>
@@ -808,26 +818,29 @@
 			<form id="edit-form">
 				<div class="field"><label>Item name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
 				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
-				${foldPick('location_id', 'Default location', locName(st.location_id), S.data.locations.map((l) => `<button type="button" class="chip ${String(l.id) === st.location_id ? 'on' : ''}" data-v="${l.id}">${locIcon(l)}${esc(l.name)}</button>`).join(''))}
-				${useUpFrom(p)}
+				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
+				${useFirst(p)}
 				${foldPick('product_group_id', 'Product group', grpName(st.product_group_id), `${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button>`)}
 				<label class="dlg-label">Low alert at</label>
 				<div class="stepper small"><div class="what"><div class="big" data-out="min">${nf.format(st.min)}</div><div class="muted">${esc(B.quName(p.qu_id_stock, 2))}</div></div>
 					<button type="button" class="round" data-step="-1">${icon('minus')}</button><button type="button" class="round" data-step="1">${icon('plus')}</button></div>
-				<label class="dlg-label">Due dates</label>
-				<div class="seg" data-pick="due_type"><button type="button" class="${st.due_type === 1 ? 'on' : ''}" data-v="1">Best before</button><button type="button" class="${st.due_type === 2 ? 'on' : ''}" data-v="2">Expires</button></div>
-				<label class="switch"><input type="checkbox" data-f="never" ${st.days === -1 ? 'checked' : ''}><span>Never due</span></label>
-				<div class="field-grid">
-					${st.days === -1 ? '' : dayField('days', 'Due after (days)')}
-					${dayField('open', 'After opening')}${dayField('freeze', 'After freezing')}${dayField('thaw', 'After thawing')}
-				</div>
-				<label class="switch"><input type="checkbox" data-f="noFreeze" ${st.noFreeze ? 'checked' : ''}><span>Don’t freeze</span></label>
+				<details class="more-fields" data-due>
+					<summary>${icon('chevD')}Due dates<span class="faint" data-due-sum> · ${esc(dueSummary(st))}</span></summary>
+					<div class="seg" data-pick="due_type"><button type="button" class="${st.due_type === 1 ? 'on' : ''}" data-v="1">Best before</button><button type="button" class="${st.due_type === 2 ? 'on' : ''}" data-v="2">Expires</button></div>
+					<label class="switch"><input type="checkbox" data-f="never" ${st.days === -1 ? 'checked' : ''}><span>Never due</span></label>
+					<div class="field-grid" data-due-grid>
+						${st.days === -1 ? '' : dayField('days', 'Due after (days)')}
+						${dayField('open', 'After opening')}${dayField('freeze', 'After freezing')}${dayField('thaw', 'After thawing')}
+					</div>
+					<label class="switch"><input type="checkbox" data-f="noFreeze" ${st.noFreeze ? 'checked' : ''}><span>Don’t freeze</span></label>
+				</details>
 				<div class="field"><label>Notes</label><textarea data-f="notes" rows="3">${esc(st.notes)}</textarea></div>
 				${moreFields(p)}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="edit-save" data-id="${p.id}">Save changes</button></div>
 			</form>`);
 		sheet.dataset.product = id;
 		sheet._edit = st;
+		const dueSum = () => { sheet.querySelector('[data-due-sum]').textContent = ` · ${dueSummary(st)}`; };
 		sheet.addEventListener('click', (e) =>
 		{
 			const toggle = e.target.closest('[data-fold]');
@@ -835,21 +848,24 @@
 			{
 				const field = toggle.closest('.pick-field');
 				const open = !field.classList.contains('open');
-				sheet.querySelectorAll('.pick-field.open').forEach((f) => fold(f, false));
-				fold(field, open);
+				sheet.querySelectorAll('.pick-field.open').forEach((f) => foldTo(f, false));
+				foldTo(field, open);
 			}
 			const chip = e.target.closest('[data-pick] [data-v]');
 			if (chip)
 			{
 				const k = chip.parentNode.dataset.pick;
-				st[k] = k === 'due_type' ? parseInt(chip.dataset.v, 10) : chip.dataset.v;
+				// Use first is one of More settings' fields: sent only when changed
+				if (k === 'default_consume_location_id') st.x[k] = chip.dataset.v ? parseInt(chip.dataset.v, 10) : null;
+				else st[k] = k === 'due_type' ? parseInt(chip.dataset.v, 10) : chip.dataset.v;
 				chip.parentNode.querySelectorAll('[data-v]').forEach((c) => c.classList.toggle('on', c === chip));
 				const field = chip.closest('.pick-field');
 				if (field)
 				{
-					field.querySelector('[data-fold] span').textContent = k === 'location_id' ? locName(st[k]) : grpName(st[k]);
-					fold(field, false);
+					field.querySelector('[data-fold] span').textContent = chip.textContent.trim();
+					foldTo(field, false);
 				}
+				if (k === 'due_type') dueSum();
 			}
 			const step = e.target.closest('[data-step]');
 			if (step)
@@ -875,7 +891,7 @@
 			if (f === 'never')
 			{
 				st.days = e.target.checked ? -1 : 0;
-				const grid = sheet.querySelector('.field-grid');
+				const grid = sheet.querySelector('[data-due-grid]');
 				const first = grid.querySelector('[data-f="days"]');
 				if (e.target.checked && first) first.closest('.field').remove();
 				if (!e.target.checked && !first) grid.insertAdjacentHTML('afterbegin', dayField('days', 'Due after (days)'));
@@ -883,6 +899,7 @@
 			else if (f === 'noFreeze') st.noFreeze = e.target.checked;
 			else if (['days', 'open', 'freeze', 'thaw'].includes(f)) st[f] = parseInt(e.target.value, 10) || 0;
 			else st[f] = e.target.value;
+			if (f === 'never' || f === 'days') dueSum();
 		});
 	}
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.82
+
+- **Import a recipe from a photo or a file.** Recipes' **+** now offers **Take a picture** (of a cookbook page or a handwritten card) and **Choose a file** (a picture, PDF, text, Markdown or a saved web page; several pages at once read as one recipe). Gemini reads the title, servings, ingredients and steps, matching each ingredient to a product you have where it can; Basil Server saves the recipe, makes a product for anything missing, and leaves out water and staples you don't keep as products, like salt. The new recipe opens, and a note says what was made new and what was left out. Needs Basil Server and Gemini AI.
+- **Use up from is now Use first** in Edit product, and picks like Default location: one row saying where, which shows the locations as chips when tapped.
+- **Due dates fold away** in Edit product, like Barcodes. The folded row says what's set ("Best before, 7 days"); open it for the type, Never due, the days after opening, freezing and thawing, and Don't freeze.
+- **Cooking mode's picture is half again as tall on a phone**: the slice behind the header now reaches further down, so the recipe's photo shows.
+
 ## 0.5.81
 
 - **A recipe leads with Cook step by step**, where Use ingredients was. Use ingredients took a recipe's whole ingredient list out of stock in one tap, often more than was really used, so the card no longer has it. Cooking mode's last page still offers **Take the ingredients out of stock**, once you've stepped through the recipe. A recipe with no steps yet shows **Add steps** there instead, to someone who can edit it.
