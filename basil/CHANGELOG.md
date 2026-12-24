@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.91
+
+- **Transfer mode is now Move**, as the rest of Scan already says it ("Moving scanned items to", Moved): Move to, Moving to…, Moved!, and Move failed. The server's endpoint is still /transfer.
+
 ## 0.5.90
 
 - **Dashboards: the dashboard picker and the period sit level.** The picker sat a few pixels lower than the period selector (7 days to Year) beside it.
