@@ -473,7 +473,7 @@
 		v.innerHTML = `
 			${topbar('More')}
 			${pages.length || addList ? `<div class="more-grid more-items" style="margin-bottom:28px">
-				${pages.map((p) => `<a class="card clickable" href="#/${esc(p.id)}"><span class="ico">${icon(p.icon)}</span><span>${esc(p.label)}<small>${esc(typeof p.sub === 'function' ? p.sub() : p.sub || '')}</small></span></a>`).join('')}
+				${pages.map((p) => { const n = p.count ? p.count() : 0; return `<a class="card clickable" href="#/${esc(p.id)}"><span class="ico">${icon(p.icon)}</span><span>${esc(p.label)}<small>${esc(typeof p.sub === 'function' ? p.sub() : p.sub || '')}</small></span>${n ? `<span class="count">${n}</span>` : ''}</a>`; }).join('')}
 				${addList ? `<button class="card clickable" data-act="entity-edit" data-id=""><span class="ico">${icon('plus')}</span><span>Add a list<small>Your own list, like warranties or plants</small></span></button>` : ''}
 			</div>` : ''}
 			${links() ? `<div class="section-label">In Grocy</div><div class="more-grid">

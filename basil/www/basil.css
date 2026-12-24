@@ -6343,3 +6343,71 @@ select.chip.dash-board,
 .dash-hint {
 	margin: 18px 6px;
 }
+
+/* ---------- Recently added (recent.js) ---------- */
+
+.recent-grid {
+	align-items: start;
+}
+
+.recent-item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 8px 10px 14px;
+}
+
+.recent-item.picked {
+	border-color: var(--accent);
+}
+
+.recent-item .body {
+	flex: 1;
+	min-width: 0;
+}
+
+.recent-item .title {
+	font-weight: 600;
+	font-size: 16px;
+	overflow-wrap: anywhere;
+}
+
+.recent-item .meta {
+	font-size: 13px;
+	color: var(--text-2);
+}
+
+.recent-item .meta.faint {
+	color: var(--text-3);
+}
+
+.recent-item .icon-btn {
+	flex: none;
+}
+
+.recent-fix {
+	padding: 16px;
+	border-color: var(--accent);
+}
+
+.recent-fix .thumb.lg img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.recent-hint {
+	margin: -4px 0 12px;
+	font-size: 13px;
+}
+
+/* A page's count on More, as the side menu shows it */
+.more-grid a .count {
+	margin-left: auto;
+	font-size: 12px;
+	font-weight: 700;
+	background: var(--danger);
+	color: #3a1111;
+	border-radius: 10px;
+	padding: 1px 7px;
+}

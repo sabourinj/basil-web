@@ -150,6 +150,9 @@
 		// lists the shopping list's, the meals of a day the meal plan's
 		'set-loc': S_MANAGE, 'set-group': S_MANAGE, 'set-qu': S_MANAGE, 'set-conv': S_MANAGE, 'set-store': S_MANAGE,
 		'set-list': L_MANAGE, 'set-section': M_MANAGE, 'set-section-move': M_MANAGE,
+		// Recently added is for whoever sets up Stock (recent.js)
+		'recent-pick': S_MANAGE, 'recent-pick-all': S_MANAGE, 'recent-ok': S_MANAGE, 'recent-ok-picked': S_MANAGE, 'recent-ok-all': S_MANAGE,
+		'recent-fix': S_MANAGE, 'recent-save': S_MANAGE, 'recent-photo': S_MANAGE,
 		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
 		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
 		'item-save': (el) => [entityModule(el), 'edit'],
@@ -191,7 +194,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.94';
+	const VERSION = '0.5.95';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -375,6 +378,8 @@
 		minus: '<path d="M19 13H5v-2h14v2z"/>',
 		trash: '<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
 		chart: '<path d="M4 20V10h4v10H4Zm6 0V4h4v16h-4Zm6 0v-7h4v7h-4Z"/>',
+		// Material's new_releases: Recently added (recent.js)
+		newReleases: '<path d="M23 12l-2.44-2.78.34-3.68-3.61-.82-1.89-3.18L12 3 8.6 1.54 6.71 4.72l-3.61.81.34 3.68L1 12l2.44 2.78-.34 3.69 3.61.82 1.89 3.18L12 21l3.4 1.46 1.89-3.18 3.61-.82-.34-3.68L23 12zm-10 5h-2v-2h2v2zm0-4h-2V7h2v6z"/>',
 		refresh: '<path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>',
 		moon: '<path d="M12,3c-4.97,0-9,4.03-9,9s4.03,9,9,9s9-4.03,9-9c0-0.46-0.04-0.92-0.1-1.36c-0.98,1.37-2.58,2.26-4.4,2.26 c-2.98,0-5.4-2.42-5.4-5.4c0-1.81,0.89-3.42,2.26-4.4C12.92,3.04,12.46,3,12,3L12,3z"/>',
 		sun: '<path d="M12,7c-2.76,0-5,2.24-5,5s2.24,5,5,5s5-2.24,5-5S14.76,7,12,7L12,7z M2,13l2,0c0.55,0,1-0.45,1-1s-0.45-1-1-1l-2,0 c-0.55,0-1,0.45-1,1S1.45,13,2,13z M20,13l2,0c0.55,0,1-0.45,1-1s-0.45-1-1-1l-2,0c-0.55,0-1,0.45-1,1S19.45,13,20,13z M11,2v2 c0,0.55,0.45,1,1,1s1-0.45,1-1V2c0-0.55-0.45-1-1-1S11,1.45,11,2z M11,20v2c0,0.55,0.45,1,1,1s1-0.45,1-1v-2c0-0.55-0.45-1-1-1 C11.45,19,11,19.45,11,20z M5.99,4.58c-0.39-0.39-1.03-0.39-1.41,0c-0.39,0.39-0.39,1.03,0,1.41l1.06,1.06 c0.39,0.39,1.03,0.39,1.41,0s0.39-1.03,0-1.41L5.99,4.58z M18.36,16.95c-0.39-0.39-1.03-0.39-1.41,0c-0.39,0.39-0.39,1.03,0,1.41 l1.06,1.06c0.39,0.39,1.03,0.39,1.41,0c0.39-0.39,0.39-1.03,0-1.41L18.36,16.95z M19.42,5.99c0.39-0.39,0.39-1.03,0-1.41 c-0.39-0.39-1.03-0.39-1.41,0l-1.06,1.06c-0.39,0.39-0.39,1.03,0,1.41s1.03,0.39,1.41,0L19.42,5.99z M7.05,18.36 c0.39-0.39,0.39-1.03,0-1.41c-0.39-0.39-1.03-0.39-1.41,0l-1.06,1.06c-0.39,0.39-0.39,1.03,0,1.41s1.03,0.39,1.41,0L7.05,18.36z"/>',
@@ -1959,6 +1964,8 @@
 		C.chorePause = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('chore_pause'));
 		// A shopping list note's product group and store (shopping_list.product_group_id and shopping_location_id)
 		C.noteDetails = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('shopping_note_details'));
+		// Recently added: new products waiting to be looked over (recent.js)
+		C.productReview = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_review'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
 			? await get('/basil/me/modules').catch(() => null) : null;

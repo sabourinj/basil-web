@@ -149,6 +149,23 @@
 		return out.sort((a, b) => b.count - a.count);
 	}
 	const oneRequest = (id) => recipeRequests().find((q) => q.recipe_id == id) || { recipe_id: parseInt(id, 10), count: 0, mine: false, by: [] };
+	// Recently added (Basil Server's basil_product_review): products waiting to be looked over, by product id,
+	// with when they were made, who made them and how they were connected. A new product waits too.
+	const ago = (hours) => { const d = new Date(); d.setMinutes(d.getMinutes() - Math.round(hours * 60)); return d; };
+	const review = new Map([
+		[27, { hours: 1, by: 2, via: 'Basil Capture · Kitchen' }],
+		[26, { hours: 5, by: 1, via: 'Pixel 8' }],
+		[21, { hours: 28, by: 2, via: 'Basil Bulk · Garage' }],
+		[25, { hours: 75, by: null, via: null }]
+	]);
+	function recentProducts()
+	{
+		const rows = [...review.entries()].map(([id, r]) => [products.find((p) => p.id === id), r]).filter(([p]) => p)
+			.sort((a, b) => a[1].hours - b[1].hours);
+		return rows.map(([p, r]) => ({ id: p.id, name: p.name, brand: p.brand || null, product_group_id: p.product_group_id, location_id: p.location_id,
+			picture_file_name: p.picture_file_name, active: p.active == 1, created: stamp(ago(r.hours)), created_by: r.by,
+			created_by_name: r.by ? (users.find((u) => u.id === r.by) || {}).display_name || null : null, created_via: r.via }));
+	}
 	const stamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
 	const at = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh || 0, mm || 0, 0, 0); return stamp(d); };
 	// [id, name, period, interval, config, day of month, date only, assignment, consume product, amount, notes]
@@ -586,6 +603,8 @@
 			if (path === '/stock/volatile') return { missing_products: missing(), due_products: [], overdue_products: [], expired_products: [] };
 			if (path === '/recipes/fulfillment') return fulfillment();
 			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
+			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
+			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
 			if (path === '/chores') return choresCurrent();
 			if (path === '/users') return users;
 			if ((m = path.match(/^\/chores\/(\d+)$/)))
@@ -752,6 +771,13 @@
 				});
 				return { created_object_id: recipe.id, ingredients: made };
 			}
+			if (path === '/basil/products/recent/reviewed')
+			{
+				const ids = body.all === true ? [...review.keys()] : body.product_ids;
+				if (!Array.isArray(ids) || !ids.length) throw err(400, 'Send {"product_ids": [1, 2]} or {"all": true}');
+				const reviewed = ids.filter((id) => review.delete(id)).length;
+				return { reviewed, count: recentProducts().length };
+			}
 			if (path === '/stock/shoppinglist/clear')
 			{
 				shopping_list = shopping_list.filter((i) => !(i.shopping_list_id == (body.list_id || 1) && (!body.done_only || i.done == 1)));
@@ -781,6 +807,7 @@
 				if (t === 'shopping_list') shopping_list.push(row);
 				else if (t === 'meal_plan') meal_plan.push(row);
 				else tables[t].push(row);
+				if (t === 'products') review.set(row.id, { hours: 0, by: 1, via: 'Basil Web' });
 				return { created_object_id: row.id };
 			}
 		}
