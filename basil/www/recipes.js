@@ -19,10 +19,40 @@
 
 	async function loadRecipes()
 	{
-		const [list, fulfillment, checks] = await Promise.all([get('/objects/recipes'), get('/recipes/fulfillment').catch(() => []), loadChecks()]);
+		const [list, fulfillment, checks, requests] = await Promise.all([get('/objects/recipes'), get('/recipes/fulfillment').catch(() => []), loadChecks(), loadRequests()]);
 		S.data.recipes = list;
 		S.data.fulfillment = fulfillment;
 		S.data.amountChecks = checks;
+		S.data.recipeRequests = requests;
+	}
+
+	// Recipes people asked to have made (Basil Server's requests), most wanted first: each person once, until
+	// it's marked done on the meal plan
+	const loadRequests = () => (C.recipeRequests ? get('/basil/recipes/requests').then((x) => x.requests || []).catch(() => []) : Promise.resolve([]));
+	const requestOf = (id) => (S.data.recipeRequests || []).find((q) => q.recipe_id == id) || null;
+	// "Ava", "Ava and Sam", "Ava, Sam and you": the server lists who else asked
+	function whoAsked(q)
+	{
+		const names = q.by.concat(q.mine ? ['you'] : []);
+		return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
+	}
+	const requestTag = (q) => (q ? `<span class="tag ${q.mine ? 'green' : ''}" title="Requested by ${esc(whoAsked(q))}">${icon(q.mine ? 'thumbUp' : 'thumbUpLine', 'tiny')}${q.count === 1 ? '1 request' : `${q.count} requests`}</span>` : '');
+
+	async function toggleRequest(el)
+	{
+		const id = el.dataset.id;
+		const mine = !!(requestOf(id) || {}).mine;
+		el.disabled = true;
+		try
+		{
+			const q = await (mine ? del : put)(`/basil/recipes/${id}/request`);
+			S.data.recipeRequests = await loadRequests();
+			if (S.route === 'recipes') drawList();
+			if (S.route === 'recipes') renderChips();
+			redrawOpen(id);
+			toast(mine ? 'Request taken back' : q && q.count > 1 ? `Requested, with ${q.count - 1} other${q.count === 2 ? '' : 's'}` : 'Requested');
+		}
+		catch (e) { toast(e.message, { error: true }); el.disabled = false; }
 	}
 
 	// Ingredient amounts that look like the wrong unit, every recipe's (Basil Server's amount check): 2 eggs kept
@@ -114,20 +144,35 @@
 
 	// ---------------------------------------------------------------- the page
 
-	const FILTERS = { all: 'All', ready: 'Ready to cook', missing: 'Missing some' };
+	// Requested, with Basil Server's requests: the recipes people asked for, most wanted first
+	const filters = () => Object.assign({ all: 'All' }, C.recipeRequests ? { requested: 'Requested' } : {}, { ready: 'Ready to cook', missing: 'Missing some' });
+	const requested = (r) => !!requestOf(r.id);
+
+	function chipsHtml()
+	{
+		const all = recipes();
+		const counts = {
+			all: all.length,
+			requested: all.filter(requested).length,
+			ready: all.filter((r) => readyOf(r.id) === true).length,
+			missing: all.filter((r) => readyOf(r.id) === false).length
+		};
+		let f = S.ui.recipeFilter || 'all';
+		if (!filters()[f]) f = S.ui.recipeFilter = 'all';
+		return Object.entries(filters()).map(([k, l]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="recipe-filter" data-id="${k}">${k === 'requested' ? icon('thumbUp', 'tiny') : ''}${esc(l)} (${counts[k]})</button>`).join('');
+	}
+	function renderChips()
+	{
+		const host = $('#recipe-chips');
+		if (host) host.innerHTML = chipsHtml();
+	}
 
 	function renderRecipes(v)
 	{
-		const all = recipes();
-		const ready = all.filter((r) => readyOf(r.id) === true).length;
-		const missing = all.filter((r) => readyOf(r.id) === false).length;
-		const f = S.ui.recipeFilter || 'all';
 		v.innerHTML = `
 			${topbar('Recipes', links() ? `<a class="icon-btn" href="${U('/recipes')}" title="Recipes in Grocy">${icon('external')}</a>` : '')}
 			<label class="search" style="margin-bottom:10px">${icon('search')}<input id="recipe-q" autocomplete="off" placeholder="Search recipes or ingredients" value="${esc(S.ui.recipeQ || '')}"></label>
-			<div class="scroller" style="margin-bottom:12px">
-				${Object.entries(FILTERS).map(([k, l]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="recipe-filter" data-id="${k}">${esc(l)} (${k === 'all' ? all.length : k === 'ready' ? ready : missing})</button>`).join('')}
-			</div>
+			<div class="scroller" id="recipe-chips" style="margin-bottom:12px">${chipsHtml()}</div>
 			<div id="recipe-list"></div>
 			<button class="fab" data-act="recipe-add" title="Add recipe" aria-label="Add recipe">${icon('plus')}</button>`;
 		drawList();
@@ -145,11 +190,14 @@
 			const ok = readyOf(r.id);
 			if (f === 'ready' && ok !== true) return false;
 			if (f === 'missing' && ok !== false) return false;
+			if (f === 'requested' && !requested(r)) return false;
 			if (!words.length) return true;
 			const hay = [r.name, B.stripHtml(r.description), (ingredientNames.get(String(r.id)) || []).join(' ')].join(' ').toLowerCase();
 			return words.every((w) => hay.includes(w));
 		}).sort((a, b) =>
 		{
+			// Requested: most wanted first, as the server orders them
+			if (f === 'requested') return S.data.recipeRequests.indexOf(requestOf(a.id)) - S.data.recipeRequests.indexOf(requestOf(b.id));
 			const fa = fulfilOf(a.id) || {}, fb = fulfilOf(b.id) || {};
 			return (readyOf(b.id) === true) - (readyOf(a.id) === true) || (parseFloat(fb.due_score) || 0) - (parseFloat(fa.due_score) || 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 		});
@@ -159,9 +207,10 @@
 				<div class="body">
 					<div class="title">${esc(r.name)}</div>
 					<div class="meta">${esc(servingsText(parseFloat(r.desired_servings || r.base_servings) || 1))}</div>
-					${readyTag(fulfilOf(r.id))}${checksOf(r.id).length ? `<span class="tag amber">${icon('alert', 'tiny')}Check amounts</span>` : ''}
+					${readyTag(fulfilOf(r.id))}${requestTag(requestOf(r.id))}${checksOf(r.id).length ? `<span class="tag amber">${icon('alert', 'tiny')}Check amounts</span>` : ''}
 				</div>
 			</button>`).join('')}</div>`
+			: f === 'requested' && !words.length ? `<div class="empty">${icon('thumbUpLine')}<b>Nothing requested</b><div>Open a recipe and tap Request it to ask for it. Requests stay until it's marked done on the meal plan.</div></div>`
 			: recipes().length ? `<div class="empty">${icon('search')}<div>No recipes match.</div></div>`
 			: `<div class="empty">${icon('book')}<b>No recipes yet</b><div>Add one here with its ingredients, and Basil shows when you have everything to cook it.</div></div>`;
 	}
@@ -276,6 +325,7 @@
 		const sorted = [...groups.entries()].sort((a, b) => (!a[0] ? -1 : !b[0] ? 1 : a[0].localeCompare(b[0])));
 		const short = resolved.filter((x) => x.need_fulfilled_with_shopping_list != 1).length;
 		const inPlan = flag('RECIPES') && !!B.slotPicker;
+		const q = requestOf(r.id);
 		return `
 			<div class="grab"></div>
 			<h2>${esc(r.name)}</h2>
@@ -288,8 +338,11 @@
 					<button class="btn" data-act="recipe-shop" data-id="${r.id}" ${short ? '' : 'disabled'}>${icon('cart')}Missing to list</button>
 					${inPlan ? `<button class="btn" data-act="recipe-plan" data-id="${r.id}">${icon('calendar')}Plan it</button>` : ''}
 					<button class="btn" data-act="recipe-edit" data-id="${r.id}">${icon('pencil')}Edit</button>
+					${C.recipeRequests ? `<button class="btn ${q && q.mine ? 'on' : ''}" data-act="recipe-request" data-id="${r.id}" aria-pressed="${q && q.mine ? 'true' : 'false'}"
+						title="${q && q.mine ? 'Take back your request' : 'Ask for it to be made; it stays until it\'s marked done on the meal plan'}">${icon(q && q.mine ? 'thumbUp' : 'thumbUpLine')}${q && q.mine ? 'Requested' : 'Request it'}</button>` : ''}
 				</div>
 			</div>
+			${q ? `<div class="request-line">${icon('thumbUp', 'tiny')}Requested by ${esc(whoAsked(q))}</div>` : ''}
 			<div class="stepper">
 				<div class="what"><div class="big">${esc(servingsText(servings))}</div><div class="muted">${r.base_servings && parseFloat(r.base_servings) !== servings ? `The recipe is for ${esc(nf.format(r.base_servings))}; amounts are scaled` : 'Amounts below are for this many'}</div></div>
 				<button class="round" data-act="recipe-servings" data-id="${r.id}" data-n="-1" ${servings > 1 ? '' : 'disabled'} title="Fewer servings">${icon('minus')}</button>
@@ -899,6 +952,7 @@
 	Object.assign(actions, {
 		recipe: (el) => openRecipe(el.dataset.id),
 		'recipe-filter': (el) => { S.ui.recipeFilter = el.dataset.id; renderView(); },
+		'recipe-request': (el) => toggleRequest(el),
 		'recipe-servings': (el) => changeServings(el.dataset.id, parseInt(el.dataset.n, 10)),
 		'recipe-cookmode': (el) => B.cookMode(el.dataset.id),
 		'recipe-shop': (el) => shopMissing(el.dataset.id),
