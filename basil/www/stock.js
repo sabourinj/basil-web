@@ -629,12 +629,13 @@
 
 	// Use first is Grocy's consume location, beside the product's own: using it up without picking a location
 	// takes from here first, and Move when opened moves an opened one here. Sent only when changed, like More settings.
-	function useFirst(p)
+	// It always shows a location: while none is set it shows the product's own (st.useFirst), and follows
+	// Default location if that changes. Picking that same location again leaves none set, as it was.
+	function useFirst(p, st)
 	{
 		if (!('default_consume_location_id' in p) || S.data.locations.length < 2) return '';
-		const on = p.default_consume_location_id ? String(p.default_consume_location_id) : '';
-		const chosen = (on && (S.data.locations.find((l) => String(l.id) === on) || {}).name) || 'Its default location';
-		return `${foldPick('default_consume_location_id', 'Use first', chosen, locChips(on, 'Its default location'))}
+		const chosen = (S.data.locations.find((l) => String(l.id) === st.useFirst) || {}).name || 'None';
+		return `${foldPick('default_consume_location_id', 'Use first', chosen, locChips(st.useFirst))}
 			${'move_on_open' in p ? `<label class="switch"><input type="checkbox" data-x="move_on_open" data-kind="bool" ${p.move_on_open == 1 ? 'checked' : ''}><span>Move when opened<small>Opening one moves it to its Use first location</small></span></label>` : ''}`;
 	}
 
@@ -804,6 +805,9 @@
 			freeze: parseInt(p.default_best_before_days_after_freezing, 10) || 0, thaw: parseInt(p.default_best_before_days_after_thawing, 10) || 0,
 			noFreeze: p.should_not_be_frozen == 1, notes: htmlToText(p.description), brand: p.brand || '', x: {}
 		};
+		// Use first: none set (follows the product's location) or the one set
+		st.useFirstFollows = !p.default_consume_location_id;
+		st.useFirst = st.useFirstFollows ? st.location_id : String(p.default_consume_location_id);
 		const locName = (v) => (S.data.locations.find((l) => String(l.id) === v) || {}).name || 'None';
 		const grpName = (v) => (v && (S.data.groups.find((g) => String(g.id) === v) || {}).name) || 'Ungrouped';
 		const dayField = (k, label) => `<div class="field"><label>${label}</label><input type="number" min="0" inputmode="numeric" data-f="${k}" value="${st[k] || ''}" placeholder="0 (off)"></div>`;
@@ -819,7 +823,7 @@
 				<div class="field"><label>Item name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
 				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
-				${useFirst(p)}
+				${useFirst(p, st)}
 				${foldPick('product_group_id', 'Product group', grpName(st.product_group_id), `${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button>`)}
 				<label class="dlg-label">Low alert at</label>
 				<div class="stepper small"><div class="what"><div class="big" data-out="min">${nf.format(st.min)}</div><div class="muted">${esc(B.quName(p.qu_id_stock, 2))}</div></div>
@@ -834,13 +838,36 @@
 					</div>
 					<label class="switch"><input type="checkbox" data-f="noFreeze" ${st.noFreeze ? 'checked' : ''}><span>Don’t freeze</span></label>
 				</details>
-				<div class="field"><label>Notes</label><textarea data-f="notes" rows="3">${esc(st.notes)}</textarea></div>
+				<details class="more-fields" data-notes ${st.notes ? 'open' : ''}>
+					<summary>${icon('chevD')}Notes</summary>
+					<div class="field"><textarea data-f="notes" rows="3" aria-label="Notes">${esc(st.notes)}</textarea></div>
+				</details>
 				${moreFields(p)}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="button" class="btn primary" data-act="edit-save" data-id="${p.id}">Save changes</button></div>
 			</form>`);
 		sheet.dataset.product = id;
 		sheet._edit = st;
 		const dueSum = () => { sheet.querySelector('[data-due-sum]').textContent = ` · ${dueSummary(st)}`; };
+		// A picked chip: on in its row, and named in the folded field
+		const showPick = (chip, fold = true) =>
+		{
+			chip.parentNode.querySelectorAll('[data-v]').forEach((c) => c.classList.toggle('on', c === chip));
+			const field = chip.closest('.pick-field');
+			if (!field) return;
+			field.querySelector('[data-fold] span').textContent = chip.textContent.trim();
+			if (fold) foldTo(field, false);
+		};
+		// None set, and the product's own location picked: still none set. Any other location is set,
+		// the product's own included once one was set, so that one stays first even if Default location moves.
+		const pickUseFirst = (v) =>
+		{
+			const k = 'default_consume_location_id';
+			const was = p.default_consume_location_id ? String(p.default_consume_location_id) : '';
+			st.useFirst = v;
+			st.useFirstFollows = !was && v === st.location_id;
+			if (st.useFirstFollows || v === was) delete st.x[k];
+			else st.x[k] = parseInt(v, 10);
+		};
 		sheet.addEventListener('click', (e) =>
 		{
 			const toggle = e.target.closest('[data-fold]');
@@ -856,14 +883,15 @@
 			{
 				const k = chip.parentNode.dataset.pick;
 				// Use first is one of More settings' fields: sent only when changed
-				if (k === 'default_consume_location_id') st.x[k] = chip.dataset.v ? parseInt(chip.dataset.v, 10) : null;
+				if (k === 'default_consume_location_id') pickUseFirst(chip.dataset.v);
 				else st[k] = k === 'due_type' ? parseInt(chip.dataset.v, 10) : chip.dataset.v;
-				chip.parentNode.querySelectorAll('[data-v]').forEach((c) => c.classList.toggle('on', c === chip));
-				const field = chip.closest('.pick-field');
-				if (field)
+				showPick(chip);
+				// Use first follows Default location while none is set
+				if (k === 'location_id' && st.useFirstFollows)
 				{
-					field.querySelector('[data-fold] span').textContent = chip.textContent.trim();
-					foldTo(field, false);
+					st.useFirst = st.location_id;
+					const same = sheet.querySelector(`[data-pick="default_consume_location_id"] [data-v="${st.location_id}"]`);
+					if (same) showPick(same, false);
 				}
 				if (k === 'due_type') dueSum();
 			}
@@ -919,6 +947,10 @@
 		// Basil Server only: grocy has no brand
 		if (C.productBrand && st.brand.trim() !== (p.brand || '')) body.brand = st.brand.trim() || null;
 		Object.assign(body, st.x);
+		// Move when opened needs a location set to move to: with none set it would move nothing, so it gets
+		// the one Use first shows, the product's own
+		const moves = 'move_on_open' in st.x ? st.x.move_on_open === 1 : p.move_on_open == 1;
+		if (moves && st.useFirstFollows && 'default_consume_location_id' in p) body.default_consume_location_id = body.location_id;
 		// Untouched notes keep Grocy's own formatting
 		if (st.notes.trim() === htmlToText(p.description)) delete body.description;
 		try
