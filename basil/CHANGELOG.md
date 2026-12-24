@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.86
+
+- **Dashboards, one at a time.** With more than one (Stock and each custom entity shown on Dashboards), a dropdown beside the period picks which to show; the choice is kept.
+- **A note on the shopping list can have a product group and a store.** Adding a note offers both: it's listed under that group, and the store filter finds it. Needs Basil Server 0.8.28.
+- **Shop's header, as in the Android app.** The shopping list always shows (no Collapse), and with more than one list, which one is shown sits on the right of the header. The store filter stays with the other chips.
+
 ## 0.5.85
 
 - **Plan puts requested recipes first.** What can I make? starts with the recipes people asked for, most wanted first, even ones missing something, each saying who asked; then what's all in stock. Adding a recipe to the plan lists the requested ones first too. Marking one done on the plan clears its requests, so it drops back.
