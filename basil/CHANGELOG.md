@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.96
+
+- **Recently added: a table view.** A switch beside New products shows the list as cards, as before, or as a table: a row per product with its name, brand, product group, default location, when it was added, and who added it and how. Name, brand, group and location are edited right in their cells, and the picture by tapping it, to go through many at once. A row with a change has Save in place of Looks fine; Enter saves that row and Esc puts it back. Save changes saves every row changed, and Looks fine and All look fine save any changes in the rows they take first. Either way, as with a fix, they come off the list for everyone. On a phone the table scrolls sideways, the name staying in view. The choice is kept in this browser.
+
 ## 0.5.95
 
 - **Recently added**, on Basil Server 0.8.30 or later, for admins and anyone with Manage on Stock. A new page in the menu lists the products made since someone last looked them over, newest first, with when each was made, who made it and how ("Today, 9:20 AM · Sam · Basil Capture · Kitchen"), and its brand, group and location, so a wrong group, a brand stuck in a name, or what the rest of the household added gets noticed. Fix opens its name, brand, product group, default location and picture in place; Save keeps the fix and takes it off the list. Tick some and choose Looks fine, or All look fine. Either way they come off the list for everyone, in every app. The menu shows how many are waiting.

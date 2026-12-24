@@ -6411,3 +6411,182 @@ select.chip.dash-board,
 	border-radius: 10px;
 	padding: 1px 7px;
 }
+
+/* Recently added's table: a row per product, its cells edited in place. A phone scrolls it sideways,
+   the tick and the name staying put */
+.list-head .recent-views {
+	margin-left: auto;
+}
+
+.recent-table-wrap {
+	position: relative;
+	padding: 0;
+	overflow-x: auto;
+	/* A cell tabbed to scrolls clear of the tick and name, which stay put over it */
+	scroll-padding-left: 308px;
+}
+
+.recent-table {
+	width: 100%;
+	min-width: 980px;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 14px;
+}
+
+.recent-table th {
+	text-align: left;
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--text-2);
+	text-transform: uppercase;
+	letter-spacing: .04em;
+	padding: 10px 6px;
+	border-bottom: 1px solid var(--border);
+	white-space: nowrap;
+}
+
+.recent-table td {
+	padding: 4px 6px;
+	border-bottom: 1px solid var(--border);
+	vertical-align: middle;
+	background: var(--surface);
+}
+
+.recent-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.recent-table tr.picked td {
+	background: var(--surface-2);
+}
+
+.recent-table th.pick,
+.recent-table td.pick {
+	box-sizing: border-box;
+	width: 48px;
+	min-width: 48px;
+	padding-left: 12px;
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--surface);
+}
+
+.recent-table tr.picked td.pick {
+	background: var(--surface-2);
+}
+
+.recent-table tr.dirty td.pick {
+	box-shadow: inset 3px 0 var(--accent);
+}
+
+.recent-table th.name,
+.recent-table td.name {
+	box-sizing: border-box;
+	width: 260px;
+	min-width: 260px;
+	max-width: 260px;
+	position: sticky;
+	left: 48px;
+	z-index: 1;
+	background: var(--surface);
+	border-right: 1px solid var(--border);
+}
+
+.recent-table tr.picked td.name {
+	background: var(--surface-2);
+}
+
+.recent-table td.name > div {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.recent-table td.name .thumb {
+	cursor: pointer;
+}
+
+.recent-table td.name .thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.recent-table input,
+.recent-table select {
+	width: 100%;
+	min-width: 120px;
+	height: 38px;
+	padding: 0 8px;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: transparent;
+	outline: none;
+}
+
+.recent-table td.name input {
+	font-weight: 600;
+}
+
+.recent-table input:hover,
+.recent-table select:hover {
+	border-color: var(--border);
+}
+
+.recent-table input:focus,
+.recent-table select:focus {
+	background: var(--sunken);
+	border-color: var(--border-strong);
+}
+
+.recent-table td.when {
+	white-space: nowrap;
+	color: var(--text-2);
+}
+
+.recent-table td.by {
+	color: var(--text-2);
+	min-width: 140px;
+}
+
+.recent-table td.by div {
+	font-size: 12px;
+	color: var(--text-3);
+}
+
+.recent-table td.acts {
+	width: 52px;
+	text-align: right;
+	padding-right: 8px;
+}
+
+.recent-table .icon-btn.save {
+	color: var(--accent);
+}
+
+.recent-table-hint {
+	margin: 10px 2px 0;
+}
+
+@media (max-width: 600px) {
+	.recent-table-wrap {
+		scroll-padding-left: 198px;
+	}
+
+	.recent-table {
+		min-width: 860px;
+	}
+
+	.recent-table th.name,
+	.recent-table td.name {
+		width: 150px;
+		min-width: 150px;
+		max-width: 150px;
+	}
+
+	.recent-table td.name input {
+		min-width: 0;
+	}
+}
