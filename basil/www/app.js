@@ -191,7 +191,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.82';
+	const VERSION = '0.5.83';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1706,9 +1706,78 @@
 		sheet.setAttribute('aria-modal', 'true');
 		sheet.innerHTML = html;
 		scrim.addEventListener('click', () => closeSheet());
+		swipeToClose(sheet, scrim);
 		document.body.append(scrim, sheet);
 		requestAnimationFrame(() => { scrim.classList.add('open'); sheet.classList.add('open'); });
 		return sheet;
+	}
+
+	// A bottom sheet (on a phone) follows a finger pulled down from its top, or from anywhere once it's
+	// scrolled to the top, and closes when let go far or fast enough; short of that it springs back. A mouse
+	// pulls it by the grab bar. As on Android, where every sheet does this.
+	const SHEET_DOCKED = matchMedia('(max-width: 699px)');
+	function swipeToClose(sheet, scrim)
+	{
+		let g = null;
+		// Whether the gesture belongs to something inside: a slider, a text box, a list scrolled down
+		const inside = (t) =>
+		{
+			if (t.closest('input[type="range"], textarea, select, [data-no-swipe]')) return true;
+			for (let el = t; el && el !== sheet; el = el.parentElement)
+			{
+				if (el.scrollTop > 0 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true;
+			}
+			return false;
+		};
+		const start = (x, y, t, mouse) =>
+		{
+			if (!SHEET_DOCKED.matches || !sheet.classList.contains('open')) return;
+			const top = y - sheet.getBoundingClientRect().top < 36;
+			if (mouse ? !top : !top && inside(t)) return;
+			g = { x, y, t: Date.now(), dy: 0, on: false, top };
+		};
+		const move = (x, y, e) =>
+		{
+			if (!g) return;
+			const dx = x - g.x, dy = y - g.y;
+			if (!g.on)
+			{
+				if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { g = null; return; }
+				if (dy < 8 || (sheet.scrollTop > 0 && !g.top)) { if (dy < -8) g = null; return; }
+				g.on = true;
+				g.y = y;
+				sheet.style.transition = scrim.style.transition = 'none';
+			}
+			e.preventDefault();
+			g.dy = Math.max(0, y - g.y);
+			sheet.style.transform = `translateY(${g.dy}px)`;
+			scrim.style.opacity = String(Math.max(0, 1 - g.dy / sheet.offsetHeight));
+		};
+		const end = () =>
+		{
+			if (!g) return;
+			const { on, dy, t } = g;
+			g = null;
+			if (!on) return;
+			sheet.style.transition = scrim.style.transition = '';
+			sheet.style.transform = scrim.style.opacity = '';
+			// Far enough, or a quick flick
+			if (dy > Math.min(140, sheet.offsetHeight * .3) || (dy > 40 && dy / (Date.now() - t) > .5)) closeSheet();
+		};
+		sheet.addEventListener('touchstart', (e) => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target, false); else g = null; }, { passive: true });
+		sheet.addEventListener('touchmove', (e) => { if (g) move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+		sheet.addEventListener('touchend', end);
+		sheet.addEventListener('touchcancel', end);
+		sheet.addEventListener('pointerdown', (e) =>
+		{
+			if (e.pointerType !== 'mouse' || e.button !== 0) return;
+			start(e.clientX, e.clientY, e.target, true);
+			if (!g) return;
+			const mm = (ev) => move(ev.clientX, ev.clientY, ev);
+			const up = () => { removeEventListener('pointermove', mm); removeEventListener('pointerup', up); end(); };
+			addEventListener('pointermove', mm);
+			addEventListener('pointerup', up);
+		});
 	}
 
 	function closeSheet(instant)

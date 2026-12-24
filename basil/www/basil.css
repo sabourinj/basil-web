@@ -496,6 +496,13 @@ svg.i {
 		width: 16px;
 		height: 16px;
 	}
+
+	/* The page's bar takes room even on a Mac, so every screen keeps it, scrolling or not (its track is
+	   clear): the + and the page then sit in the same place on a screen that fits (often Plan) as on
+	   Stock. scrollbar-gutter can't do this, since Chrome reserves nothing where bars overlay. */
+	html {
+		overflow-y: scroll;
+	}
 }
 
 ::-webkit-scrollbar-track,
@@ -4274,6 +4281,38 @@ body.dragging-meal * {
 .salad {
 	width: min(300px, 80vw);
 	height: auto;
+}
+
+/* Add recipe's import: the AI mark over a line of what it does */
+.import-hero {
+	display: grid;
+	place-items: center;
+	width: 64px;
+	height: 64px;
+	margin: 6px auto 10px;
+	border-radius: 20px;
+	background: var(--accent-soft, rgba(255, 255, 255, .08));
+	color: var(--accent);
+}
+
+.import-hero svg {
+	width: 34px;
+	height: 34px;
+}
+
+.import-say {
+	margin: 0 0 16px;
+	text-align: center;
+}
+
+.import-btns {
+	display: grid;
+	gap: 10px;
+}
+
+.import-btns .btn {
+	height: 50px;
+	border-radius: 25px;
 }
 
 .idea {
