@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.114
+
+- **Weighed products.** In New product, when the stock unit is a weight (ounce, pound, gram or kilogram), *Amount* reads *Weight (oz)* and takes decimals, and the household's other weight units can be typed beside it: 1.2 lb fills in 19.2 oz. It converts with the server's unit conversions, and with the standard factors only where the server has none.
+- **Scanning a weighed item's own label uses all of it.** In Consume (and Discard), the label printed for a stock entry uses up what's left of that entry, not 1 oz of it. Products counted in pieces, and scanning the product's own barcode, count 1 as before.
+
 ## 0.5.113
 
 - **New product, without a barcode.** For a roast for the freezer or meat from the butcher: a **+** on Scan's header (beside Leftovers) and on Stock's, and *New product* on Stock's "No matching items", which starts with what you searched for as the name. It's the Create product sheet without a barcode, plus *Add to stock* (on) and an amount: the stock goes to the location chosen, due "due after" days from today. Where labels are set up the button reads *Add & print label*, and the new stock's label prints (its code is what you scan later); with *Add to stock* off, the product's label prints instead. Needs Stock's Edit access.

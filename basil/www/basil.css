@@ -6763,3 +6763,25 @@ select.chip.dash-board,
 		display: none;
 	}
 }
+
+/* New product's weight in another unit, beside the weight itself (1.2 lb fills in 19.2 oz) */
+.np-conv {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.np-conv[hidden] {
+	display: none;
+}
+
+.np-conv input {
+	flex: 1;
+	min-width: 0;
+}
+
+.np-conv select {
+	flex: none;
+	width: auto;
+}

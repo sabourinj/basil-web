@@ -30,7 +30,9 @@
 		{ id: 4, name: 'Can', name_plural: 'Cans' },
 		{ id: 5, name: 'Loaf', name_plural: 'Loaves' },
 		{ id: 6, name: 'Item', name_plural: 'Items' },
-		{ id: 7, name: 'Tablespoon', name_plural: 'Tablespoons' }
+		{ id: 7, name: 'Tablespoon', name_plural: 'Tablespoons' },
+		{ id: 8, name: 'Ounce', name_plural: 'Ounces' },
+		{ id: 9, name: 'Pound', name_plural: 'Pounds' }
 	];
 	// Olive oil is kept by the bottle and measured by the tablespoon in recipes
 	const quantity_unit_conversions_resolved = [{ id: 1, product_id: 21, from_qu_id: 3, to_qu_id: 7, factor: 33 }];

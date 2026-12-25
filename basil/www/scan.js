@@ -388,8 +388,17 @@
 		}
 		let row = null;
 		try { row = await barcodeRow(found); } catch (e) { /* use 1 */ }
-		const amount = opts.amount || (row && parseFloat(row.amount) > 0 ? parseFloat(row.amount) : 1);
+		let amount = opts.amount || (row && parseFloat(row.amount) > 0 ? parseFloat(row.amount) : 1);
 		const once = m.id === 'consume' ? S.ui.scanOnce : null;
+		// A stock entry's own label (grcy:p:<product>:<entry>) on something weighed: Consume (or Discard) uses up
+		// what's left of that entry, not 1 oz of it. Counted products, and the product's own code, count 1 as before.
+		const entryCode = m.id === 'consume' && once !== 'open' && !opts.amount && code.match(/^grcy:p:\d+:(.+)$/i);
+		if (entryCode && weightOf(p.qu_id_stock))
+		{
+			const ents = await get(`/stock/products/${p.id}/entries`).catch(() => []);
+			const e = ents.find((x) => x.stock_id === entryCode[1]);
+			if (e && parseFloat(e.amount) > 0) amount = parseFloat(e.amount);
+		}
 		const r = { mode: once === 'open' ? 'open' : m.id, spoiled: once === 'discard', code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce };
 		if (m.id === 'purchase') return purchase(r, found.info);
 		return consumeOrOpen(r);
@@ -1028,6 +1037,40 @@
 		}
 	}
 
+	// ---------------------------------------------------------------- weighed products
+
+	// A unit that's a weight, by its name or plural (case ignored): its short name and grams, the fallback
+	// for converting when the server has no conversion between two of them
+	const WEIGHTS = [['oz', 28.3495, ['ounce', 'ounces', 'oz']], ['lb', 453.592, ['pound', 'pounds', 'lb', 'lbs']],
+		['g', 1, ['gram', 'grams', 'g']], ['kg', 1000, ['kilogram', 'kilograms', 'kg']]];
+	function weightOf(quId)
+	{
+		const q = S.data.qus.find((x) => x.id == quId);
+		if (!q) return null;
+		const names = [q.name, q.name_plural].map((n) => String(n || '').trim().toLowerCase());
+		const w = WEIGHTS.find((x) => x[2].some((n) => names.includes(n)));
+		return w ? { abbr: w[0], grams: w[1] } : null;
+	}
+
+	// How many of [to] one [from] is, for weights: the server's conversion (a household-wide one first, then any
+	// product's), else the standard factor. Resolved conversions are read once a session, as Recipes does.
+	let resolvedConversions = null;
+	async function weightFactor(from, to)
+	{
+		if (from == to) return 1;
+		if (!resolvedConversions) resolvedConversions = await get('/objects/quantity_unit_conversions_resolved').catch(() => []);
+		const lists = [S.data.conversions.filter((c) => !c.product_id), resolvedConversions];
+		for (const list of lists)
+		{
+			const there = list.find((c) => c.from_qu_id == from && c.to_qu_id == to && parseFloat(c.factor) > 0);
+			if (there) return parseFloat(there.factor);
+			const back = list.find((c) => c.from_qu_id == to && c.to_qu_id == from && parseFloat(c.factor) > 0);
+			if (back) return 1 / parseFloat(back.factor);
+		}
+		const a = weightOf(from), b = weightOf(to);
+		return a && b ? a.grams / b.grams : 1;
+	}
+
 	// ---------------------------------------------------------------- create product
 
 	// A barcode no lookup knew: the user names the product and says where it goes. Saved, the scan it came
@@ -1064,7 +1107,8 @@
 				${foldPick('qu_id', 'Stock unit', unitName(st.qu_id), S.data.qus.map((q) => `<button type="button" class="chip ${String(q.id) === st.qu_id ? 'on' : ''}" data-v="${q.id}">${esc(q.name)}</button>`).join(''))}
 				<div class="field"><label for="np-days">Due after (days)</label><input id="np-days" data-f="days" type="number" min="0" inputmode="numeric" placeholder="0 (off)"></div>
 				${standalone ? `<label class="switch"><input type="checkbox" id="np-stock" checked><span>Add to stock</span></label>
-				<div class="field" id="np-amount-field"><label for="np-amount">Amount</label><input id="np-amount" type="number" min="0" step="any" inputmode="decimal" value="1"></div>` : ''}
+				<div class="field" id="np-amount-field"><label for="np-amount">Amount</label><input id="np-amount" type="number" min="0" step="any" inputmode="decimal" value="1">
+					<div class="np-conv" id="np-conv" hidden><span class="faint">or</span><input id="np-conv-n" type="number" min="0" step="any" inputmode="decimal" aria-label="Weight in another unit"><select id="np-conv-qu" aria-label="Unit"></select></div></div>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="submit" class="btn primary" data-act="np-save">${carryOn ? `${icon('cart')}Create &amp; add` : 'Create'}</button></div>
 			</form>`);
 		sheet._np = st;
@@ -1077,6 +1121,7 @@
 			const field = row.closest('.pick-field');
 			field.querySelector('[data-fold] span').textContent = k === 'location_id' ? locName(st[k]) : k === 'qu_id' ? unitName(st[k]) : grpName(st[k]);
 			if (fold) B.foldTo(field, false);
+			if (k === 'qu_id' && sheet._weigh) sheet._weigh();
 		};
 		sheet._show = show;
 		sheet.addEventListener('click', (e) =>
@@ -1131,6 +1176,36 @@
 			$('[data-act="np-save"]', sheet).innerHTML = labels() ? `${icon('printer')}${add ? 'Add' : 'Create'} &amp; print label` : add ? `${icon('plus')}Add` : 'Create';
 		};
 		if (stockSwitch) { stockSwitch.addEventListener('change', saveLabel); saveLabel(); }
+		// A weight (a tenderloin in ounces): Amount says the unit and takes decimals, and the household's other
+		// weight units can be typed beside it (1.2 lb fills in 19.2 oz); what's stored is in the stock unit
+		const amountIn = $('#np-amount', sheet);
+		if (amountIn)
+		{
+			const convN = $('#np-conv-n', sheet), convQu = $('#np-conv-qu', sheet);
+			const fill = async () =>
+			{
+				const n = parseFloat(convN.value);
+				if (!(n > 0)) return;
+				const f = await weightFactor(convQu.value, st.qu_id);
+				amountIn.value = String(Math.round(n * f * 100) / 100);
+			};
+			sheet._weigh = () =>
+			{
+				const w = weightOf(st.qu_id);
+				$('label[for="np-amount"]', sheet).textContent = w ? `Weight (${w.abbr})` : 'Amount';
+				const others = w ? S.data.qus.filter((q) => q.id != st.qu_id && weightOf(q.id)) : [];
+				$('#np-conv', sheet).hidden = !others.length;
+				const keep = convQu.value;
+				convQu.innerHTML = others.map((q) => `<option value="${q.id}">${esc(weightOf(q.id).abbr)}</option>`).join('');
+				if (others.some((q) => String(q.id) === keep)) convQu.value = keep;
+				fill();
+			};
+			convN.addEventListener('input', fill);
+			convQu.addEventListener('change', fill);
+			// Typing the weight itself leaves the other unit behind
+			amountIn.addEventListener('input', () => { convN.value = ''; });
+			sheet._weigh();
+		}
 		if (opts.name)
 		{
 			const i = $('#np-name', sheet);
@@ -1207,7 +1282,7 @@
 		if (days >= 0) fields.default_best_before_days = days;
 		const addStock = st.standalone && $('#np-stock', sheet).checked;
 		const amount = parseFloat($('#np-amount', sheet) ? $('#np-amount', sheet).value : '') || 0;
-		if (addStock && !(amount > 0)) { toast('How many?', { error: true }); return $('#np-amount', sheet).focus(); }
+		if (addStock && !(amount > 0)) { toast(weightOf(st.qu_id) ? 'How much does it weigh?' : 'How many?', { error: true }); return $('#np-amount', sheet).focus(); }
 		closeSheet();
 		const { code } = st;
 		if (code) loading('Creating product…', code);
