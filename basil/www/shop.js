@@ -67,7 +67,7 @@
 				: items.length ? `<div class="empty">${icon('search')}<div>Nothing on this list from ${esc(picked.length === 1 ? storeName(picked[0]) : 'these stores')}.</div><button type="button" class="btn" data-act="shop-stores-clear" style="margin-top:12px">Clear filter</button></div>`
 				: `<div class="empty">${icon('cart')}<b>Your shopping list is empty</b><div>Add items manually or send low-stock items below straight to your list.</div></div>`}
 
-			<button class="collapsible-head" data-act="toggle-low">${icon('alert', lowRows.length ? '' : 'faint')}Low stock <span class="count-pill">${lowRows.length}</span><span class="act">${S.ui.lowOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.lowOpen ? 'chevU' : 'chevD')}</span></button>
+			<button class="collapsible-head" data-act="toggle-low">${icon('alert', lowRows.length ? 'low' : 'faint')}Low stock <span class="count-pill low">${lowRows.length}</span><span class="act">${S.ui.lowOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.lowOpen ? 'chevU' : 'chevD')}</span></button>
 			${S.ui.lowOpen ? (lowRows.length ? `<div class="grid">${lowRows.map((r) => `
 				<div class="card shop-item ${r.dnb || r.amount <= 0 ? 'bad' : ''}" data-act="product" data-id="${r.p.id}" role="button">
 					${thumb(r.p, 104, 'sm')}
@@ -79,7 +79,7 @@
 				: `<div class="card note-card"><b>Everything is well stocked</b><div class="muted">Tracked items with a defined minimum are all above their low-stock thresholds.</div></div>`) : ''}
 
 			${dueRows.length ? `
-			<button class="collapsible-head" data-act="toggle-due">${icon('clock')}Expiring soon <span class="count-pill">${dueRows.length}</span><span class="act">${S.ui.dueOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.dueOpen ? 'chevU' : 'chevD')}</span></button>
+			<button class="collapsible-head" data-act="toggle-due">${icon('clock', 'due')}Expiring soon <span class="count-pill due">${dueRows.length}</span><span class="act">${S.ui.dueOpen ? 'Collapse' : 'Expand'} ${icon(S.ui.dueOpen ? 'chevU' : 'chevD')}</span></button>
 			${S.ui.dueOpen ? `<div class="grid">${dueRows.map((r) => `
 				<div class="card shop-item" data-act="product" data-id="${r.p.id}" role="button">
 					${thumb(r.p, 104, 'sm')}

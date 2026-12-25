@@ -7,12 +7,6 @@
 		openSheet, closeSheet, toast, actions, prefs, setPref, labels, printEntry, printProduct, confirmDialog, pickDialog, dialog, dateDialog,
 		productPictureUrl, viewPhoto, photoMenu, setProductPicture, qrSvg, buzz, flag, LEFTOVERS, UNGROUPED, groupKey, groupLabel } = B;
 
-	const SORTS = [
-		{ id: 'smart', label: 'Needs attention' },
-		{ id: 'due', label: 'Due date' },
-		{ id: 'purchased', label: 'Purchase date' },
-		{ id: 'name', label: 'Name' }
-	];
 	const isFreezer = (l) => l && l.is_freezer == 1;
 	const locIcon = (l) => icon(isFreezer(l) ? 'snow' : 'pin');
 
@@ -110,7 +104,6 @@
 		const locChip = (id, ic, name, n) => `<button class="chip ${S.ui.loc === id ? 'on' : ''}" data-act="loc" data-id="${id}">${ic}${esc(name)} (${n})</button>`;
 		const lowCount = all.filter((r) => r.low).length;
 		const dueCount = all.filter((r) => r.amount > 0 && r.due && r.due.level !== 'ok').length;
-		const sort = SORTS.find((x) => x.id === prefs.sort) || SORTS[0];
 
 		dyn.innerHTML = `
 			<div class="scroller">${groupTiles.map(tile).join('')}</div>
@@ -118,7 +111,6 @@
 				<button class="chip" data-act="toggle-all">${icon(S.ui.showAll ? 'box' : 'checkCircle')}${S.ui.showAll ? 'All items' : 'In stock'} ${icon('swap')}</button>
 				<button class="chip ${S.ui.onlyDue ? 'on' : ''}" data-act="only-due">${icon('clock')}Due soon (${dueCount})</button>
 				<button class="chip ${S.ui.onlyLow ? 'on' : ''}" data-act="only-low">${icon('alert')}Low stock (${lowCount})</button>
-				<button class="chip" data-act="stock-sort">${icon('sort')}${esc(sort.label)}</button>
 				${locs.length ? locChip('all', '', 'All locations', forLocs.length) : ''}
 				${locs.map((l) => locChip(String(l.id), locIcon(l), l.name, forLocs.filter((r) => rowLocs(r).includes(String(l.id))).length)).join('')}
 			</div>`;
@@ -1078,11 +1070,6 @@
 		'toggle-all': () => { S.ui.showAll = !S.ui.showAll; renderStockDynamic(); },
 		'only-low': () => { S.ui.onlyLow = !S.ui.onlyLow; renderStockDynamic(); },
 		'only-due': () => { S.ui.onlyDue = !S.ui.onlyDue; renderStockDynamic(); },
-		'stock-sort': async () =>
-		{
-			const v = await pickDialog({ title: 'Sort order', items: SORTS.map((x) => ({ value: x.id, label: x.label, right: x.id === prefs.sort ? '✓' : '' })) });
-			if (v) { setPref('sort', v); renderStockDynamic(); }
-		},
 		'stock-clear': () => { Object.assign(S.ui, { q: '', loc: 'all', group: 'all', onlyLow: false, onlyDue: false, showAll: true }); renderView(); },
 		'clear-q': () => { S.ui.q = ''; renderView(); $('#stock-q').focus(); },
 		'cam-search': () => B.openCameraSheet((code) => { S.ui.q = ''; return findByBarcode(code); }),
