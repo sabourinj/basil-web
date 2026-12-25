@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.115
+
+- **Say how much of a weighed item you used.** When a weighed stock entry's own label uses all of it in Consume (or Discard), the result card has its amount (*19.2 oz*): tap it, type what you really used, and it's booked from that same entry instead, so Undo still takes back all of it. More than the entry had changes nothing, and says so. Products counted in pieces, and the product's own code, keep the card as before.
+
 ## 0.5.114
 
 - **Weighed products.** In New product, when the stock unit is a weight (ounce, pound, gram or kilogram), *Amount* reads *Weight (oz)* and takes decimals, and the household's other weight units can be typed beside it: 1.2 lb fills in 19.2 oz. It converts with the server's unit conversions, and with the standard factors only where the server has none.

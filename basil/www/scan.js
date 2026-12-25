@@ -211,6 +211,8 @@
 			acts.push(`<button class="pill ${r.opened ? 'done' : ''}" data-act="r-open" ${r.opened ? 'disabled' : ''}>${icon(r.opened ? 'check' : 'open', 'tiny')}Open</button>`);
 			if (r.code && !/^grcy:/i.test(r.code)) acts.push(`<button class="pill" data-act="r-link">${icon('addLink', 'tiny')}Link</button>`);
 		}
+		// A weighed entry used up whole by its label: how much was really used
+		if (r.entry && r.tid && !r.undone && !r.leftoverGone) acts.push(`<button class="pill" data-act="r-used">${icon('pencil', 'tiny')}${nf.format(r.amount)} ${esc(unitAbbr(r.p.qu_id_stock))}</button>`);
 		if (r.mode === 'consume' && !r.undone && !r.leftover && !r.transfer)
 		{
 			acts.push(`<button class="pill ${r.shopped ? 'done' : ''}" data-act="r-shop" ${r.shopped ? 'disabled' : ''}>${icon(r.shopped ? 'check' : 'cart', 'tiny')}Shop</button>`);
@@ -392,14 +394,15 @@
 		const once = m.id === 'consume' ? S.ui.scanOnce : null;
 		// A stock entry's own label (grcy:p:<product>:<entry>) on something weighed: Consume (or Discard) uses up
 		// what's left of that entry, not 1 oz of it. Counted products, and the product's own code, count 1 as before.
+		let entry = null;
 		const entryCode = m.id === 'consume' && once !== 'open' && !opts.amount && code.match(/^grcy:p:\d+:(.+)$/i);
 		if (entryCode && weightOf(p.qu_id_stock))
 		{
 			const ents = await get(`/stock/products/${p.id}/entries`).catch(() => []);
 			const e = ents.find((x) => x.stock_id === entryCode[1]);
-			if (e && parseFloat(e.amount) > 0) amount = parseFloat(e.amount);
+			if (e && parseFloat(e.amount) > 0) { amount = parseFloat(e.amount); entry = { stockId: e.stock_id, amount }; }
 		}
-		const r = { mode: once === 'open' ? 'open' : m.id, spoiled: once === 'discard', code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce };
+		const r = { mode: once === 'open' ? 'open' : m.id, spoiled: once === 'discard', code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce, entry };
 		if (m.id === 'purchase') return purchase(r, found.info);
 		return consumeOrOpen(r);
 	}
@@ -623,6 +626,58 @@
 	}
 
 	// ---------------------------------------------------------------- result actions
+
+	const unitAbbr = (quId) => (weightOf(quId) || {}).abbr || quName(quId, 2);
+
+	// A weighed entry's label used it all up; this books what was really used instead. The consume is undone and
+	// booked again from the same entry, so Undo still takes back all of it. As Basil for Android and iOS.
+	async function changeUsed()
+	{
+		const r = S.ui.result;
+		if (!r || !r.entry || !r.tid || r.undone) return;
+		const unit = unitAbbr(r.p.qu_id_stock);
+		const n = await prompt(() => dialog(`
+			<h3>How much did you use?</h3>
+			<p class="faint">${esc(r.p.name)} · ${esc(nf.format(r.entry.amount))} ${esc(unit)} in this one</p>
+			<div class="field"><label for="used-n">Used (${esc(unit)})</label><input id="used-n" type="number" min="0" step="any" inputmode="decimal" value="${r.amount}"></div>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box, done) =>
+		{
+			const i = box.querySelector('#used-n');
+			box._n = () => parseFloat(i.value);
+			i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done('ok'); } });
+			setTimeout(() => { i.focus(); i.select(); }, 50);
+			S.ui.dlgBox = box;
+		}).then((ok) => (ok === 'ok' ? S.ui.dlgBox._n() : null)));
+		if (n == null || isNaN(n) || n === r.amount) return;
+		if (!(n > 0)) return toast('Undo it instead, if none was used.', { error: true });
+		if (n > r.entry.amount + 1e-9) return toast(`That one only had ${nf.format(r.entry.amount)} ${unit}, so nothing changed.`, { error: true });
+		const book = (amount) => post(`/stock/products/${r.p.id}/consume`, { amount, transaction_type: 'consume', spoiled: !!r.spoiled, stock_entry_id: r.entry.stockId });
+		try
+		{
+			await post(`/stock/transactions/${r.tid}/undo`);
+			let log, err = null;
+			try { log = await book(n); }
+			catch (e)
+			{
+				// Booked again as it was, so the card still tells the truth
+				err = e;
+				log = await book(r.amount).catch(() => null);
+				if (!log) r.undone = true;
+			}
+			const first = Array.isArray(log) && log[0];
+			if (first) r.tid = first.transaction_id;
+			if (!err) r.amount = n;
+			const after = await get(`/stock/products/${r.p.id}`).catch(() => null);
+			if (after) r.stock = parseFloat(after.stock_amount) || 0;
+			if (err) toast("Couldn't change it: " + (cantReach(err) ? B.UNREACHABLE : err.message), { error: true });
+			loadStock().then(() => renderNav()).catch(() => {});
+		}
+		catch (e)
+		{
+			toast(/undone/i.test(e.message) ? 'Already undone' : e.message, { error: true });
+		}
+		paintResult();
+	}
 
 	async function changeQty()
 	{
@@ -1370,6 +1425,7 @@
 		'cam-start': () => startLiveCam(),
 		'result-close': () => { if (S.ui.link) cancelLink(); else { S.ui.result = null; paintResult(); } },
 		'r-qty': () => changeQty(),
+		'r-used': () => changeUsed(),
 		'r-print': () => S.ui.result && printPurchase(S.ui.result),
 		'r-open': () => openAfterPurchase(),
 		'r-link': () => startLink(),
