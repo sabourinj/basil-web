@@ -4,17 +4,17 @@
  * and logs, and for admins people, keys, devices and sign-ins, each with who did it and how they were
  * connected. Someone sees the modules they manage; an admin sees everything. Filters at the top pick the
  * sources, kept in this browser.
- * Needs a look, for anyone with Manage on Stock: the new products no one has looked over yet (feature
+ * To review, for anyone with Manage on Stock: the new products no one has looked over yet (feature
  * "product_review"), as a table whose cells are edited in place. Saving a row's fix takes it off, as Dismiss
  * does for the ticked ones (or all of them, after asking), for everyone, in every app. A phone stacks each
  * row's cells. The count beside Activity in the menu is how many are waiting.
- * Basil for Android has the same page, in the same words, its Needs a look a list. Loaded after app.js. */
+ * Basil for Android has the same page, in the same words, its To review a list. Loaded after app.js. */
 (function (B)
 {
 	'use strict';
 	const { C, S, get, post, put, esc, icon, thumb, topbar, renderView, renderNav, toast, actions, confirmDialog, setPref } = B;
 
-	// Needs a look: the server has it (Basil Server 0.8.30), and this user may set up Stock
+	// To review: the server has it (Basil Server 0.8.30), and this user may set up Stock
 	const reviews = () => !!C.productReview && B.can('stock', 'manage');
 	// Activity: the server has it (0.8.32), and this user manages something (an admin manages everything)
 	const manages = () => C.isAdmin || !C.modules || Object.values(C.modules).includes('manage');
@@ -24,7 +24,7 @@
 	S.data.activity = S.data.activity || null;  // the first pages, once loaded: { sources, items, next, waiting }
 	S.data.recent = S.data.recent || null;  // the new products waiting, once loaded
 	S.data.recentCount = S.data.recentCount || 0;  // how many, for the menu
-	let reviewing = false;  // Needs a look is open in place of the timeline
+	let reviewing = false;  // To review is open in place of the timeline
 	const picked = new Set();  // ids ticked to dismiss
 	const drafts = new Map();  // edits not saved yet, by id: { id, name, brand, group, location, photo, preview }
 	let loading = null, failed = false, more = null;
@@ -32,11 +32,15 @@
 	// ---------------------------------------------------------------- loading
 
 	// The sources picked at the top, of the ones this user may see; none picked is all of them
-	const pickedSources = () => (B.prefs.activitySources || []).filter((id) => ((S.data.activity || {}).sources || []).some((s) => s.id === id));
+	// New products has no chip of its own: To review is where new products are looked at. Its entries
+	// still show under All, and a pick of it saved before is dropped. As on Android and iOS.
+	const HIDDEN_SOURCE = 'products';
+	const savedSources = () => (B.prefs.activitySources || []).filter((id) => id !== HIDDEN_SOURCE);
+	const pickedSources = () => savedSources().filter((id) => ((S.data.activity || {}).sources || []).some((s) => s.id === id));
 
 	async function loadFeed()
 	{
-		const chosen = B.prefs.activitySources || [];
+		const chosen = savedSources();
 		const r = await get('/basil/activity' + (chosen.length ? '?sources=' + encodeURIComponent(chosen.join(',')) : ''));
 		S.data.activity = r;
 		if (r.waiting != null) S.data.recentCount = r.waiting;
@@ -76,7 +80,7 @@
 	{
 		const a = S.data.activity;
 		if (!a || !a.next || more) return;
-		const chosen = B.prefs.activitySources || [];
+		const chosen = savedSources();
 		more = get(`/basil/activity?before=${encodeURIComponent(a.next)}` + (chosen.length ? '&sources=' + encodeURIComponent(chosen.join(',')) : ''))
 			.then((r) => { if (S.data.activity === a) { a.items = a.items.concat(r.items); a.next = r.next; } })
 			.catch((e) => toast(e.message, { error: true }))
@@ -137,7 +141,7 @@
 				<span class="act-icon">${icon(sourceIcon(e.source))}</span>
 				<div class="body">
 					<div class="title">${esc(e.text)}${e.undone ? ' <span class="act-pill">Undone</span>' : ''}${e.needs_review && reviews()
-						? ` <button type="button" class="act-pill warn" data-act="act-review">Needs a look</button>` : ''}</div>
+						? ` <button type="button" class="act-pill warn" data-act="act-review">To review</button>` : ''}</div>
 					${e.detail ? `<div class="meta">${esc(e.detail)}</div>` : ''}
 					${meta ? `<div class="meta faint">${esc(meta)}</div>` : ''}
 				</div>
@@ -159,21 +163,21 @@
 			+ (a.next ? `<div class="act-more"><button type="button" class="btn" data-act="act-more" ${more ? 'disabled' : ''}>${more ? 'Loading…' : 'Show older'}</button></div>` : '');
 	}
 
-	// The filters: Needs a look, then All and each source this user may see
+	// The filters: To review, then All and each source this user may see
 	function filters()
 	{
 		const a = S.data.activity;
 		const n = S.data.recentCount;
 		const chosen = pickedSources();
 		const chip = (act, on, label, ic, extra = '') => `<button type="button" class="chip ${on ? 'on' : ''}" data-act="${act}" ${extra} aria-pressed="${on}">${icon(ic)}${esc(label)}</button>`;
-		const review = reviews() && !reviewOnly() ? chip('act-review', reviewing, n ? `Needs a look (${n})` : 'Needs a look', 'newReleases', 'data-role="act-review"') : '';
+		const review = reviews() && !reviewOnly() ? chip('act-review', reviewing, n ? `To review (${n})` : 'To review', 'newReleases', 'data-role="act-review"') : '';
 		if (reviewOnly()) return '';
 		const all = chip('act-source', !reviewing && !chosen.length, 'All', 'history', 'data-v=""');
-		const each = ((a && a.sources) || []).map((s) => chip('act-source', !reviewing && chosen.includes(s.id), s.label, sourceIcon(s.id), `data-v="${esc(s.id)}"`)).join('');
+		const each = ((a && a.sources) || []).filter((s) => s.id !== HIDDEN_SOURCE).map((s) => chip('act-source', !reviewing && chosen.includes(s.id), s.label, sourceIcon(s.id), `data-v="${esc(s.id)}"`)).join('');
 		return `<div class="scroller act-filters">${review}${all}${each}</div>`;
 	}
 
-	// ---------------------------------------------------------------- Needs a look
+	// ---------------------------------------------------------------- To review
 
 	const draftFrom = (it) => ({ id: it.id, name: it.name, brand: it.brand || '', group: it.product_group_id ? String(it.product_group_id) : '',
 		location: String(it.location_id), photo: null, preview: null });
@@ -298,7 +302,7 @@
 
 	// ---------------------------------------------------------------- doing
 
-	// Takes them off Needs a look at once: saves what was changed in any of them, then dismisses them all, as
+	// Takes them off To review at once: saves what was changed in any of them, then dismisses them all, as
 	// a fix is a look-over. One that fails comes back with what was typed. Gives back the ids that failed
 	async function commit(ids)
 	{
@@ -478,7 +482,7 @@
 			const one = ids.length === 1 ? S.data.recent[0] : null;
 			const changes = editedIds().length;
 			const ok = await confirmDialog({ icon: 'checkCircle', title: one ? `Dismiss ${one.name}?` : `Dismiss all ${ids.length}?`,
-				body: (one ? 'It comes off Needs a look for everyone.' : 'They come off Needs a look for everyone.')
+				body: (one ? 'It comes off To review for everyone.' : 'They come off To review for everyone.')
 					+ (changes ? (changes === 1 ? ' The change you made is saved first.' : ` The ${changes} you changed are saved first.`) : ''),
 				ok: 'Dismiss' });
 			if (ok) commit(ids);

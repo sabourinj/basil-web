@@ -4,6 +4,7 @@
 
 - **Shopping list: Low stock and Expiring soon coloured as on Android.** Low stock's icon and count are green (grey when nothing is low), and Expiring soon's are red, with a red count.
 - **Stock: no sort chip in the filter row.** Stock keeps its sort order; change it in Settings, under Sort order.
+- **Activity: Needs a look is now To review**, and there's no New products chip: new products are looked at in To review. Their entries still show under All.
 
 ## 0.5.111
 

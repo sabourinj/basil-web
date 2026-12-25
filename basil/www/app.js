@@ -1988,7 +1988,7 @@
 		C.duplicateNames = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('duplicate_names'));
 		// A shopping list note's product group and store (shopping_list.product_group_id and shopping_location_id)
 		C.noteDetails = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('shopping_note_details'));
-		// Activity's Needs a look: new products waiting to be looked over (activity.js)
+		// Activity's To review: new products waiting to be looked over (activity.js)
 		C.productReview = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_review'));
 		// Activity: what's happened across the household, by module (activity.js)
 		C.activity = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity'));
