@@ -101,6 +101,7 @@
 		v.innerHTML = `
 			${topbar('Scan', `
 				<button class="icon-btn" data-act="leftovers" title="Add leftovers">${icon('takeout')}</button>
+				<button class="icon-btn" data-act="new-product" title="New product">${icon('plus')}</button>
 				<button class="icon-btn ${S.ui.transfer ? 'on' : ''}" data-act="transfer" title="Move">${icon('moveDown')}</button>`)}
 			<div class="scan-screen" id="scan-screen">
 				<div class="scan-input-row">
@@ -1031,14 +1032,18 @@
 
 	// A barcode no lookup knew: the user names the product and says where it goes. Saved, the scan it came
 	// from carries on, as a looked-up product's does (a purchase adds the stock). As Basil for Android and iOS.
+	// Without a barcode (New product, on Scan and Stock: a roast for the freezer, meat from the butcher) it can
+	// add the stock itself and print its label, whose code is what's scanned later. [opts.name] fills the name.
 	let camForSheet = false;
-	function openNewProduct(code, scanMode)
+	function openNewProduct(code, scanMode, opts)
 	{
+		opts = opts || {};
+		const standalone = !code;
 		const { foldPick, locChips } = B;
 		const dl = deviceLoc();
 		const st = {
 			code, scanMode, location_id: String((dl || S.data.locations[0] || {}).id || ''), product_group_id: '',
-			qu_id: String(B.unitFor('item')), touched: {}, shelf: {}, picture: null
+			qu_id: String(B.unitFor('item')), touched: {}, shelf: {}, picture: null, standalone
 		};
 		const unitName = (v) => quName(v, 1) || '?';
 		const locName = (v) => (loc(v) || {}).name || 'None';
@@ -1048,7 +1053,7 @@
 			<div class="grab"></div>
 			<div class="edit-head">
 				<button type="button" class="thumb lg add-pic" data-act="np-photo" title="Add a picture">${icon('camera')}</button>
-				<div><h2 style="margin:0">Create product</h2><div class="muted">${code ? 'Barcode ' + esc(code) : 'No barcode'}</div></div>
+				<div><h2 style="margin:0">${standalone ? 'New product' : 'Create product'}</h2>${code ? `<div class="muted">Barcode ${esc(code)}</div>` : ''}</div>
 			</div>
 			<form id="np-form">
 				<div class="field"><label for="np-name">Name</label><input id="np-name" data-f="name" maxlength="120" autocomplete="off" required placeholder="Oat milk"><small class="amber-text" id="np-taken" hidden></small></div>
@@ -1058,6 +1063,8 @@
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
 				${foldPick('qu_id', 'Stock unit', unitName(st.qu_id), S.data.qus.map((q) => `<button type="button" class="chip ${String(q.id) === st.qu_id ? 'on' : ''}" data-v="${q.id}">${esc(q.name)}</button>`).join(''))}
 				<div class="field"><label for="np-days">Due after (days)</label><input id="np-days" data-f="days" type="number" min="0" inputmode="numeric" placeholder="0 (off)"></div>
+				${standalone ? `<label class="switch"><input type="checkbox" id="np-stock" checked><span>Add to stock</span></label>
+				<div class="field" id="np-amount-field"><label for="np-amount">Amount</label><input id="np-amount" type="number" min="0" step="any" inputmode="decimal" value="1"></div>` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="submit" class="btn primary" data-act="np-save">${carryOn ? `${icon('cart')}Create &amp; add` : 'Create'}</button></div>
 			</form>`);
 		sheet._np = st;
@@ -1115,6 +1122,21 @@
 			if (!st.touched.product_group_id) show('product_group_id', g ? g.id : '');
 			if (!st.touched.qu_id) show('qu_id', B.unitFor(cat.unit));
 		});
+		// Without a barcode: Add to stock shows the amount, and the button says whether a label prints
+		const stockSwitch = $('#np-stock', sheet);
+		const saveLabel = () =>
+		{
+			const add = stockSwitch.checked;
+			$('#np-amount-field', sheet).hidden = !add;
+			$('[data-act="np-save"]', sheet).innerHTML = labels() ? `${icon('printer')}${add ? 'Add' : 'Create'} &amp; print label` : add ? `${icon('plus')}Add` : 'Create';
+		};
+		if (stockSwitch) { stockSwitch.addEventListener('change', saveLabel); saveLabel(); }
+		if (opts.name)
+		{
+			const i = $('#np-name', sheet);
+			i.value = String(opts.name).slice(0, 120);
+			i.dispatchEvent(new Event('input', { bubbles: true }));
+		}
 		// Scans wait while it's open
 		if (liveCam && !camForSheet) { camForSheet = true; liveCam.pause(true); }
 		setTimeout(() => $('#np-name', sheet).focus(), 50);
@@ -1183,6 +1205,9 @@
 			qu_id: parseInt(st.qu_id, 10) || null, brand: brand || null
 		});
 		if (days >= 0) fields.default_best_before_days = days;
+		const addStock = st.standalone && $('#np-stock', sheet).checked;
+		const amount = parseFloat($('#np-amount', sheet) ? $('#np-amount', sheet).value : '') || 0;
+		if (addStock && !(amount > 0)) { toast('How many?', { error: true }); return $('#np-amount', sheet).focus(); }
 		closeSheet();
 		const { code } = st;
 		if (code) loading('Creating product…', code);
@@ -1211,8 +1236,52 @@
 			return doScan(code, { again: true, here: true });
 		}
 		if (code) { S.ui.result = null; paintResult(); }
+		if (st.standalone) return bookNewProduct(id, name, { addStock, amount, days, locId: fields.location_id, quId: fields.qu_id });
 		toast(`Created ${name}`);
 		if (S.route !== 'scan') renderView();
+	}
+
+	// New product (no barcode): its stock, due "due after" days from today, and its label where labels are
+	// set up: the stock entry's, else the product's. Leftovers prints the same way.
+	async function bookNewProduct(id, name, o)
+	{
+		let text = `Created ${name}`, entryId = null;
+		if (o.addStock)
+		{
+			const body = { amount: o.amount, transaction_type: 'purchase' };
+			if (o.locId) body.location_id = o.locId;
+			if (o.days > 0) body.best_before_date = iso(addDays(today(), o.days));
+			try
+			{
+				const log = await post(`/stock/products/${id}/add`, body);
+				const first = Array.isArray(log) && log[0];
+				const where = loc(first && first.location_id || o.locId);
+				text = `Added ${name} (${amountText(o.amount, o.quId)})${where ? ' to ' + where.name : ''}`
+					+ (body.best_before_date ? ', due ' + fmtDay(addDays(today(), o.days), { weekday: 'short', month: 'short', day: 'numeric' }) : '');
+				if (labels())
+				{
+					const ents = await get(`/stock/products/${id}/entries`).catch(() => []);
+					const e = ents.find((x) => first && x.stock_id === first.stock_id) || ents[0];
+					entryId = e ? e.id : null;
+				}
+			}
+			catch (e)
+			{
+				await loadStock().catch(() => {});
+				renderView();
+				return toast(`Created ${name}, but couldn't add it to stock: ` + (cantReach(e) ? B.UNREACHABLE : e.message || 'HTTP ' + e.status), { error: true });
+			}
+		}
+		if (labels())
+		{
+			let printed = false;
+			try { await (entryId ? printEntry(entryId) : printProduct(id)); printed = true; sound('printed'); }
+			catch (e) { /* said in the toast */ }
+			text += printed ? ' · label printing' : ' · the label didn’t print';
+		}
+		toast(text);
+		await loadStock().catch(() => {});
+		renderView();
 	}
 
 	// ---------------------------------------------------------------- events
@@ -1250,6 +1319,8 @@
 		},
 		'lo-add': () => addLeftover(),
 		'r-create': () => { const r = S.ui.result; if (r && r.unknown) openNewProduct(r.code, r.mode); },
+		// No barcode: on Scan's and Stock's headers, and Stock's "no matching items" with the search as its name
+		'new-product': (el) => openNewProduct('', null, { name: el.dataset.name || '' }),
 		'np-photo': () => npPhoto(),
 		'np-ai': (el) => npGemini(el),
 		// Enter in the name too: the form's implicit submit clicks this button

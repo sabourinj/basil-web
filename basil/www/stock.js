@@ -15,7 +15,7 @@
 	function renderStock(v)
 	{
 		v.innerHTML = `
-			${topbar('Stock', `<button class="icon-btn" data-act="audit" title="Stock audit">${icon('cards')}</button>`)}
+			${topbar('Stock', `<button class="icon-btn" data-act="new-product" title="New product">${icon('plus')}</button><button class="icon-btn" data-act="audit" title="Stock audit">${icon('cards')}</button>`)}
 			<div class="stock-controls">
 				<div class="search-wrap">
 					<label class="search">
@@ -128,7 +128,7 @@
 				? `<div class="empty">${icon('box')}<b>Your Basil inventory is empty</b><div class="empty-btns"><a class="btn primary" href="#/scan">${icon('scan')}Scan</a></div></div>`
 				: `<div class="empty">${icon('box')}<b>${S.ui.showAll ? 'No matching items' : 'No matching stock found'}</b>
 					<div>${S.ui.showAll ? 'Try clearing your search or category filter.' : `Only in-stock items are shown by default (${out} out of stock).`}</div>
-					<div class="empty-btns"><button class="btn" data-act="stock-clear">${icon('x')}Clear</button>${B.cameraUnavailable() ? '' : `<button class="btn" data-act="cam-search">${icon('camera')}Scan</button>`}</div></div>`;
+					<div class="empty-btns"><button class="btn" data-act="stock-clear">${icon('x')}Clear</button>${B.cameraUnavailable() ? '' : `<button class="btn" data-act="cam-search">${icon('camera')}Scan</button>`}<button class="btn" data-act="new-product" data-name="${esc(S.ui.q.trim())}">${icon('plus')}New product</button></div></div>`;
 			return;
 		}
 		list.innerHTML = `<div class="grid">${rows.map(productCard).join('')}</div>`;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.113
+
+- **New product, without a barcode.** For a roast for the freezer or meat from the butcher: a **+** on Scan's header (beside Leftovers) and on Stock's, and *New product* on Stock's "No matching items", which starts with what you searched for as the name. It's the Create product sheet without a barcode, plus *Add to stock* (on) and an amount: the stock goes to the location chosen, due "due after" days from today. Where labels are set up the button reads *Add & print label*, and the new stock's label prints (its code is what you scan later); with *Add to stock* off, the product's label prints instead. Needs Stock's Edit access.
+
 ## 0.5.112
 
 - **Shopping list: Low stock and Expiring soon coloured as on Android.** Low stock's icon and count are green (grey when nothing is low), and Expiring soon's are red, with a red count.
