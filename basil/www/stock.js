@@ -596,7 +596,8 @@
 		return text.split('\n').map((l) => (l.trim() ? `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>` : '<p><br></p>')).join('');
 	}
 
-	// Grocy's less used product settings, behind More settings in Edit product: [key, label, help]
+	// Grocy's less used product settings, behind More settings in Edit product: [key, label, help]. Not
+	// Active: no list shows an inactive product, so there'd be no way back to switch it on. Delete instead.
 	const MORE_SWITCHES = [
 		['treat_opened_as_out_of_stock', 'Opened counts as used up', 'For the low alert, an opened one doesn’t count'],
 		['cumulate_min_stock_amount_with_sub_products', 'Sub-products count toward the low alert', 'For a parent product'],
@@ -604,7 +605,6 @@
 		['disable_open', 'Can’t be opened', 'Hides Open for it'],
 		['no_own_stock', 'No stock of its own', 'A parent that only gathers its sub-products'],
 		['hide_on_stock_overview', 'Hide on Stock', 'Left out of the stock overview'],
-		['active', 'Active', 'Inactive products are hidden everywhere'],
 		// Basil Server's own column (product_fields); grocy keeps it in a custom field
 		['bulk', 'Bulk', 'Shows on Basil Bulk’s touch panel']
 	];
@@ -972,10 +972,46 @@
 		}
 	}
 
+	// What deleting a product takes with it besides its stock (the server's cascade_product_removal): its
+	// lines in recipes, its purchases in the history, its meal plan entries and its shopping list items.
+	// One that can't be read (no access) counts as none. As on Android and iOS.
+	async function deleteImpact(id)
+	{
+		const q = (path) => get(path).catch(() => []);
+		const [pos, recipes, purchases, plan, shop] = await Promise.all([
+			q(`/objects/recipes_pos?query[]=product_id=${id}`),
+			q('/objects/recipes?query[]=type=normal'),
+			q(`/objects/stock_log?query[]=product_id=${id}&query[]=transaction_type=purchase&query[]=undone=0`),
+			q(`/objects/meal_plan?query[]=product_id=${id}&query[]=type=product`),
+			q(`/objects/shopping_list?query[]=product_id=${id}`)
+		]);
+		const used = new Set(pos.map((r) => String(r.recipe_id)));
+		return {
+			recipes: recipes.filter((r) => used.has(String(r.id))).map((r) => r.name).sort((a, b) => a.localeCompare(b)),
+			purchases: purchases.length, mealPlan: plan.length, shopping: shop.length
+		};
+	}
+
+	// "This removes the product and all its stock. It also comes out of 2 recipes (Chili, Tacos), ..."
+	function deleteWarning(i)
+	{
+		const s = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+		const names = i.recipes.slice(0, 3).join(', ') + (i.recipes.length > 3 ? ` and ${i.recipes.length - 3} more` : '');
+		const parts = [
+			i.recipes.length && `comes out of ${s(i.recipes.length, 'recipe')} (${names})`,
+			i.purchases && `takes ${i.purchases === 1 ? 'its purchase' : `its ${i.purchases} purchases`} out of your history`,
+			i.mealPlan && 'comes off the meal plan',
+			i.shopping && 'comes off the shopping list'
+		].filter(Boolean);
+		const also = parts.length ? ` It also ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.` : '';
+		return `This removes the product and all its stock.${also} It can't be undone.`;
+	}
+
 	async function deleteProduct(id)
 	{
 		const p = S.data.productsById.get(String(id));
-		if (!await confirmDialog({ icon: 'trash', danger: true, title: `Delete ${p.name}?`, ok: 'Delete', body: "This removes the product and all its stock. It can't be undone." })) return;
+		const body = deleteWarning(await deleteImpact(id));
+		if (!await confirmDialog({ icon: 'trash', danger: true, title: `Delete ${p.name}?`, ok: 'Delete', body })) return;
 		try
 		{
 			await del(`/objects/products/${id}`);
