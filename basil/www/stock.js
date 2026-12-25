@@ -102,8 +102,11 @@
 			</button>`;
 		};
 		const locChip = (id, ic, name, n) => `<button class="chip ${S.ui.loc === id ? 'on' : ''}" data-act="loc" data-id="${id}">${ic}${esc(name)} (${n})</button>`;
-		const lowCount = all.filter((r) => r.low).length;
-		const dueCount = all.filter((r) => r.amount > 0 && r.due && r.due.level !== 'ok').length;
+		// Due soon and Low stock count what the search, location and group leave, as the tiles and chips do
+		const forToggles = matching.filter((r) => (S.ui.loc === 'all' || rowLocs(r).includes(S.ui.loc))
+			&& (S.ui.group === 'all' || groupKey(r.p) === String(S.ui.group)));
+		const lowCount = forToggles.filter((r) => r.low).length;
+		const dueCount = forToggles.filter((r) => r.amount > 0 && r.due && r.due.level !== 'ok').length;
 
 		dyn.innerHTML = `
 			<div class="scroller">${groupTiles.map(tile).join('')}</div>
