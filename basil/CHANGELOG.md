@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.112
+
+- **Shopping list: Low stock and Expiring soon coloured as on Android.** Low stock's icon and count are green (grey when nothing is low), and Expiring soon's are red, with a red count.
+- **Stock: no sort chip in the filter row.** Stock keeps its sort order; change it in Settings, under Sort order.
+- **Stock: Due soon and Low stock count what's shown.** Their counts follow the search, the location and the group picked, as the group cards and location chips already did.
+- **Plan: no AI sparkle without AI.** When Gemini isn't available, What can I make? shows the recipes you can make without the sparkle.
+- **Activity: Needs a look is now To review**, and there's no New products chip: new products are looked at in To review. Their entries still show under All.
+
 ## 0.5.111
 
 - **Delete product says what goes with it.** Besides its stock, deleting a product takes it out of the recipes that use it, takes its purchases out of your history, and takes it off the meal plan and the shopping list. The warning now names those, e.g. *It also comes out of 3 recipes (Chicken Florentine, Taco Night and 1 more) and takes its 12 purchases out of your history.*

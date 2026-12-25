@@ -58,6 +58,9 @@
 	--warn-soft: rgba(255, 213, 154, .14);
 	--danger: #ef9a9a;
 	--danger-soft: rgba(239, 154, 154, .16);
+	/* Android's errorContainer and onErrorContainer */
+	--danger-box: #7d2424;
+	--danger-box-ink: #ffdad6;
 	--chart-2: #90caf9;
 	--chart-4: #ce93d8;
 	--chart-5: #80cbc4;
@@ -90,6 +93,8 @@
 	--warn-soft: #fff1dc;
 	--danger: #c62828;
 	--danger-soft: #fde7e7;
+	--danger-box: #fde7e7;
+	--danger-box-ink: #8e1b1b;
 	--chart-2: #1565c0;
 	--chart-4: #7b1fa2;
 	--chart-5: #00796b;
@@ -1392,6 +1397,12 @@ button.card:active {
 	font-size: 18px;
 	font-weight: 700;
 }
+
+/* The shopping list's Low stock and Expiring soon, coloured as on Android: low stock in the accent
+   (Android's secondary), expiring soon in red (its error), each with its count pill to match */
+.collapsible-head svg.i.low, .count-pill.low { color: var(--accent); }
+.collapsible-head svg.i.due { color: var(--danger); }
+.count-pill.due { background: var(--danger-box); color: var(--danger-box-ink); }
 
 .collapsible-head .act {
 	margin-left: auto;

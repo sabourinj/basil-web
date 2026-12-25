@@ -61,7 +61,8 @@
 		const working = I.state === 'loading';
 		const n = cookable.length;
 		const sub = n ? '' : ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas';
-		const head = `<div class="card-head">${icon('sparkle')}<div><b>What can I make?</b>${sub ? `<div class="muted">${sub}</div>` : ''}</div>
+		// The sparkle is Gemini's: without AI, a card of recipes you can make has none (as on Android and iOS)
+		const head = `<div class="card-head">${ai || !n ? icon('sparkle') : ''}<div><b>What can I make?</b>${sub ? `<div class="muted">${sub}</div>` : ''}</div>
 			${n ? '' : `<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" ${at} ${ai ? '' : 'disabled'}>${working ? 'Working…' : 'Suggest'}</button>`}</div>`;
 		if (!n) return `<div class="card ideas">${head}</div>`;
 		const tiles = cookable.map((f) =>
