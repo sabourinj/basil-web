@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.111
+
+- **Delete product says what goes with it.** Besides its stock, deleting a product takes it out of the recipes that use it, takes its purchases out of your history, and takes it off the meal plan and the shopping list. The warning now names those, e.g. *It also comes out of 3 recipes (Chicken Florentine, Taco Night and 1 more) and takes its 12 purchases out of your history.*
+- **No Active switch in Edit product.** No list shows an inactive product, so once it was off there was no way back to turn it on. To get rid of a product, delete it.
+
 ## 0.5.110
 
 - **Mine, a level between View and Edit** (Basil Server 0.8.39). On Chores, someone with Mine sees every chore but only checks off the ones assigned to them, and undoes only their own; Skip and setup stay hidden. On a list, they change only the items a people field names them on, and can't change who those name; Add and Delete stay hidden. Other servers, and grocy, are as before.
