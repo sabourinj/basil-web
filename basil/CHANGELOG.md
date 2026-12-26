@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.117
+
+- **Stock's + makes a new product**, opening the same *New product* sheet as Scan, instead of going to Scan. The + at the top of Stock is gone.
+- **The + sits in the same place on every page**, on a touch-screen laptop too. The page kept room for its scroll bar only with a mouse or trackpad, so on a touch screen the + moved right on pages too short to scroll, like Shop and Chores.
+
 ## 0.5.116
 
 - **New product no longer books its stock due today when *Due after* is left blank.** It follows the product group's due-date strategy, as a purchase scan does: *User entry* asks for the date before anything is made (Cancel makes nothing); *AI estimate* has Gemini estimate the shelf life and saves it on the product (a freezer's frozen shelf life, in a freezer), and asks when Gemini isn't set up or can't tell; *Not required* books it with no due date. The field says which it will be: *Ask when saving*, *Gemini estimates* or *No due date*. Days you type still win, and in a freezer they're saved as its frozen shelf life too.

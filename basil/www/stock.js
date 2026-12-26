@@ -15,7 +15,7 @@
 	function renderStock(v)
 	{
 		v.innerHTML = `
-			${topbar('Stock', `<button class="icon-btn" data-act="new-product" title="New product">${icon('plus')}</button><button class="icon-btn" data-act="audit" title="Stock audit">${icon('cards')}</button>`)}
+			${topbar('Stock', `<button class="icon-btn" data-act="audit" title="Stock audit">${icon('cards')}</button>`)}
 			<div class="stock-controls">
 				<div class="search-wrap">
 					<label class="search">
@@ -29,7 +29,7 @@
 				<div id="stock-dyn"></div>
 			</div>
 			<div id="stock-list"></div>
-			<a class="fab" href="#/scan" title="Scan in">${icon('plus')}</a>`;
+			<button class="fab" data-act="new-product" title="New product" aria-label="New product">${icon('plus')}</button>`;
 		renderStockDynamic();
 	}
 

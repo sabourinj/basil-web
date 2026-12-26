@@ -501,13 +501,14 @@ svg.i {
 		width: 16px;
 		height: 16px;
 	}
+}
 
-	/* The page's bar takes room even on a Mac, so every screen keeps it, scrolling or not (its track is
-	   clear): the + and the page then sit in the same place on a screen that fits (often Plan) as on
-	   Stock. scrollbar-gutter can't do this, since Chrome reserves nothing where bars overlay. */
-	html {
-		overflow-y: scroll;
-	}
+/* Every screen keeps the page's scroll bar, scrolling or not (its track is clear), so the + and the page
+   sit in the same place on a screen that fits (often Shop or Chores) as on Stock. Not only with a mouse:
+   a touch-screen laptop reports a coarse pointer yet draws a bar that takes room. Where bars overlay,
+   as on phones, this takes none. scrollbar-gutter can't do it, since Chrome reserves nothing there. */
+html {
+	overflow-y: scroll;
 }
 
 ::-webkit-scrollbar-track,
