@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.116
+
+- **New product no longer books its stock due today when *Due after* is left blank.** It follows the product group's due-date strategy, as a purchase scan does: *User entry* asks for the date before anything is made (Cancel makes nothing); *AI estimate* has Gemini estimate the shelf life and saves it on the product (a freezer's frozen shelf life, in a freezer), and asks when Gemini isn't set up or can't tell; *Not required* books it with no due date. The field says which it will be: *Ask when saving*, *Gemini estimates* or *No due date*. Days you type still win, and in a freezer they're saved as its frozen shelf life too.
+
 ## 0.5.115
 
 - **Say how much of a weighed item you used.** When a weighed stock entry's own label uses all of it in Consume (or Discard), the result card has its amount (*19.2 oz*): tap it, type what you really used, and it's booked from that same entry instead, so Undo still takes back all of it. More than the entry had changes nothing, and says so. Products counted in pieces, and the product's own code, keep the card as before.

@@ -1160,7 +1160,7 @@
 				${foldPick('product_group_id', 'Product group', grpName(''), `${S.data.groups.map((g) => `<button type="button" class="chip" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip on" data-v="">Ungrouped</button>`)}
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
 				${foldPick('qu_id', 'Stock unit', unitName(st.qu_id), S.data.qus.map((q) => `<button type="button" class="chip ${String(q.id) === st.qu_id ? 'on' : ''}" data-v="${q.id}">${esc(q.name)}</button>`).join(''))}
-				<div class="field"><label for="np-days">Due after (days)</label><input id="np-days" data-f="days" type="number" min="0" inputmode="numeric" placeholder="0 (off)"></div>
+				<div class="field"><label for="np-days">Due after (days)</label><input id="np-days" data-f="days" type="number" min="0" inputmode="numeric"></div>
 				${standalone ? `<label class="switch"><input type="checkbox" id="np-stock" checked><span>Add to stock</span></label>
 				<div class="field" id="np-amount-field"><label for="np-amount">Amount</label><input id="np-amount" type="number" min="0" step="any" inputmode="decimal" value="1">
 					<div class="np-conv" id="np-conv" hidden><span class="faint">or</span><input id="np-conv-n" type="number" min="0" step="any" inputmode="decimal" aria-label="Weight in another unit"><select id="np-conv-qu" aria-label="Unit"></select></div></div>` : ''}
@@ -1177,7 +1177,16 @@
 			field.querySelector('[data-fold] span').textContent = k === 'location_id' ? locName(st[k]) : k === 'qu_id' ? unitName(st[k]) : grpName(st[k]);
 			if (fold) B.foldTo(field, false);
 			if (k === 'qu_id' && sheet._weigh) sheet._weigh();
+			if (k === 'product_group_id') dueHint();
 		};
+		// Left blank, Due after follows the group's due-date strategy: said in the field
+		const dueHint = () =>
+		{
+			const strategy = B.groupStrategy(grp(st.product_group_id));
+			$('#np-days', sheet).placeholder = strategy === 'not_required' ? 'No due date'
+				: strategy !== 'user_entry' && aiReady() && B.ai ? 'Gemini estimates' : 'Ask when saving';
+		};
+		dueHint();
 		sheet._show = show;
 		sheet.addEventListener('click', (e) =>
 		{
@@ -1334,10 +1343,62 @@
 			name, location_id: parseInt(st.location_id, 10) || null, product_group_id: parseInt(st.product_group_id, 10) || null,
 			qu_id: parseInt(st.qu_id, 10) || null, brand: brand || null
 		});
-		if (days >= 0) fields.default_best_before_days = days;
+		const freezer = (loc(fields.location_id) || {}).is_freezer == 1;
+		// Typed days win; in a freezer they're its frozen shelf life too
+		if (days > 0)
+		{
+			fields.default_best_before_days = days;
+			if (freezer) fields.default_best_before_days_after_freezing = days;
+		}
 		const addStock = st.standalone && $('#np-stock', sheet).checked;
 		const amount = parseFloat($('#np-amount', sheet) ? $('#np-amount', sheet).value : '') || 0;
 		if (addStock && !(amount > 0)) { toast(weightOf(st.qu_id) ? 'How much does it weigh?' : 'How many?', { error: true }); return $('#np-amount', sheet).focus(); }
+		// The stock's due date. Without days, the group's due-date strategy decides, as a purchase scan's: asked
+		// (User entry), Gemini's estimate (AI estimate; asked without Gemini), or none (Not required). Settled
+		// before anything is made, so Cancel makes nothing; and never booked without one on a shelf life of 0.
+		let due = null;
+		if (addStock && days > 0) due = iso(addDays(today(), days));
+		else if (addStock)
+		{
+			const strategy = B.groupStrategy(grp(fields.product_group_id));
+			if (strategy === 'not_required')
+			{
+				due = NEVER;
+				fields.default_best_before_days = -1;
+			}
+			else
+			{
+				if (strategy !== 'user_entry' && aiReady() && B.ai)
+				{
+					const btn = $('[data-act="np-save"]', sheet);
+					const label = btn.innerHTML;
+					btn.disabled = true;
+					btn.innerHTML = '<span class="spinner"></span>Estimating shelf life…';
+					try
+					{
+						const shelf = await B.ai.suggest(name);
+						delete shelf.location_id;
+						delete shelf.product_group_id;
+						const est = freezer && shelf.default_best_before_days_after_freezing > 0 ? shelf.default_best_before_days_after_freezing : shelf.default_best_before_days;
+						if (est > 0)
+						{
+							Object.assign(fields, shelf);
+							if (freezer) fields.default_best_before_days_after_freezing = est;
+							due = iso(addDays(today(), est));
+						}
+					}
+					catch (e) { /* asked instead */ }
+					finally { btn.disabled = false; btn.innerHTML = label; }
+					if (!sheet.isConnected) return;
+				}
+				if (!due)
+				{
+					buzz([0, 150, 100, 150]);
+					due = await prompt(() => dateDialog({ title: 'Set Expiration', body: name, start: iso(today()) }));
+					if (!due) return;
+				}
+			}
+		}
 		closeSheet();
 		const { code } = st;
 		if (code) loading('Creating product…', code);
@@ -1366,7 +1427,7 @@
 			return doScan(code, { again: true, here: true });
 		}
 		if (code) { S.ui.result = null; paintResult(); }
-		if (st.standalone) return bookNewProduct(id, name, { addStock, amount, days, locId: fields.location_id, quId: fields.qu_id });
+		if (st.standalone) return bookNewProduct(id, name, { addStock, amount, due, locId: fields.location_id, quId: fields.qu_id });
 		toast(`Created ${name}`);
 		if (S.route !== 'scan') renderView();
 	}
@@ -1380,14 +1441,14 @@
 		{
 			const body = { amount: o.amount, transaction_type: 'purchase' };
 			if (o.locId) body.location_id = o.locId;
-			if (o.days > 0) body.best_before_date = iso(addDays(today(), o.days));
+			if (o.due) body.best_before_date = o.due;
 			try
 			{
 				const log = await post(`/stock/products/${id}/add`, body);
 				const first = Array.isArray(log) && log[0];
 				const where = loc(first && first.location_id || o.locId);
 				text = `Added ${name} (${amountText(o.amount, o.quId)})${where ? ' to ' + where.name : ''}`
-					+ (body.best_before_date ? ', due ' + fmtDay(addDays(today(), o.days), { weekday: 'short', month: 'short', day: 'numeric' }) : '');
+					+ (o.due && o.due !== NEVER ? ', due ' + fmtDay(parseDay(o.due), { weekday: 'short', month: 'short', day: 'numeric' }) : '');
 				if (labels())
 				{
 					const ents = await get(`/stock/products/${id}/entries`).catch(() => []);
