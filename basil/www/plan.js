@@ -174,6 +174,8 @@
 		if (m.done == 1) chip = m.basil_school ? '' : '<span class="tag green">Done</span>';
 		else if (info.fulfil && !B.noIngredients(info.fulfil)) chip = info.fulfil.missing_products_count > 0 ? `<span class="tag amber">Missing ${info.fulfil.missing_products_count}</span>` : '<span class="tag green">In stock</span>';
 		else if (info.stock) chip = `<span class="tag ${info.stock.cls}">${esc(info.stock.text)}</span>`;
+		// A leftover already says so, as Done does
+		if (isLeftoverMeal(m)) chip = '<span class="tag">Leftover</span>' + chip;
 		const open = S.ui.openMeal === m.id;
 		// A school meal's kids, from Basil Server: tap one who isn't having it (or is again)
 		const kids = (m.basil_school_kids || []).length ? `<div class="kids">${m.basil_school_kids.map((k) =>
