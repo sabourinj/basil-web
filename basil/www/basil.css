@@ -611,9 +611,16 @@ html {
 	background: var(--surface-2);
 }
 
+/* Picked, a group card is success green like a picked location chip, as on Android */
 .loc-tile.active {
-	border-color: var(--border-strong);
-	background: var(--surface-2);
+	border-color: transparent;
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.loc-tile.active .name,
+.loc-tile.active .num {
+	color: var(--accent);
 }
 
 .loc-tile .name {

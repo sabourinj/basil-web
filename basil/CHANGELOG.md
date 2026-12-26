@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.118
+
+- **A picked product group on Stock is success green**, like a picked location, as on Android. It used to get only a white outline.
+
 ## 0.5.117
 
 - **Stock's + makes a new product**, opening the same *New product* sheet as Scan, instead of going to Scan. The + at the top of Stock is gone.
