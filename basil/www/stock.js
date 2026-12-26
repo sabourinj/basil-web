@@ -816,7 +816,7 @@
 			${B.flagged(p, 'do_not_buy') ? `<div class="banner red">${icon('alert')}Marked Do Not Buy</div>` : ''}
 			<form id="edit-form">
 				<div class="field"><label>Item name</label><input data-f="name" value="${esc(st.name)}" maxlength="120"></div>
-				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80"></div>` : ''}
+				${C.productBrand ? `<div class="field"><label>Brand</label><input data-f="brand" value="${esc(st.brand)}" maxlength="80" list="edit-brands" autocomplete="off">${B.brandList('edit-brands')}</div>` : ''}
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
 				${useFirst(p, st)}
 				${foldPick('product_group_id', 'Product group', grpName(st.product_group_id), `${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button>`)}

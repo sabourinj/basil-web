@@ -840,6 +840,9 @@
 		{ id: 'range', label: 'Between…' }
 	];
 	const filterable = (f) => FILTER_TYPES.includes(f.type);
+	// A choice filter's None: items with nothing picked. No real choice is blank.
+	const NONE = '';
+	const noneOr = (f, x) => (x === NONE ? 'None' : choiceLabel(f, x));
 	const filtersOf = (e) => ((prefs.entityFilters || {})[e.id]) || {};
 	function setFilters(e, filters)
 	{
@@ -870,7 +873,11 @@
 		{
 			case 'preset-list': return v.includes(text);
 			case 'preset-checklist':
-			case PEOPLE: return pickedOf(text).some((x) => v.includes(x));
+			case PEOPLE:
+			{
+				const got = pickedOf(text);
+				return got.length ? got.some((x) => v.includes(x)) : v.includes(NONE);
+			}
 			case 'checkbox': return v === 'yes' ? B.truthy(text) : !B.truthy(text);
 			default:
 			{
@@ -899,7 +906,7 @@
 	{
 		if (picks(f))
 		{
-			const names = v.map((x) => choiceLabel(f, x));
+			const names = v.map((x) => noneOr(f, x));
 			return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
 		}
 		if (f.type === 'checkbox') return v === 'yes' ? 'Yes' : 'No';
@@ -947,8 +954,11 @@
 			{
 				// Choices the field no longer offers stay while they're ticked, so they can be unticked
 				const offered = choicesOf(f);
-				const choices = offered.concat(st.picked.filter((x) => !offered.some((c) => c.v === x)).map((x) => ({ v: x, label: choiceLabel(f, x) })));
+				const choices = offered.concat(st.picked.filter((x) => x !== NONE && !offered.some((c) => c.v === x)).map((x) => ({ v: x, label: choiceLabel(f, x) })));
+				// None, for items with nothing picked, set apart from the choices
 				return `<p class="faint" style="margin:0 0 8px">${f.type === 'preset-list' ? 'Items with one of these' : 'Items with any of these'}</p>
+					<div class="chips">${chip('data-choice', NONE, 'None', st.picked.includes(NONE))}</div>
+					<hr class="filter-sep">
 					<div class="chips" data-choices>${choices.map((c) => chip('data-choice', c.v, c.label, st.picked.includes(c.v))).join('')}</div>`;
 			}
 			if (f.type === 'checkbox') return `<div class="chips">${[['', 'Any'], ['yes', 'Yes'], ['no', 'No']].map(([v, l]) => chip('data-yn', v, l, st.yn === v)).join('')}</div>`;

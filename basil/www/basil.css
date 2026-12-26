@@ -2825,6 +2825,20 @@ body.auditing .tabbar {
 	min-width: 0;
 }
 
+/* Create product: the name beside the picture, where the title was */
+.np-head {
+	align-items: flex-start;
+}
+
+.np-head .field {
+	margin-bottom: 0;
+}
+
+.np-taken {
+	display: block;
+	margin: -6px 0 14px;
+}
+
 .edit-head h2 {
 	text-align: left;
 }
@@ -4160,6 +4174,11 @@ body.dragging-meal * {
 
 .meal .tag {
 	margin-top: 4px;
+}
+
+/* Leftover beside Done or In stock */
+.meal .tag + .tag {
+	margin-left: 6px;
 }
 
 .ai-mark {
@@ -6792,4 +6811,11 @@ select.chip.dash-board,
 .np-conv select {
 	flex: none;
 	width: auto;
+}
+
+/* A choice filter's None, set apart from the choices */
+.filter-sep {
+	border: 0;
+	border-top: 1px solid var(--border);
+	margin: 12px 0;
 }

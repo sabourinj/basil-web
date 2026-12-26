@@ -202,7 +202,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.118';
+	const VERSION = '0.5.119';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1923,7 +1923,25 @@
 		if (document.visibilityState === 'visible' && S.loaded) refresh(true);
 	});
 
+	// The brands products already have, as suggestions for a Brand field ([id] is its list attribute), the
+	// most used first and each once however it's cased. As Basil for Android and iOS.
+	function brandList(id)
+	{
+		const seen = new Map();
+		for (const p of S.data.products || [])
+		{
+			const b = String(p.brand || '').trim();
+			if (!b) continue;
+			const k = b.toLowerCase();
+			const had = seen.get(k);
+			seen.set(k, { name: had ? had.name : b, n: (had ? had.n : 0) + 1 });
+		}
+		const brands = [...seen.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((x) => x.name);
+		return `<datalist id="${id}">${brands.map((b) => `<option value="${esc(b)}">`).join('')}</datalist>`;
+	}
+
 	Object.assign(B, {
+		brandList,
 		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, modulesPath, NEVER, api, get, post, put, del, on, emit, UNREACHABLE, unreachableStatus,
 		esc, $, b64, nf, byName, debounce, icon, groupIcon, ICONS, brandMark, flutter, hue, imgTag, hydrateImages, thumb, recipeThumb,
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,

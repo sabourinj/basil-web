@@ -1149,13 +1149,13 @@
 		const carryOn = scanMode === 'purchase' && code;
 		const sheet = openSheet(`
 			<div class="grab"></div>
-			<div class="edit-head">
+			<div class="edit-head np-head">
 				<button type="button" class="thumb lg add-pic" data-act="np-photo" title="Add a picture">${icon('camera')}</button>
-				<div><h2 style="margin:0">${standalone ? 'New product' : 'Create product'}</h2>${code ? `<div class="muted">Barcode ${esc(code)}</div>` : ''}</div>
+				<div class="field"><label for="np-name">Name</label><input id="np-name" form="np-form" data-f="name" maxlength="120" autocomplete="off" required placeholder="Oat milk">${code ? `<small class="muted">Barcode ${esc(code)}</small>` : ''}</div>
 			</div>
+			<small class="amber-text np-taken" id="np-taken" hidden></small>
 			<form id="np-form">
-				<div class="field"><label for="np-name">Name</label><input id="np-name" data-f="name" maxlength="120" autocomplete="off" required placeholder="Oat milk"><small class="amber-text" id="np-taken" hidden></small></div>
-				${C.productBrand ? '<div class="field"><label for="np-brand">Brand</label><input id="np-brand" data-f="brand" maxlength="80" autocomplete="off"></div>' : ''}
+				${C.productBrand ? `<div class="field"><label for="np-brand">Brand</label><input id="np-brand" data-f="brand" maxlength="80" autocomplete="off" list="np-brands">${B.brandList('np-brands')}</div>` : ''}
 				${aiReady() && B.ai ? `<button type="button" class="btn ghost block" data-act="np-ai">${icon('sparkle')}Fill in with Gemini</button>` : ''}
 				${foldPick('product_group_id', 'Product group', grpName(''), `${S.data.groups.map((g) => `<button type="button" class="chip" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip on" data-v="">Ungrouped</button>`)}
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}

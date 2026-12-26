@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.119
+
+- **New product's name sits beside its picture**, where the *New product* (or *Create product*) title was, so it's the first thing to fill in.
+- **Brand suggests the brands your products already have** as you type, the most used first, in New product and Edit product.
+- **A leftover on Plan says so**, with a *Leftover* chip beside its other one, as *Done* has.
+- **A custom list's choice filters have None**, for items with nothing picked, set apart from the choices (or people) by a line. It works with them too: *None* and *Sam* shows items for Sam and items for no one.
+
 ## 0.5.118
 
 - **A picked product group on Stock is success green**, like a picked location, as on Android. It used to get only a white outline.
