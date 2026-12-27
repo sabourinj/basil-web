@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.120
+
+- **Meal plan fields as columns on Basil Server.** With Basil Server 0.8.42 (`meal_fields`), a meal idea's instructions, AI mark and picture go in the meal plan entry's own `instructions`, `ai_generated` and `picture_file_name`, in one request, and Plan reads them from there; Basil no longer makes the Instructions, AI Generated and Picture custom fields on such a server. On grocy, and older Basil Servers, it keeps using those custom fields as before.
+
 ## 0.5.119
 
 - **New product's name sits beside its picture**, where the *New product* (or *Create product*) title was, so it's the first thing to fill in.

@@ -135,8 +135,10 @@
 		}
 		const note = (m.note || '').trim();
 		if (!note) return null;
-		const pic = ufv(m, 'picture');
+		// Basil Server's columns, else the userfields grocy keeps them in
+		const pic = m.picture_file_name ? b64(m.picture_file_name) : ufv(m, 'picture');
 		const path = pic ? '/files/userfiles/' + pic + '?force_serve_as=picture&best_fit_width=256&best_fit_height=256' : '';
+		const instructions = m.instructions || ufv(m, 'instructions');
 		// A school meal, from the school's menu: the school's icon, and it stays on its day
 		if (m.basil_school) return { title: note, note: true, school: true, th: `<div class="thumb sm school">${icon('school')}</div>`, path: '' };
 		// A planned leftover, with no picture of its own: its leftover's, as Stock shows it
@@ -144,11 +146,11 @@
 		if (lo)
 		{
 			const loPath = lo.picture_file_name && !window.BasilMockApi ? B.productPictureUrl(lo.picture_file_name, 256) : '';
-			return { title: note, note: true, th: thumb(lo, 104, 'sm'), path: loPath, instructions: ufv(m, 'instructions') };
+			return { title: note, note: true, th: thumb(lo, 104, 'sm'), path: loPath, instructions };
 		}
 		// Its leftover all eaten and gone, with no picture kept (Basil Server 0.8.37 keeps one): the takeout box
-		if (!pic && m.product_id) return { title: note, note: true, th: `<div class="thumb sm">${icon('takeout')}</div>`, path: '', instructions: ufv(m, 'instructions') };
-		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions: ufv(m, 'instructions'), ai: flagged(m, 'ai_generated') };
+		if (!pic && m.product_id) return { title: note, note: true, th: `<div class="thumb sm">${icon('takeout')}</div>`, path: '', instructions };
+		return { title: note, note: true, th: pic ? `<div class="thumb sm">${imgTag(path)}</div>` : `<div class="thumb sm">${icon('note')}</div>`, path, instructions, ai: flagged(m, 'ai_generated') };
 	}
 
 	// A planned product against what's in stock: enough, only some, or none. Null without Stock access.
@@ -859,9 +861,26 @@
 		renderView();
 	}
 
-	// Adds a note (a meal idea or leftovers) to the plan, with Basil's userfields where Grocy has them
+	// Adds a note (a meal idea or leftovers) to the plan, with its instructions, AI mark and picture: Basil Server's
+	// columns, else Basil's userfields where Grocy has them
 	async function addPlanNote(o)
 	{
+		if (C.mealFields)
+		{
+			const body = { day: o.day, type: 'note', note: o.title };
+			if (o.section) body.section_id = parseInt(o.section, 10);
+			if (o.productId) body.product_id = parseInt(o.productId, 10);
+			if (o.instructions) body.instructions = o.instructions;
+			if (o.ai) body.ai_generated = 1;
+			let pictureSaved = !o.picture;
+			if (o.picture)
+			{
+				try { body.picture_file_name = await B.uploadUserfileNamed(o.picture); pictureSaved = true; }
+				catch (e) { /* saved without a picture */ }
+			}
+			const r = await post('/objects/meal_plan', body);
+			return { id: r && r.created_object_id, pictureSaved };
+		}
 		const fields = new Set(await get('/objects/userfields?query[]=entity=meal_plan').then((l) => l.map((f) => f.name)).catch(() => []));
 		const note = fields.has('instructions') || !o.instructions ? o.title : `${o.title}\n\n${o.instructions}`;
 		const body = { day: o.day, type: 'note', note };
