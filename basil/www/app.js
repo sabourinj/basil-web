@@ -202,7 +202,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.119';
+	const VERSION = '0.5.120';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -737,10 +737,17 @@
 	// Uploads a JPEG to Grocy's user files; the value an image userfield takes
 	async function uploadUserfile(jpeg, title)
 	{
-		const name = newPictureName();
-		await raw('PUT', '/files/userfiles/' + btoa(name), jpeg);
+		const name = await uploadUserfileNamed(jpeg);
 		const original = (String(title || 'picture').replace(/[^A-Za-z0-9 ._-]/g, '').trim() || 'picture') + '.jpg';
 		return btoa(name) + '_' + b64(original);
+	}
+
+	// Uploads a JPEG to the user files under a new name, which it resolves with (Basil Server's meal_plan.picture_file_name)
+	async function uploadUserfileNamed(jpeg)
+	{
+		const name = newPictureName();
+		await raw('PUT', '/files/userfiles/' + btoa(name), jpeg);
+		return name;
 	}
 
 	// Lets the user take or choose a photo; resolves with the file, or null
@@ -1088,7 +1095,9 @@
 	// Basil Server only.
 	const FLAG_COLUMNS = ['leftover', 'do_not_buy'];
 	const FIELD_COLUMNS = ['parent_product', 'bulk'];
-	const flagged = (row, name) => (row && (FLAG_COLUMNS.includes(name) || FIELD_COLUMNS.includes(name)) && name in row ? truthy(row[name]) : truthy(ufv(row, name)));
+	// A meal plan entry's Instructions, AI Generated and Picture (meal_fields): columns on Basil Server, userfields on grocy
+	const MEAL_COLUMNS = { instructions: 'instructions', ai_generated: 'ai_generated', picture: 'picture_file_name' };
+	const flagged = (row, name) => (row && (FLAG_COLUMNS.includes(name) || FIELD_COLUMNS.includes(name) || name === 'ai_generated') && name in row ? truthy(row[name]) : truthy(ufv(row, name)));
 	// Where a product is grouped in lists: a leftover goes under Leftovers whatever its product group says,
 	// then its product group, else Ungrouped. Keys are a group's id as a string, LEFTOVERS or UNGROUPED
 	const LEFTOVERS = 'leftovers', UNGROUPED = 'none';
@@ -1099,7 +1108,8 @@
 	// Basil Server's columns for what the apps kept in userfields: entity.name
 	const nativeField = (entity, name) => (C.productFlags && entity === 'products' && FLAG_COLUMNS.includes(name))
 		|| (C.productFields && ['products.parent_product', 'products.bulk', 'product_groups.expiration_strategy',
-			'product_barcodes.auto_print_label'].includes(entity + '.' + name));
+			'product_barcodes.auto_print_label'].includes(entity + '.' + name))
+		|| (C.mealFields && entity === 'meal_plan' && name in MEAL_COLUMNS);
 	async function setProductFlag(id, name, on)
 	{
 		if (nativeField('products', name)) return put(`/objects/products/${id}`, { [name]: on ? 1 : 0 });
@@ -1949,7 +1959,7 @@
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
 		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
-		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, choosePhoto, photoMenu, viewPhoto,
+		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, uploadUserfileNamed, choosePhoto, photoMenu, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
 		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu
 	});
@@ -1976,6 +1986,8 @@
 		C.productFlags = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_flags'));
 		// ...and parent_product, bulk, product groups' expiration_strategy and barcodes' auto_print_label
 		C.productFields = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('product_fields'));
+		// ...and a meal plan entry's instructions, ai_generated and picture_file_name
+		C.mealFields = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('meal_fields'));
 		// Custom fields that a barcode is scanned into (field_scan), and that look their code up in a
 		// public database to fill the entity's other fields (field_lookup)
 		C.fieldScan = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_scan'));
