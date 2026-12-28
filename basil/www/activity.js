@@ -133,6 +133,10 @@
 
 	// ---------------------------------------------------------------- the timeline
 
+	// A stock change that stands can be undone here too (sabourinj/Basil#20): by its transaction (Basil Server 0.8.45
+	// sends it), or one from before grocy kept them by its booking. A leftover eaten and deleted since comes back.
+	const undoable = (e) => e.source === 'stock' && !e.undone && B.can('stock', 'edit') && /^stock_log:\d+$/.test(e.id);
+
 	function entry(e)
 	{
 		const meta = [timeOf(e.at), e.user_name, e.via].filter(Boolean).join(' · ');
@@ -145,7 +149,30 @@
 					${e.detail ? `<div class="meta">${esc(e.detail)}</div>` : ''}
 					${meta ? `<div class="meta faint">${esc(meta)}</div>` : ''}
 				</div>
+				${undoable(e) ? `<button type="button" class="icon-btn" data-act="act-undo" data-id="${esc(e.id)}" title="Undo" aria-label="Undo ${esc(e.text)}">${icon('undo')}</button>` : ''}
 			</div>`;
+	}
+
+	async function undoEntry(el)
+	{
+		const e = ((S.data.activity || {}).items || []).find((x) => x.id === el.dataset.id);
+		if (!e || e.undone) return;
+		el.disabled = true;
+		try
+		{
+			await post(e.transaction_id ? `/stock/transactions/${encodeURIComponent(e.transaction_id)}/undo` : `/stock/bookings/${e.id.split(':')[1]}/undo`);
+			e.undone = true;
+			toast('Undone');
+			B.sound('undone');
+			renderView();
+			await B.loadStock().catch(() => {});
+			reload();
+		}
+		catch (err)
+		{
+			el.disabled = false;
+			toast(/undone/i.test(err.message) ? 'Already undone' : err.message, { error: true });
+		}
 	}
 
 	function timeline(a)
@@ -457,6 +484,7 @@
 			renderView();
 		},
 		'act-more': () => loadMore(),
+		'act-undo': (el) => undoEntry(el),
 		'act-retry': () => reload(),
 		'recent-pick': (el) =>
 		{

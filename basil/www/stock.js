@@ -399,6 +399,7 @@
 			${parentLine}
 			<div class="action-grid" style="margin-top:14px">
 				<button class="btn" data-act="p-edit" data-id="${p.id}">${icon('pencil')}Edit product</button>
+				<button class="btn" data-act="p-history" data-id="${p.id}">${icon('history')}History</button>
 				${links() ? `<a class="btn" href="${U('/stockentries?product=' + p.id)}">${icon('journal')}Stock entries</a>` : ''}
 			</div>`;
 	}
@@ -531,6 +532,108 @@
 		{
 			toast(/undone/i.test(e.message) ? 'Already undone' : e.message, { error: true });
 		}
+	}
+
+	// ---------------------------------------------------------------- history
+
+	// A product's stock history (sabourinj/Basil#20): its bookings newest first, one line a transaction worded
+	// as Activity words them, who and when, and Undo while it stands. A move's two halves and an edit's before
+	// and after are one line each, as on Android and iOS.
+	const HISTORY_SKIP = ['transfer_from', 'stock-edit-old'];
+	function historyLines(log)
+	{
+		const lines = new Map();
+		for (const l of log)
+		{
+			if (HISTORY_SKIP.includes(l.transaction_type)) continue;
+			const key = `${l.transaction_id || 'row' + l.id}|${l.transaction_type}`;
+			let h = lines.get(key);
+			if (!h) lines.set(key, h = { id: l.id, tid: l.transaction_id, type: l.transaction_type, amount: 0, at: l.row_created_timestamp,
+				user: l.user_id, location: l.location_id, spoiled: false, undone: false });
+			h.amount += parseFloat(l.amount) || 0;
+			h.spoiled = h.spoiled || l.spoiled == 1;
+			h.undone = h.undone || l.undone == 1;
+			if (String(l.row_created_timestamp) > String(h.at)) h.at = l.row_created_timestamp;
+			if (l.id < h.id) h.id = l.id;
+		}
+		return [...lines.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)) || b.id - a.id);
+	}
+
+	function historyText(h, p)
+	{
+		const n = amountText(Math.abs(h.amount), p.qu_id_stock) || nf.format(Math.abs(h.amount));
+		const where = (loc(h.location) || {}).name || '';
+		const join = (...parts) => parts.filter(Boolean).join(' · ');
+		switch (h.type)
+		{
+			case 'purchase': return ['Added', join(n, where)];
+			case 'consume': return [h.spoiled ? 'Threw out' : 'Used', join(n, where)];
+			case 'product-opened': return ['Opened', n];
+			case 'transfer_to': return ['Moved', where ? `${n} to ${where}` : n];
+			case 'inventory-correction': return ['Corrected', join((h.amount < 0 ? '−' : '+') + n, where)];
+			case 'stock-edit-new': return ['Edited an entry', join(n, where)];
+			case 'self-production': return ['Made', join(n, where)];
+			default: return [h.type, n];
+		}
+	}
+
+	const historyWhen = (at) => new Date(String(at).replace(' ', 'T')).toLocaleString(C.locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+	const historyWho = (id) =>
+	{
+		const u = id != null && (S.data.users || []).find((x) => x.id == id);
+		return u ? (B.userName ? B.userName(u) : u.display_name || u.username) : '';
+	};
+
+	async function stockHistory(id)
+	{
+		const p = S.data.productsById.get(String(id));
+		if (!p) return;
+		const load = () => get(`/objects/stock_log?query[]=product_id=${p.id}&order=id:desc&limit=300`);
+		let lines;
+		try
+		{
+			// Who did it: the household's people, where this user may list them
+			const [log] = await Promise.all([load(), S.data.users ? null : get('/users').then((u) => { S.data.users = u; }).catch(() => {})]);
+			lines = historyLines(log);
+		}
+		catch (e) { return toast(e.message, { error: true }); }
+		const undoable = B.can('stock', 'edit');
+		const rows = () => (!lines.length ? '<p class="faint">Nothing booked yet.</p>'
+			: `<div class="log-list">${lines.map((h) =>
+			{
+				const [what, detail] = historyText(h, p);
+				const meta = [historyWhen(h.at), historyWho(h.user)].filter(Boolean).join(' · ');
+				return `<div class="log-entry"><div ${h.undone ? 'class="faint"' : ''}><b>${esc(what)}</b>${detail ? ' · ' + esc(detail) : ''}${h.undone ? ' <span class="act-pill">Undone</span>' : ''}<small>${esc(meta)}</small></div>
+					${undoable && !h.undone ? `<button type="button" class="icon-btn" data-hist-undo="${esc(h.tid || '')}" data-booking="${h.id}" title="Undo" aria-label="Undo ${esc(what)}">${icon('undo')}</button>` : ''}</div>`;
+			}).join('')}</div>`);
+		dialog(`<h3>${esc(p.name)}</h3><div data-rows>${rows()}</div><div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`, (box) =>
+		{
+			box.classList.add('log-dlg');
+			box.addEventListener('click', async (ev) =>
+			{
+				const b = ev.target.closest('[data-hist-undo]');
+				if (!b) return;
+				b.disabled = true;
+				try
+				{
+					// The whole transaction, so a use taken from two entries comes back whole; a booking from before
+					// grocy kept transactions, by itself
+					await post(b.dataset.histUndo ? `/stock/transactions/${b.dataset.histUndo}/undo` : `/stock/bookings/${b.dataset.booking}/undo`);
+					toast('Undone');
+					B.sound('undone');
+					lines = historyLines(await load());
+					box.querySelector('[data-rows]').innerHTML = rows();
+					await loadStock();
+					renderView();
+					reopenProductIfOpen(p.id);
+				}
+				catch (e)
+				{
+					b.disabled = false;
+					toast(/undone/i.test(e.message) ? 'Already undone' : e.message, { error: true });
+				}
+			});
+		});
 	}
 
 	// Labels for entries that look alike are the same label, so one choice each
@@ -1205,6 +1308,7 @@
 		'p-print': (el) => printLabel(el.dataset.id),
 		'p-code': (el) => showCode(el.dataset.id),
 		'p-edit': (el) => openEdit(el.dataset.id),
+		'p-history': (el) => stockHistory(el.dataset.id),
 		batch: (el) => editBatch(parseInt(el.dataset.i, 10)),
 		'edit-save': (el) => saveEdit(el.dataset.id),
 		'edit-delete': (el) => deleteProduct(el.dataset.id),

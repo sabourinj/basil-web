@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.126
+
+- **A product's History, with Undo.** The product sheet has **History** beside Edit product: what was added, used, thrown out, opened, moved or corrected, newest first, each with how much, where, who and when, and an Undo while it stands. A use taken from two entries is one line and comes back whole. **Activity** has the same Undo on its stock entries; on Basil Server 0.8.45 that includes a leftover eaten and deleted since, which comes back, and a leftover's use undone un-marks the meal it marked eaten. Works on grocy too, from its stock journal. ([sabourinj/Basil#20](https://github.com/sabourinj/Basil/issues/20))
+
 ## 0.5.125
 
 - **Stock cards say what's on the list.** A product with an item still to buy on any shopping list shows a green **On list** chip with the cart: right after the name in Grid and List, and on the picture's corner, across from the amount, in Tiles. It goes when the item is ticked off and comes when one is added. Same in the Android and iOS apps.

@@ -178,6 +178,19 @@
 		{ hours: 50, product_id: 14, kind: 'open', amount: 1, by: 2, via: 'Pixel 8' }
 	];
 	const made = [...review.entries()].map(([id, r]) => ({ id, ...r }));
+	// The journal as grocy's stock_log, for a product's History (sabourinj/Basil#20): one booking each
+	const txOf = (j, i) => j.tid || 'seed' + (i + 1);
+	const LOG_TYPES = { add: 'purchase', consume: 'consume', open: 'product-opened', transfer: 'transfer_to', inventory: 'inventory-correction' };
+	function stockLog()
+	{
+		return journal.map((j, i) =>
+		{
+			const p = products.find((x) => x.id == j.product_id);
+			return { id: i + 1, transaction_id: txOf(j, i), product_id: j.product_id, amount: j.kind === 'consume' ? -j.amount : j.amount,
+				transaction_type: LOG_TYPES[j.kind] || j.kind, spoiled: j.spoiled ? 1 : 0, undone: j.undone ? 1 : 0,
+				row_created_timestamp: j.at || stamp(ago(j.hours)), user_id: j.by, location_id: j.to || (p && p.location_id) };
+		});
+	}
 	function activityFeed(params)
 	{
 		const name = (id) => (users.find((u) => u.id == id) || {}).display_name || null;
@@ -195,7 +208,8 @@
 				consume: [j.spoiled ? `Threw out ${pname(j.product_id)}` : `Used ${pname(j.product_id)}`, amt],
 				open: [`Opened ${pname(j.product_id)}`, amt], transfer: [`Moved ${pname(j.product_id)}`, `${amt} to ${lname(j.to)}`],
 				inventory: [`Corrected ${pname(j.product_id)}`, amt] }[j.kind] || [`${j.kind} ${pname(j.product_id)}`, amt];
-			add('stock', 'stock_log:' + (i + 1), stamp(ago(j.hours)), words[0], words[1], j.by, j.via, { product_id: j.product_id });
+			add('stock', 'stock_log:' + (i + 1), stamp(ago(j.hours)), words[0], words[1], j.by, j.via,
+				{ product_id: j.product_id, transaction_id: txOf(j, i), undone: !!j.undone });
 		});
 		made.forEach((r) => { const p = products.find((x) => x.id === r.id); if (p && !+p.no_own_stock) add('products', 'product:' + r.id, stamp(ago(r.hours)), `Created ${p.name}`,
 			[p.brand, (product_groups.find((g) => g.id == p.product_group_id) || {}).name].filter(Boolean).join(' · '), r.by, r.via, { product_id: r.id, needs_review: review.has(r.id) }); });
@@ -577,7 +591,8 @@
 		chores, chores_log, users, userentities, userobjects,
 		get stock() { return entries; },
 		get shopping_list() { return shopping_list; },
-		get meal_plan() { return meal_plan; }
+		get meal_plan() { return meal_plan; },
+		get stock_log() { return stockLog(); }
 	};
 	const nextIds = {};
 	const nextId = (name) => (nextIds[name] = Math.max(nextIds[name] || 0, ...tables[name].map((r) => r.id || 0)) + 1);
@@ -722,14 +737,18 @@
 			if ((m = path.match(/^\/stock\/products\/(\d+)\/(add|consume|open|transfer|inventory)$/)))
 			{
 				const done = book(m[1], m[2], body);
-				journal.push({ hours: 0, product_id: parseInt(m[1], 10), kind: m[2], amount: parseFloat(body.amount) || 1, spoiled: !!body.spoiled, by: 1, via: 'Basil Web', to: body.location_id_to });
+				journal.push({ hours: 0, at: stamp(new Date()), tid: done[0] && done[0].transaction_id, product_id: parseInt(m[1], 10), kind: m[2],
+					amount: parseFloat(body.amount) || 1, spoiled: !!body.spoiled, by: 1, via: 'Basil Web', to: body.location_id_to });
 				return done;
 			}
 			if ((m = path.match(/^\/stock\/transactions\/(.+)\/undo$/)))
 			{
-				if (!transactions.has(m[1])) throw err(400, 'This booking was already undone or doesn’t exist');
-				entries = transactions.get(m[1]);
+				// A booking made here puts the stock back as it was; the demo's own history is only marked undone
+				const booked = journal.filter((j, i) => txOf(j, i) === m[1] && !j.undone);
+				if (!transactions.has(m[1]) && !booked.length) throw err(400, 'This booking was already undone or doesn’t exist');
+				if (transactions.has(m[1])) entries = transactions.get(m[1]);
 				transactions.delete(m[1]);
+				booked.forEach((j) => { j.undone = true; });
 				return null;
 			}
 			if (path === '/stock/shoppinglist/add-product')
