@@ -1051,7 +1051,9 @@
 		{
 			const names = new Set(S.data.products.map((p) => p.name.toLowerCase()));
 			let name = name0;
-			if (names.has(name.toLowerCase()))
+			// Where Basil Server lets products share a name (duplicate_names), it keeps the meal's name;
+			// grocy's names are unique, so there a taken one gets the date
+			if (!C.duplicateNames && names.has(name.toLowerCase()))
 			{
 				const base = `${name0} (${fmtDay(today())})`;
 				name = base;
