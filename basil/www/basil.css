@@ -954,6 +954,16 @@ button.card:active {
 	overflow: hidden;
 }
 
+/* The brand, quietly under the name (Basil Server products have one; grocy's don't) */
+.product-card .brand {
+	color: var(--text-3);
+	font-size: 13px;
+	line-height: 1.3;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 .product-card .meta {
 	color: var(--text-2);
 	font-size: 14px;
