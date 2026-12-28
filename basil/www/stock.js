@@ -110,12 +110,15 @@
 
 		dyn.innerHTML = `
 			<div class="scroller">${groupTiles.map(tile).join('')}</div>
+			<div class="entity-bar stock-bar">
 			<div class="scroller">
 				<button class="chip" data-act="toggle-all">${icon(S.ui.showAll ? 'box' : 'checkCircle')}${S.ui.showAll ? 'All items' : 'In stock'} ${icon('swap')}</button>
 				<button class="chip ${S.ui.onlyDue ? 'on' : ''}" data-act="only-due">${icon('clock')}Due soon (${dueCount})</button>
 				<button class="chip ${S.ui.onlyLow ? 'on' : ''}" data-act="only-low">${icon('alert')}Low stock (${lowCount})</button>
 				${locs.length ? locChip('all', '', 'All locations', forLocs.length) : ''}
 				${locs.map((l) => locChip(String(l.id), locIcon(l), l.name, forLocs.filter((r) => rowLocs(r).includes(String(l.id))).length)).join('')}
+			</div>
+			${viewSwitch()}
 			</div>`;
 		dyn.querySelectorAll('.scroller').forEach((s, i) => { s.scrollLeft = keepScroll[i] || 0; });
 
@@ -131,39 +134,102 @@
 					<div class="empty-btns"><button class="btn" data-act="stock-clear">${icon('x')}Clear</button>${B.cameraUnavailable() ? '' : `<button class="btn" data-act="cam-search">${icon('camera')}Scan</button>`}<button class="btn" data-act="new-product" data-name="${esc(S.ui.q.trim())}">${icon('plus')}New product</button></div></div>`;
 			return;
 		}
-		list.innerHTML = `<div class="grid">${rows.map(productCard).join('')}</div>`;
+		const view = stockView();
+		list.innerHTML = view === 'tiles' ? `<div class="stock-tiles">${rows.map(productTile).join('')}</div>`
+			: view === 'list' ? `<div class="stock-rows card">${rows.map(productRow).join('')}</div>`
+			: `<div class="grid">${rows.map(productCard).join('')}</div>`;
 	}
 
-	function badges(r)
+	// Stock's three views, as each custom list has: List (rows), Grid (cards) and Tiles (picture first). Every
+	// card in a view is the same size whatever the product has, so the list lines up
+	const STOCK_VIEWS = [
+		{ id: 'list', label: 'List', icon: 'viewList' },
+		{ id: 'grid', label: 'Grid', icon: 'viewGrid' },
+		{ id: 'tiles', label: 'Tiles', icon: 'image' }
+	];
+	const stockView = () => (STOCK_VIEWS.some((x) => x.id === prefs.stockView) ? prefs.stockView : 'grid');
+	const viewSwitch = () => `<div class="seg views" role="group" aria-label="View">${STOCK_VIEWS.map((x) =>
+		`<button type="button" class="${x.id === stockView() ? 'on' : ''}" data-act="stock-view" data-v="${x.id}" title="${x.label}" aria-label="${x.label}" aria-pressed="${x.id === stockView()}">${icon(x.icon)}</button>`).join('')}</div>`;
+
+	// What a card says about a product, most urgent first: a card shows the first and counts the rest
+	function statusesOf(r)
 	{
 		const out = [];
-		if (r.dnb) out.push(`<span class="tag red">${icon('alert')}Do not buy</span>`);
-		if (r.opened > 0) out.push(`<span class="tag green">${r.amount > 1 ? nf.format(r.opened) + ' opened' : 'Opened'}</span>`);
-		if (r.amount <= 0) out.push('<span class="tag red">Out of stock</span>');
-		else if (r.low) out.push('<span class="tag">Low stock</span>');
-		if (r.amount > 0 && r.due && r.due.frac == null && r.due.level !== 'ok') out.push(`<span class="tag ${r.due.level === 'red' ? 'red' : 'amber'}">${esc(r.due.label)}</span>`);
-		return out.join('');
+		if (r.dnb) out.push({ text: 'Do not buy', tone: 'red' });
+		if (r.amount <= 0) out.push({ text: 'Out of stock', tone: 'red' });
+		if (r.amount > 0 && r.due && r.due.level === 'red') out.push({ text: r.due.label, tone: 'red' });
+		if (r.amount > 0 && r.due && r.due.level === 'warn') out.push({ text: r.due.label, tone: 'warn' });
+		if (r.amount > 0 && r.low) out.push({ text: 'Low stock', tone: 'warn' });
+		if (r.opened > 0) out.push({ text: r.opened > 1 ? nf.format(r.opened) + ' opened' : 'Opened', tone: 'green' });
+		if (B.flagged(r.p, 'leftover')) out.push({ text: 'Leftover', tone: '' });
+		return out;
 	}
 
+	// Where it is: the stock's locations, or the product's own when there's none
+	const placeOf = (r) => (r.amount > 0 ? r.locSummary : (loc(r.p.location_id) || {}).name) || '';
+	const brandPlace = (r) => (r.p.brand ? `<b>${esc(r.p.brand)}</b>${placeOf(r) ? ' · ' : ''}` : '') + esc(placeOf(r));
+	// The lifespan track, always drawn so every card keeps its height; empty with no dates
+	const track = (r) => {
+		const bar = r.amount > 0 && r.due && r.due.frac != null;
+		return `<div class="track" aria-hidden="true">${bar ? `<div class="fill ${r.due.level}" style="width:${(r.due.frac * 100).toFixed(1)}%"></div>` : ''}</div>`;
+	};
+	const amountOf = (r) => (r.amount > 0 ? esc(amountText(r.amount, r.p.qu_id_stock)) : '');
+	const photo = (r, px) => (r.p.picture_file_name ? `<span data-act="photo" data-path="${esc(productPictureUrl(r.p.picture_file_name, 256))}">${thumb(r.p, px)}</span>` : thumb(r.p, px));
+
+	// Grid: name, brand and place, amount and status each one line, and the lifespan track
 	function productCard(r)
 	{
 		const p = r.p;
-		const meta = [r.amount > 0 ? r.locSummary : (loc(p.location_id) || {}).name, groupLabel(groupKey(p))].filter(Boolean).join(' • ');
+		const all = statusesOf(r);
 		const cls = r.dnb || r.amount <= 0 ? 'bad' : r.low ? 'warn' : '';
-		const bar = r.amount > 0 && r.due && r.due.frac != null;
 		return `
 			<div class="card product-card ${cls} ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
-				${p.picture_file_name ? `<span data-act="photo" data-path="${esc(productPictureUrl(p.picture_file_name, 256))}">${thumb(p)}</span>` : thumb(p)}
+				${photo(r)}
 				<div class="body">
-					<div class="title">${esc(p.name)}</div>
-					${p.brand ? `<div class="brand">${esc(p.brand)}</div>` : ''}
-					<div class="meta">${esc(meta)}</div>
-					<div class="row"><span class="amount">${r.amount > 0 ? esc(amountText(r.amount, p.qu_id_stock)) : ''}</span>${badges(r)}</div>
-					${bar ? `
-					<div class="duebar">
-						<div class="track"><div class="fill ${r.due.level}" style="width:${(r.due.frac * 100).toFixed(1)}%"></div></div>
-						<span class="lbl ${r.due.level}">${esc(r.due.label)}</span>
-					</div>` : ''}
+					<div class="title" title="${esc(p.name)}">${esc(p.name)}</div>
+					<div class="meta">${brandPlace(r)}</div>
+					<div class="row"><span class="amount">${amountOf(r)}</span>${all.length ? `<span class="tag ${all[0].tone}">${esc(all[0].text)}</span>` : ''}${all.length > 1 ? `<span class="tag" title="${esc(all.slice(1).map((x) => x.text).join(', '))}">+${all.length - 1}</span>` : ''}</div>
+					${track(r)}
+				</div>
+			</div>`;
+	}
+
+	// Tiles: the picture first, with the amount and the first status on it
+	function productTile(r)
+	{
+		const p = r.p;
+		const all = statusesOf(r);
+		const rest = all.slice(1).map((x) => x.text).join(' · ');
+		return `
+			<div class="stock-tile ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
+				<div class="cover">${thumb(p, 320, 'tile')}
+					${all.length ? `<span class="tag solid ${all[0].tone}">${esc(all[0].text)}</span>` : ''}
+					${r.amount > 0 ? `<span class="qty">${amountOf(r)}</span>` : ''}
+				</div>
+				<div class="brand">${esc(p.brand || '')}</div>
+				<div class="title" title="${esc(p.name)}">${esc(p.name)}</div>
+				<div class="meta">${esc(placeOf(r))}${rest ? ' · ' + esc(rest) : ''}</div>
+				${track(r)}
+			</div>`;
+	}
+
+	// List: two lines of text and a column for the amount and what to know, in words
+	function productRow(r)
+	{
+		const p = r.p;
+		const all = statusesOf(r);
+		const tone = all.length ? all[0].tone : '';
+		const said = all.length ? all.map((x, i) => (i ? x.text.toLowerCase() : x.text)).join(' · ') : (r.due && r.amount > 0 ? r.due.label : 'No date');
+		return `
+			<div class="stock-row ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
+				${photo(r, 96).replace('class="thumb', 'class="thumb xs')}
+				<div class="text">
+					<div class="title" title="${esc(p.name)}">${esc(p.name)}</div>
+					<div class="meta">${brandPlace(r)}</div>
+				</div>
+				<div class="side">
+					<div class="amount">${amountOf(r) || 'Out of stock'}</div>
+					<div class="when ${tone}">${esc(said)}</div>
 				</div>
 			</div>`;
 	}
@@ -1072,6 +1138,7 @@
 		loc: (el) => { S.ui.loc = S.ui.loc === el.dataset.id && el.dataset.id !== 'all' ? 'all' : el.dataset.id; renderStockDynamic(); },
 		group: (el) => { S.ui.group = S.ui.group === el.dataset.id && el.dataset.id !== 'all' ? 'all' : el.dataset.id; renderStockDynamic(); },
 		'toggle-all': () => { S.ui.showAll = !S.ui.showAll; renderStockDynamic(); },
+		'stock-view': (el) => { setPref('stockView', el.dataset.v); renderStockDynamic(); },
 		'only-low': () => { S.ui.onlyLow = !S.ui.onlyLow; renderStockDynamic(); },
 		'only-due': () => { S.ui.onlyDue = !S.ui.onlyDue; renderStockDynamic(); },
 		'stock-clear': () => { Object.assign(S.ui, { q: '', loc: 'all', group: 'all', onlyLow: false, onlyDue: false, showAll: true }); renderView(); },
@@ -1125,7 +1192,7 @@
 		}
 		if (e.target.id === 'stock-q' && e.key === 'Escape') { e.target.blur(); }
 		// Enter or space on a product card opens it
-		if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('product-card'))
+		if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.act === 'product' && e.target.getAttribute('role') === 'button')
 		{
 			e.preventDefault();
 			openProduct(e.target.dataset.id);

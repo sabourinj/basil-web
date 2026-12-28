@@ -933,65 +933,321 @@ button.card:active {
 	margin-bottom: 16px;
 }
 
+/* Grid: every card one height, whatever the product has: a line each for the name, the brand and place,
+   and the amount with one status, then the lifespan track, drawn empty when there are no dates */
 .product-card {
 	display: flex;
 	gap: 14px;
 	align-items: flex-start;
+	height: 104px;
+	padding-bottom: 0;
+	overflow: hidden;
+}
+
+.product-card .thumb {
+	width: 64px;
+	height: 64px;
 }
 
 .product-card .body {
 	flex: 1;
 	min-width: 0;
+	height: 89px;
+	display: flex;
+	flex-direction: column;
 }
 
-.product-card .title {
+.product-card .title,
+.stock-row .title {
 	font-weight: 700;
-	font-size: 17px;
-	line-height: 1.25;
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-}
-
-/* The brand, quietly under the name (Basil Server products have one; grocy's don't) */
-.product-card .brand {
-	color: var(--text-3);
-	font-size: 13px;
-	line-height: 1.3;
+	font-size: 16px;
+	line-height: 21px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-.product-card .meta {
+.product-card .meta,
+.stock-row .meta {
 	color: var(--text-2);
-	font-size: 14px;
-	margin-top: 2px;
+	font-size: 13px;
+	line-height: 18px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+/* The brand reads a little brighter than the place it's with */
+.product-card .meta b,
+.stock-row .meta b {
+	color: var(--text);
+	font-weight: 600;
 }
 
 .product-card .row {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	flex-wrap: wrap;
+	height: 24px;
 	margin-top: 4px;
 }
 
 .product-card .amount {
 	font-weight: 700;
-	margin-right: 4px;
+	font-size: 14px;
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
-.product-card.out .thumb {
+.product-card .track,
+.stock-tile .track {
+	margin: auto 0 12px;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--sunken);
+	overflow: hidden;
+	flex: none;
+}
+
+.product-card .track .fill,
+.stock-tile .track .fill {
+	height: 100%;
+	border-radius: 2px;
+	background: var(--accent);
+}
+
+.product-card .track .fill.warn,
+.stock-tile .track .fill.warn {
+	background: var(--warn);
+}
+
+.product-card .track .fill.red,
+.stock-tile .track .fill.red {
+	background: var(--danger);
+}
+
+.product-card.out .thumb,
+.stock-tile.out .cover .thumb,
+.stock-row.out .thumb {
 	opacity: .5;
 }
 
-.product-card.out .amount {
-	color: var(--text-3);
+/* Stock's chips scroll; the view switch beside them stays put */
+.stock-bar {
+	margin-bottom: 0;
+}
+
+/* Tiles: the picture first, with the amount and the first status on it */
+.stock-tiles {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+
+.stock-tile {
+	height: 272px;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	min-width: 0;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	cursor: pointer;
+	transition: background .15s, border-color .15s;
+}
+
+.stock-tile:hover {
+	background: var(--surface-2);
+}
+
+.stock-tile .cover {
+	position: relative;
+	height: 140px;
+	flex: none;
+	background: var(--sunken);
+}
+
+.stock-tile .cover .thumb.tile {
+	width: 100%;
+	height: 140px;
+	border-radius: 0;
+	font-size: 28px;
+}
+
+/* A produce emoji stands in for a photo, so it fills about as much of the box */
+.stock-tile .cover .thumb.emoji {
+	font-size: 64px;
+}
+
+.stock-row .thumb.xs.emoji {
+	font-size: 26px;
+}
+
+.stock-tile .cover .tag {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	max-width: calc(100% - 16px);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* On a photo the soft tints vanish, so the status sits on its solid colour */
+.stock-tile .tag.solid {
+	color: var(--danger-box-ink);
+	background: var(--danger-box);
+}
+
+.stock-tile .tag.solid.warn {
+	color: #3d2600;
+	background: #ffd59a;
+}
+
+.stock-tile .tag.solid.green {
+	color: var(--accent-ink);
+	background: var(--accent);
+}
+
+.stock-tile .tag.solid:not(.red):not(.warn):not(.green) {
+	color: var(--text);
+	background: rgba(40, 22, 34, .85);
+}
+
+.stock-tile .qty {
+	position: absolute;
+	left: 8px;
+	bottom: 8px;
+	font-weight: 700;
+	font-size: 13px;
+	padding: 3px 8px;
+	border-radius: 8px;
+	color: #fbf6f9;
+	background: rgba(40, 22, 34, .85);
+}
+
+.stock-tile .brand {
+	height: 15px;
+	margin: 10px 12px 0;
+	font-family: var(--mono);
+	font-size: 11px;
+	line-height: 15px;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--text-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.stock-tile .title {
+	height: 40px;
+	margin: 3px 12px 0;
+	font-weight: 700;
+	font-size: 15px;
+	line-height: 20px;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.stock-tile .meta {
+	margin: 6px 12px 0;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--text-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.stock-tile .track {
+	margin: auto 12px 12px;
+}
+
+/* List: compact rows in one box, as a custom list's List */
+.stock-rows {
+	padding: 4px;
+	display: grid;
+}
+
+.stock-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 12px;
+	height: 64px;
+	padding: 0 10px;
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	min-width: 0;
+}
+
+.stock-row + .stock-row {
+	border-top: 1px solid var(--border);
+	border-radius: 0;
+}
+
+.stock-row:hover {
+	background: var(--surface);
+}
+
+.stock-row .thumb.xs {
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
+	font-size: 14px;
+}
+
+.stock-row .text {
+	min-width: 0;
+}
+
+.stock-row .side {
+	width: 170px;
+	text-align: right;
+	min-width: 0;
+}
+
+.stock-row .amount {
+	font-weight: 700;
+	font-size: 14px;
+	line-height: 20px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.stock-row .when {
+	font-family: var(--mono);
+	font-size: 12px;
+	line-height: 18px;
+	color: var(--text-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.stock-row .when.red {
+	color: var(--danger);
+}
+
+.stock-row .when.warn {
+	color: var(--warn);
+}
+
+.stock-row .when.green {
+	color: var(--accent);
+}
+
+@media (max-width: 520px) {
+	.stock-row .side {
+		width: 120px;
+	}
 }
 
 .duebar {
@@ -2746,9 +3002,6 @@ body.auditing .tabbar {
 	font-weight: 800;
 }
 
-.product-card .row .tag {
-	margin-left: 4px;
-}
 
 .product-card .thumb {
 	cursor: zoom-in;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.123
+
+- **Stock has List, Grid and Tiles**, as each custom list does, switched beside the filter chips or under Settings › Stock › View. Every card in a view is the same size whatever the product has:
+  - **Grid** (the default): one line each for the name, the brand and place, and the amount with one status, then the lifespan track, drawn empty when there are no dates.
+  - **Tiles:** the picture first, with the amount and the most urgent status on it; the brand above a two-line name.
+  - **List:** compact rows, with the amount and what to know ("6 days overdue · opened") in a column on the right.
+- **One status per card, most urgent first:** Do not buy, Out of stock, expired or due, due soon, Low stock, Opened, Leftover. The rest show as +1 (or in words on Tiles and List). The product group is no longer on the card, since the group tiles above the list show it.
+- On Basil Server 0.8.43 the view follows you to every device, like Stock's sort; elsewhere this browser keeps it.
+
 ## 0.5.122
 
 - **Stock cards show the brand**, in small grey text under the product name, for products that have one (Basil Server; grocy has no brands).

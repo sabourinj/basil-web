@@ -202,7 +202,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.122';
+	const VERSION = '0.5.123';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -210,7 +210,7 @@
 	const VIEWS_SYNCED_KEY = 'basil.viewsSynced';
 	const PREF_DEFAULTS = {
 		deviceLocation: '', resultSeconds: 8, sounds: true, vibration: true,
-		sort: 'smart', planDays: 3, produce: true, scanOnly: false, ai: false, geminiKey: '', geminiModel: 'gemini-flash-latest'
+		sort: 'smart', stockView: 'grid', planDays: 3, produce: true, scanOnly: false, ai: false, geminiKey: '', geminiModel: 'gemini-flash-latest'
 	};
 	const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 	const prefs = Object.assign({}, PREF_DEFAULTS, readJson(PREFS_KEY) || {});
@@ -223,11 +223,11 @@
 		emit('prefs', key, value);
 	}
 
-	// How this user likes lists shown: Stock's sort, Chores' view and My turn filter, each custom list's
+	// How this user likes lists shown: Stock's sort and view, Chores' view and My turn filter, each custom list's
 	// view, and Plan's days to show. Basil Server keeps them (view_prefs) so they follow the person; this
 	// browser keeps a copy. On grocy they stay in this browser, and My turn isn't kept at all. A server
 	// that doesn't send plan_days (before 0.8.15) doesn't keep it, so this browser keeps its own
-	const VIEW_KEYS = { sort: 'stock_sort', choresView: 'chores_view', entityViews: 'entities', planDays: 'plan_days' };
+	const VIEW_KEYS = { sort: 'stock_sort', stockView: 'stock_view', choresView: 'chores_view', entityViews: 'entities', planDays: 'plan_days' };
 	function saveViews(body)
 	{
 		put('/basil/me/views', body).catch(() => toast('Couldn’t save that on the server'));
@@ -241,7 +241,7 @@
 	{
 		let v = await get('/basil/me/views').catch(() => null);
 		if (!v) return;
-		const empty = !v.stock_sort && !v.chores_view && !v.chores_mine && !v.plan_days && !Object.keys(v.entities || {}).length;
+		const empty = !v.stock_sort && !v.stock_view && !v.chores_view && !v.chores_mine && !v.plan_days && !Object.keys(v.entities || {}).length;
 		// The first time this browser meets a user with nothing set, it hands over what it kept itself
 		const mark = C.serverUrl + '|' + C.userId;
 		const synced = readJson(VIEWS_SYNCED_KEY) || [];
@@ -249,10 +249,14 @@
 		{
 			const local = {};
 			if (prefs.sort && prefs.sort !== 'smart') local.stock_sort = prefs.sort;
+			if (prefs.stockView && prefs.stockView !== 'grid') local.stock_view = prefs.stockView;
 			if (prefs.choresView === 'person') local.chores_view = 'person';
 			if (prefs.entityViews && Object.keys(prefs.entityViews).length) local.entities = prefs.entityViews;
 			if (Object.keys(local).length) v = (await put('/basil/me/views', local).catch(() => null)) || v;
 		}
+		// Stock's view came later still (Basil Server 0.8.43): handed over the same way the first time
+		if ('stock_view' in v && v.stock_view == null && !ACT_AS && ['list', 'tiles'].includes(prefs.stockView))
+			v = (await put('/basil/me/views', { stock_view: prefs.stockView }).catch(() => null)) || v;
 		// Days to show came later: the server hands over this browser's the first time it keeps one
 		const keepsDays = 'plan_days' in v;
 		if (keepsDays && v.plan_days == null && !ACT_AS && [1, 5, 7].includes(+prefs.planDays))
@@ -261,6 +265,8 @@
 		prefs.sort = v.stock_sort || 'smart';
 		prefs.choresView = v.chores_view === 'person' ? 'person' : 'when';
 		prefs.entityViews = Object.assign({}, v.entities || {});
+		// A server from before 0.8.43 doesn't keep Stock's view, so this browser keeps its own
+		if ('stock_view' in v) prefs.stockView = ['list', 'tiles'].includes(v.stock_view) ? v.stock_view : 'grid';
 		if (keepsDays) prefs.planDays = [1, 3, 5, 7].includes(+v.plan_days) ? +v.plan_days : 3;
 		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 		S.ui.choresMine = !!v.chores_mine;

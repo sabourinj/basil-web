@@ -23,6 +23,9 @@
 		{ what: 'PLU codes', who: 'International Federation for Produce Standards', license: 'IFPS', href: 'https://www.ifpsglobal.com/' }
 	];
 	const CHORE_VIEWS = { when: 'By when', person: 'By person' };
+	// Stock's views, as each custom list has them
+	const STOCK_VIEWS = { list: 'List', grid: 'Grid', tiles: 'Tiles' };
+	const STOCK_VIEW_ICONS = { list: 'viewList', grid: 'viewGrid', tiles: 'image' };
 
 	// ---------------------------------------------------------------- the sheet
 
@@ -74,6 +77,7 @@
 		out.stock = `
 			<div class="section-label">Stock</div>
 			${can('stock', 'view') ? row({ act: 'set-sort', icon: 'sort', label: 'Sort order', value: SORTS[prefs.sort] || SORTS.smart }) : ''}
+			${can('stock', 'view') ? row({ act: 'set-stock-view', icon: STOCK_VIEW_ICONS[prefs.stockView] || 'viewGrid', label: 'View', value: STOCK_VIEWS[prefs.stockView] || STOCK_VIEWS.grid, sub: 'List rows, Grid cards, or Tiles with the picture first' }) : ''}
 			${row({ act: 'theme', icon: S.theme === 'dark' ? 'moon' : 'sun', label: 'Theme', value: B.THEMES[S.themePref].label })}
 			${can('stock', 'manage') ? `<div class="set-sub">Locations</div>
 			${S.data.locations.map((l) => row({ act: 'set-loc', id: l.id, icon: l.is_freezer == 1 ? 'snow' : 'pin', label: l.name, sub: l.is_freezer == 1 ? 'Freezer' : '' })).join('')}
@@ -709,6 +713,12 @@
 		{
 			const v = await pickDialog({ title: 'Sort order', items: Object.entries(SORTS).map(([k, l]) => ({ value: k, label: l, right: k === prefs.sort ? '✓' : '' })) });
 			if (v) { setPref('sort', v); draw(); renderView(); }
+		},
+		'set-stock-view': async () =>
+		{
+			const now = STOCK_VIEWS[prefs.stockView] ? prefs.stockView : 'grid';
+			const v = await pickDialog({ title: 'View', items: Object.entries(STOCK_VIEWS).map(([k, l]) => ({ value: k, label: l, right: k === now ? '✓' : '' })) });
+			if (v) { setPref('stockView', v); draw(); renderView(); }
 		},
 		'set-due-soon': async () =>
 		{
