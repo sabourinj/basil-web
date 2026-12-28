@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.127
+
+- **The dashboard picker is readable on dark theme.** Its open list took a fixed dark ink, nearly invisible on dark theme's dark list; it now takes the theme's colours, as do the other chip pickers.
+- **A product typed into New product doesn't wait in To review.** A person wrote it, so there's nothing to catch: it starts looked over (Basil Server).
+
 ## 0.5.126
 
 - **A product's History, with Undo.** The product sheet has **History** beside Edit product: what was added, used, thrown out, opened, moved or corrected, newest first, each with how much, where, who and when, and an Undo while it stands. A use taken from two entries is one line and comes back whole. **Activity** has the same Undo on its stock entries; on Basil Server 0.8.45 that includes a leftover eaten and deleted since, which comes back, and a leftover's use undone un-marks the meal it marked eaten. Works on grocy too, from its stock journal. ([sabourinj/Basil#20](https://github.com/sabourinj/Basil/issues/20))

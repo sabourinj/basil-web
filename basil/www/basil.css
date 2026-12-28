@@ -2344,8 +2344,11 @@ select.chip {
 	background: transparent;
 }
 
+/* The open list takes the theme's colours: a fixed dark ink was unreadable on dark theme's
+   dark list (sabourinj/Basil#26) */
 select.chip option {
-	color: #2b1724;
+	color: var(--text);
+	background: var(--surface-solid);
 }
 
 .banner {

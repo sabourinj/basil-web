@@ -1420,6 +1420,8 @@
 			if (code) return fail(msg, code, { server: isServerError(e) });
 			return toast(msg, { error: true });
 		}
+		// Typed in by a person, so there's nothing for To review to catch: it starts looked over
+		if (C.productReview) await post('/basil/products/recent/reviewed', { product_ids: [id] }).catch(() => {});
 		// Asked for in the sheet: not asked again after the purchase
 		asked.add(String(id));
 		if (st.picture) await setProductPicture(id, st.picture).catch((e) => toast("Couldn't add the photo: " + e.message, { error: true }));
