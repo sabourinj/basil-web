@@ -1446,6 +1446,11 @@ button.card:active {
 	font-size: 20px;
 }
 
+.stepper .tag.pending {
+	margin-top: 4px;
+	background: var(--surface-solid);
+}
+
 .round {
 	width: 56px;
 	height: 56px;

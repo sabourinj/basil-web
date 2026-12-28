@@ -376,12 +376,13 @@
 				}).join('') : '<span class="tag red">No stock</span>'}
 			</div>
 			${steppers.map(([lid, n]) => `
-			<div class="stepper">
+			<div class="stepper" data-loc="${esc(lid)}" data-n="${n}">
 				<div class="what">
 					<div class="big">${esc((loc(lid) || {}).name || 'Stock')}</div>
 					<div class="muted">${esc(amountText(n, p.qu_id_stock)) || nf.format(n)}</div>
+					<span class="pending-slot">${pendingChip(p.id, lid)}</span>
 				</div>
-				<button class="round" data-act="p-consume" data-id="${p.id}" data-loc="${lid}" title="Consume 1" ${n > 0 ? '' : 'disabled'}>${icon('minus')}</button>
+				<button class="round" data-act="p-consume" data-id="${p.id}" data-loc="${lid}" title="Consume 1" ${n + pendingOf(p.id, lid) > 0 ? '' : 'disabled'}>${icon('minus')}</button>
 				<button class="round" data-act="p-add" data-id="${p.id}" data-loc="${lid}" title="Add 1">${icon('plus')}</button>
 			</div>`).join('')}
 			${details.last_price ? `<div class="faint" style="margin:8px 4px 0">Last price ${esc(new Intl.NumberFormat(C.locale, { style: 'currency', currency: C.currency || 'USD' }).format(details.last_price))}</div>` : ''}
@@ -396,7 +397,7 @@
 	{
 		const sheet = $('.sheet.open');
 		const p = S.data.productsById.get(String(id));
-		if (sheet && sheet.dataset.product == id && p) fillProductSheet(sheet, p);
+		if (sheet && sheet.dataset.product == id && p) return fillProductSheet(sheet, p);
 	}
 
 	// Tries a stock booking with fewer fields each time Grocy answers 400
@@ -422,11 +423,47 @@
 		return days === -1 ? NEVER : iso(addDays(today(), Math.max(0, days)));
 	}
 
+	// Taps on a stepper's − and + still waiting for the server, by product and location: each books on its own,
+	// and the row shows their sum as a "+2 pending" chip until the answers are in
+	const pendingSteps = new Map();
+	const pendingOf = (id, lid) => pendingSteps.get(`${id}:${lid}`) || 0;
+
+	function pendingChip(id, lid)
+	{
+		const n = pendingOf(id, lid);
+		return n ? `<span class="tag pending">${n > 0 ? '+' : '\u2212'}${nf.format(Math.abs(n))} pending</span>` : '';
+	}
+
+	// Repaints one row's chip, and its −, in place: the sheet's own refresh waits on the server
+	function paintPending(id, lid)
+	{
+		const sheet = $('.sheet.open');
+		if (!sheet || sheet.dataset.product != id) return;
+		const row = [...sheet.querySelectorAll('.stepper')].find((el) => el.dataset.loc === String(lid));
+		if (!row) return;
+		row.querySelector('.pending-slot').innerHTML = pendingChip(id, lid);
+		const minus = row.querySelector('[data-act="p-consume"]');
+		if (minus) minus.disabled = (parseFloat(row.dataset.n) || 0) + pendingOf(id, lid) <= 0;
+	}
+
+	function holdPending(id, lid, step)
+	{
+		const key = `${id}:${lid}`;
+		const n = (pendingSteps.get(key) || 0) + step;
+		if (n) pendingSteps.set(key, n);
+		else pendingSteps.delete(key);
+		paintPending(id, lid);
+	}
+
 	async function stockAction(kind, id, locationId)
 	{
 		const p = S.data.productsById.get(String(id));
 		const row = S.data.rowsById.get(String(id));
 		const lid = locationId ? parseInt(locationId, 10) : null;
+		// Only a stepper's − and + pass a location, and only they show the chip
+		const step = locationId != null && kind !== 'p-spoil' ? (kind === 'p-add' ? 1 : -1) : 0;
+		let held = false;
+		const release = () => { if (held) { held = false; holdPending(id, locationId, -step); } };
 		try
 		{
 			let log;
@@ -434,6 +471,7 @@
 			{
 				if (row && row.dnb && !await confirmDialog({ icon: 'alert', title: 'Do Not Buy', danger: true, ok: 'Purchase anyway',
 					body: `${p.name} is marked Do Not Buy. Purchase 1 ${B.quName(p.qu_id_stock, 1)} anyway?` })) return;
+				if (step) { held = true; holdPending(id, locationId, step); }
 				const due = dueFor(p, lid || p.location_id);
 				const base = { amount: 1, best_before_date: due, transaction_type: 'purchase', location_id: lid };
 				const strip = (o, ...k) => { const x = Object.assign({}, o); k.forEach((n) => delete x[n]); return x; };
@@ -445,6 +483,7 @@
 			}
 			else if (kind === 'p-consume' || kind === 'p-spoil')
 			{
+				if (step) { held = true; holdPending(id, locationId, step); }
 				const base = { amount: 1, transaction_type: 'consume', spoiled: kind === 'p-spoil' };
 				log = await tryLadder(`/stock/products/${id}/consume`, (lid ? [Object.assign({ location_id: lid }, base)] : []).concat([base, Object.assign({ allow_subproduct_substitution: true }, base)]));
 			}
@@ -456,10 +495,13 @@
 			toast(lowNow ? `Low stock alert: ${p.name} (${amountText(after.amount, p.qu_id_stock)} left)` : `${verb} · ${p ? p.name : ''}`,
 				tid ? { action: 'Undo', onAction: () => undoTransaction(tid, id) } : {});
 			renderView();
-			reopenProductIfOpen(id);
+			// The chip goes once the sheet shows the new count
+			await reopenProductIfOpen(id);
+			release();
 		}
 		catch (e)
 		{
+			release();
 			toast('Failed to update quantity: ' + e.message, { error: true });
 		}
 	}

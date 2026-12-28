@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.124
+
+- **− and + show what's on its way.** A product's − and + now put a small **+2 pending** (or **−1 pending**) chip under the place's name the moment you tap, counting each further tap, until the server has booked them and the new amount shows. A booking that fails takes its tap off the chip and says why, as before; each one still has its Undo. − stops at what's there, counting the taps still pending. ([sabourinj/Basil#22](https://github.com/sabourinj/Basil/issues/22))
+
 ## 0.5.123
 
 - **Stock has List, Grid and Tiles**, as each custom list does, switched beside the filter chips or under Settings › Stock › View. Every card in a view is the same size whatever the product has:
