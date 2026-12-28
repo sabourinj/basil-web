@@ -967,6 +967,30 @@ button.card:active {
 	text-overflow: ellipsis;
 }
 
+/* The name's line: the name ellipsized, then right after it "On list" when the product is on a shopping list */
+.title-line {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.title-line .title {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.title-line .on-list {
+	flex: none;
+}
+
+/* On a tile it sits on the picture, bottom right, across from the amount */
+.stock-tile .cover .tag.on-list {
+	top: auto;
+	bottom: 8px;
+	right: 8px;
+}
+
 .product-card .meta,
 .stock-row .meta {
 	color: var(--text-2);

@@ -135,6 +135,7 @@
 			return;
 		}
 		const view = stockView();
+		listedNow();
 		list.innerHTML = view === 'tiles' ? `<div class="stock-tiles">${rows.map(productTile).join('')}</div>`
 			: view === 'list' ? `<div class="stock-rows card">${rows.map(productRow).join('')}</div>`
 			: `<div class="grid">${rows.map(productCard).join('')}</div>`;
@@ -165,6 +166,14 @@
 		return out;
 	}
 
+	// Products with an open item on any shopping list, for the cards' "On list" chip; ticking an item off or adding
+	// one re-renders from S.data.shopping, so it keeps up
+	let listedIds = new Set();
+	const listedNow = () => (listedIds = new Set(S.data.shopping.filter((i) => i.product_id && i.done != 1).map((i) => String(i.product_id))));
+	const onList = (r) => (listedIds.has(String(r.p.id)) ? `<span class="tag green on-list" title="On a shopping list">${icon('cart', 'tiny')}On list</span>` : '');
+	// The name's line, with the chip at its end when the product is on a list
+	const titleLine = (r) => `<div class="title-line"><div class="title" title="${esc(r.p.name)}">${esc(r.p.name)}</div>${onList(r)}</div>`;
+
 	// Where it is: the stock's locations, or the product's own when there's none
 	const placeOf = (r) => (r.amount > 0 ? r.locSummary : (loc(r.p.location_id) || {}).name) || '';
 	const brandPlace = (r) => (r.p.brand ? `<b>${esc(r.p.brand)}</b>${placeOf(r) ? ' · ' : ''}` : '') + esc(placeOf(r));
@@ -186,7 +195,7 @@
 			<div class="card product-card ${cls} ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
 				${photo(r)}
 				<div class="body">
-					<div class="title" title="${esc(p.name)}">${esc(p.name)}</div>
+					${titleLine(r)}
 					<div class="meta">${brandPlace(r)}</div>
 					<div class="row"><span class="amount">${amountOf(r)}</span>${all.length ? `<span class="tag ${all[0].tone}">${esc(all[0].text)}</span>` : ''}${all.length > 1 ? `<span class="tag" title="${esc(all.slice(1).map((x) => x.text).join(', '))}">+${all.length - 1}</span>` : ''}</div>
 					${track(r)}
@@ -205,6 +214,7 @@
 				<div class="cover">${thumb(p, 320, 'tile')}
 					${all.length ? `<span class="tag solid ${all[0].tone}">${esc(all[0].text)}</span>` : ''}
 					${r.amount > 0 ? `<span class="qty">${amountOf(r)}</span>` : ''}
+					${onList(r).replace('tag green', 'tag solid green')}
 				</div>
 				<div class="brand">${esc(p.brand || '')}</div>
 				<div class="title" title="${esc(p.name)}">${esc(p.name)}</div>
@@ -224,7 +234,7 @@
 			<div class="stock-row ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
 				${photo(r, 96).replace('class="thumb', 'class="thumb xs')}
 				<div class="text">
-					<div class="title" title="${esc(p.name)}">${esc(p.name)}</div>
+					${titleLine(r)}
 					<div class="meta">${brandPlace(r)}</div>
 				</div>
 				<div class="side">

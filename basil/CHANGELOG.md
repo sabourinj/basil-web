@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.125
+
+- **Stock cards say what's on the list.** A product with an item still to buy on any shopping list shows a green **On list** chip with the cart: right after the name in Grid and List, and on the picture's corner, across from the amount, in Tiles. It goes when the item is ticked off and comes when one is added. Same in the Android and iOS apps.
+
 ## 0.5.124
 
 - **− and + show what's on its way.** A product's − and + now put a small **+2 pending** (or **−1 pending**) chip under the place's name the moment you tap, counting each further tap, until the server has booked them and the new amount shows. A booking that fails takes its tap off the chip and says why, as before; each one still has its Undo. − stops at what's there, counting the taps still pending. ([sabourinj/Basil#22](https://github.com/sabourinj/Basil/issues/22))
