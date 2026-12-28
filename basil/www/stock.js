@@ -156,6 +156,7 @@
 				${p.picture_file_name ? `<span data-act="photo" data-path="${esc(productPictureUrl(p.picture_file_name, 256))}">${thumb(p)}</span>` : thumb(p)}
 				<div class="body">
 					<div class="title">${esc(p.name)}</div>
+					${p.brand ? `<div class="brand">${esc(p.brand)}</div>` : ''}
 					<div class="meta">${esc(meta)}</div>
 					<div class="row"><span class="amount">${r.amount > 0 ? esc(amountText(r.amount, p.qu_id_stock)) : ''}</span>${badges(r)}</div>
 					${bar ? `

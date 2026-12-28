@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.122
+
+- **Stock cards show the brand**, in small grey text under the product name, for products that have one (Basil Server; grocy has no brands).
+
 ## 0.5.121
 
 - **A leftover keeps the meal's name on Basil Server.** Where products may share a name (`duplicate_names`, Basil Server 0.8.38), a leftover called *Pizza* stays *Pizza* even when another product has that name, rather than becoming *Pizza (Dec 27)*. On grocy, whose names are unique, a taken name still gets the date.
