@@ -293,6 +293,9 @@
 				for (const it of done) await del(`/objects/shopping_list/${it.id}`);
 			}
 			toast('Cleared checked shopping list items');
+			await loadShop();
+			renderView();
+			renderNav();
 		}
 		catch (e)
 		{

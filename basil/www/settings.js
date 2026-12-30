@@ -783,6 +783,8 @@
 		'set-disconnect': async () =>
 		{
 			if (!await confirmDialog({ title: 'Disconnect from the server?', ok: 'Disconnect', danger: true, body: "Basil forgets this server and its API key in this browser. Nothing on the server is touched." })) return;
+			// ...and what it saved of it for offline use
+			if (B.offline && !await B.offline.forget('Disconnect')) return;
 			localStorage.removeItem(B.STORE_KEY);
 			localStorage.removeItem('basil.actAs');
 			location.reload();

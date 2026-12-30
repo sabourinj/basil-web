@@ -7114,3 +7114,54 @@ select.chip.dash-board,
 	border-top: 1px solid var(--border);
 	margin: 12px 0;
 }
+
+/* ---------- Offline (offline.js) ---------- */
+
+/* The header's pill while the server can't be reached, or while what was done offline is sent: as Android's
+   OfflineChip, outlined and quiet */
+.offline-slot:empty {
+	display: none;
+}
+
+.offline-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 12px 0 10px;
+	border-radius: 999px;
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--text-2);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.offline-pill:hover {
+	background: var(--surface-2);
+}
+
+.offline-pill .i {
+	width: 16px;
+	height: 16px;
+	fill: currentColor;
+	flex: none;
+}
+
+/* What's waiting, or what the server refused, in the pill's and the sync's dialogs */
+.offline-refused {
+	margin: 0 0 14px;
+	padding: 0 0 0 18px;
+	color: var(--text-2);
+	font-size: 14px;
+	text-align: left;
+	max-height: 40vh;
+	overflow-y: auto;
+}
+
+.offline-refused li + li {
+	margin-top: 6px;
+}
