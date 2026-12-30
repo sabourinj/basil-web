@@ -61,6 +61,28 @@ the features only Basil Server has (such as its shared Gemini key), and installs
 * Dark plum and light themes. A bottom tab bar on phones (Recipes, Chores and custom entities open from More), a
   sidebar on wider screens.
 
+## Offline
+
+* Every page opens showing what the server said last (Stock, Shop, Plan, Chores, Recipes, your lists, Activity,
+  Dashboards and the menu), then updates from it. What's kept belongs to the server and user it came from, stays in
+  this browser (IndexedDB), and is forgotten when you sign out, disconnect or act as someone else.
+* Over https (Home Assistant's own address, a tunnel or `localhost`) the app itself is kept too, so Basil opens with
+  no connection at all. On plain http the browser won't allow that, but an open Basil still keeps working offline.
+* With no connection, Basil keeps working: **Scan** buys and uses up products it has seen before (Open and Discard
+  too, with Undo), **Stock** changes amounts with − and +, **Shop** adds products and notes, ticks, removes and
+  clears done items, **Plan** marks meals done, edits notes, moves and deletes them, and **Chores** marks chores done
+  or skipped. Each change shows at once and waits in this browser, even if the tab is closed.
+* The header shows **Offline · 3 waiting** (tap it for the list and **Try now**). Once the server answers again,
+  the changes are sent in the order they were made, then **Sending 3** until they're in.
+* **Another device changed it meanwhile:** stock changes are sent as amounts added or used, so they add up with
+  other devices' instead of overwriting them. A shopping list or meal change is only sent if the server still has
+  what it had when you made it offline; otherwise the other device's change stays, and Basil says so. A chore done
+  offline isn't counted twice if someone else did it meanwhile. If the server won't take a change (not enough left
+  in stock, or the item was deleted elsewhere), Basil says which one, once. A server that's down or busy (408, 429,
+  502–504, 520–530) keeps the changes waiting.
+* Things that need the server say **Offline · … needs a connection**: new products and barcodes Basil hasn't seen,
+  editing products, recipes and list items, photos, labels and Gemini.
+
 ## Installing
 
 ### Home Assistant add-on (recommended)
@@ -138,7 +160,7 @@ for Android scans, instead of typing the URL and key.
 | `repository.yaml` | Makes this repository a Home Assistant add-on repository |
 | `basil/` | The add-on and Docker image: `config.yaml`, `Dockerfile`, `DOCS.md`, `rootfs/` |
 | `basil/rootfs/usr/local/bin/basil-start` | Start script: picks add-on or container mode, writes nginx's site and `config.js` |
-| `basil/www/` | The web app: `index.html`, `basil.css`, `config.js`, `assets/`, `manifest.webmanifest`, and one script per part: `app.js` (core), `camera.js`, `lookup.js`, `stock.js`, `audit.js`, `shop.js`, `scan.js`, `produce.js`, `plan.js`, `ai.js`, `ideas.js`, `recipes.js`, `chores.js`, `entities.js`, `dashboard.js`, `activity.js`, `settings.js` |
+| `basil/www/` | The web app: `index.html`, `basil.css`, `config.js`, `assets/`, `manifest.webmanifest`, and one script per part: `app.js` (core), `camera.js`, `lookup.js`, `stock.js`, `audit.js`, `shop.js`, `scan.js`, `produce.js`, `plan.js`, `ai.js`, `ideas.js`, `recipes.js`, `chores.js`, `entities.js`, `dashboard.js`, `activity.js`, `settings.js`; `offline-rules.js` and `offline.js` (offline copy and waiting changes) and `sw.js` (service worker that keeps the app itself) |
 | `basil/www/demo.html`, `mock.js` | Demo with fake data |
 | `extras/grocy-fork/` | Optional: serve it from a Grocy fork |
 
@@ -157,13 +179,23 @@ Basil Web does what Basil for Android does, with these differences:
 
 ## Tests
 
-There are no automated tests. Try changes in the demo (see *Demo (no server)* above):
+The offline rules (how waiting changes merge, what they show, and what's done with the server's answer) have tests
+that run with macOS's built-in JavaScriptCore, no Node needed:
+
+```bash
+JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
+$JSC basil/www/offline-rules.js tests/offline-rules-test.js
+```
+
+Everything else has no automated tests. Try changes in the demo (see *Demo (no server)* above):
 
 ```bash
 cd basil/www && uv run --no-project python -m http.server 8766
 ```
 
-Then open `http://localhost:8766/demo.html`.
+Then open `http://localhost:8766/demo.html`. Open `demo.html?offline` to start with the fake server unreachable, and set
+`BasilMockApi.offline = false` in the console (then fire `window.dispatchEvent(new Event('online'))`) to bring it back;
+`BasilMockApi.failWith = (method, url) => 503` makes it answer with an error instead.
 
 ## License
 

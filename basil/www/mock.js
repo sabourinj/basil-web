@@ -998,10 +998,19 @@
 		{
 			setTimeout(() =>
 			{
+				// Offline, for checking Basil's offline mode by hand: BasilMockApi.offline = true in the console.
+				// [failWith] answers chosen requests with an HTTP error instead: (method, url) => status, or 0 for none.
+				if (window.BasilMockApi.offline) return reject(new TypeError('Failed to fetch'));
+				const status = window.BasilMockApi.failWith && window.BasilMockApi.failWith(method, url);
+				// A proxy answering for a server it can't reach, as app.js's serverApi reports it
+				if (status) return reject(Object.assign(err(status, `HTTP ${status}`), (status >= 502 && status <= 504) || (status >= 520 && status <= 530) ? { unreachable: true } : {}));
 				try { resolve(clone(route(method, url, isRaw ? null : body))); }
 				catch (e) { reject(e); }
 			}, 120);
 		});
 	};
 	window.BasilMockApi.barcodes = product_barcodes.map((b) => b.barcode);
+	// demo.html?offline opens with the server out of reach, to check opening offline
+	window.BasilMockApi.offline = /[?&]offline\b/.test(location.search);
+	window.BasilMockApi.failWith = null;
 })();

@@ -295,6 +295,8 @@
 	const isServerError = (e) => e instanceof TypeError || !!e.unreachable || (e.status && e.status >= 500);
 	// The server couldn't be reached (no answer, or a proxy answering for it): said plainly, with no code
 	const cantReach = (e) => e instanceof TypeError || !!e.unreachable;
+	// Offline, what needs a connection says so (offline.js): "Offline · A barcode Basil hasn't seen needs a connection"
+	const reachText = (e) => (e && e.offline ? e.message : B.UNREACHABLE);
 
 	// ---------------------------------------------------------------- the scan pipeline
 
@@ -371,7 +373,7 @@
 		}
 		catch (e)
 		{
-			if (cantReach(e)) return fail(B.UNREACHABLE, code, { server: true });
+			if (cantReach(e)) return fail(reachText(e), code, { server: true });
 			// Not a product's: it may be a custom item's label, before it's looked up as a new product
 			if (await openItemByCode(code)) return;
 			if (m.id !== 'purchase') return fail('Product not found.', code, { unknown: true });
@@ -544,7 +546,7 @@
 		}
 		catch (e)
 		{
-			if (cantReach(e)) return fail(B.UNREACHABLE, r.code, { server: true });
+			if (cantReach(e)) return fail(reachText(e), r.code, { server: true });
 			return fail(e.status ? `HTTP ${e.status}: Action failed` + (e.message ? `\n(${e.message})` : '') : 'Connection Error: Action failed', r.code, { server: isServerError(e) });
 		}
 		if (dl) r.locNote = `Added to ${dl.name}`;
@@ -592,7 +594,7 @@
 		catch (e)
 		{
 			if (e.status === 400) return fail(r.mode === 'open' ? 'No unopened stock to open!' : 'No stock found to consume!', r.code);
-			if (cantReach(e)) return fail(B.UNREACHABLE, r.code, { server: true });
+			if (cantReach(e)) return fail(reachText(e), r.code, { server: true });
 			return fail(e.status ? `HTTP ${e.status}: Action failed` : 'Connection Error: Action failed', r.code, { server: isServerError(e) });
 		}
 		await afterBooking(r);
@@ -944,7 +946,7 @@
 		catch (e)
 		{
 			if (e.status === 405) return fail('Move not allowed (Parent Product). Check settings.', code);
-			if (cantReach(e)) return fail(B.UNREACHABLE, code, { server: true });
+			if (cantReach(e)) return fail(reachText(e), code, { server: true });
 			fail(e.status === 400 ? `The server refused the move: ${e.message}` : `Move failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
 		}
 	}
@@ -958,6 +960,8 @@
 		if (p.picture_file_name || asked.has(String(p.id)) || r.localPicture || (r.newly && r.produce)) return;
 		// A source's picture is on its way
 		if (S.ui.pictureComing == p.id) return;
+		// Offline, a picture can't go up: asked next time instead
+		if (B.offline && !B.offline.online()) return;
 		asked.add(String(p.id));
 		const choice = await prompt(() => dialog(`
 			<div class="dlg-icon">${icon('camera')}</div>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.128
+
+- **Basil works offline.** Every page opens with what the server said last (Stock, Shop, Plan, Chores, Recipes, your lists, Activity, Dashboards), then updates. Over https the app itself is kept too, so it opens with no connection. Offline, **Scan** buys, uses, opens and discards products it has seen, **Stock** − and + change amounts, **Shop** adds, ticks, removes and clears items, **Plan** marks meals done, edits notes, moves and deletes them, and **Chores** are done or skipped. Each change shows at once and waits in the browser; the header says **Offline · 3 waiting**, and they're sent in order once the server answers. Same in the Android app.
+- **Changes from another device meanwhile are kept.** Stock goes as amounts added or used, so it adds up with other devices'. A shopping or meal change made offline is skipped if that field changed elsewhere since, a chore done elsewhere meanwhile isn't done twice, and Basil says which changes weren't sent and why.
+- What's kept offline belongs to the server and user it came from, and is forgotten on sign-out, disconnect or acting as someone else (with a warning if changes are still waiting).
+
 ## 0.5.127
 
 - **The dashboard picker is readable on dark theme.** Its open list took a fixed dark ink, nearly invisible on dark theme's dark list; it now takes the theme's colours, as do the other chip pickers.
@@ -11,7 +17,7 @@
 
 ## 0.5.125
 
-- **Stock cards say what's on the list.** A product with an item still to buy on any shopping list shows a green **On list** chip with the cart: right after the name in Grid and List, and on the picture's corner, across from the amount, in Tiles. It goes when the item is ticked off and comes when one is added. Same in the Android and iOS apps.
+- **Stock cards say what's on the list.** A product with an item still to buy on any shopping list shows a green **On list** chip with the cart: right after the name in Grid and List, and on the picture's corner, across from the amount, in Tiles. It goes when the item is ticked off and comes when one is added. Same in the Android app.
 
 ## 0.5.124
 

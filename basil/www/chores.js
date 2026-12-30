@@ -80,6 +80,8 @@
 	// When a chore is next due, as words and how urgent: red past due, warn today and soon
 	function dueOf(c)
 	{
+		// Done (or skipped) offline: the server gives its next time once it has it (offline.js)
+		if (c._waiting) return { level: 'none', label: 'Done · sends when you’re back online', rank: 4, waiting: true };
 		if (!scheduled(c)) return { level: 'none', label: 'No schedule', rank: 4 };
 		const at = asDate(c.next_estimated_execution_time);
 		const days = daysUntil(c.next_estimated_execution_time);
@@ -145,7 +147,7 @@
 	// gone by, due today, or coming up. Tags give the time, "Today" for day-only chores, or the weekday.
 	function stateOf(c)
 	{
-		if (!scheduled(c)) return null;
+		if (c._waiting || !scheduled(c)) return null;
 		const at = asDate(c.next_estimated_execution_time);
 		const days = daysUntil(c.next_estimated_execution_time);
 		const dateOnly = c.track_date_only == 1 || /00:00:00$/.test(c.next_estimated_execution_time);
@@ -249,7 +251,7 @@
 		const items = listedText(d);
 		return `
 			<div class="chore-row" data-act="chore" data-id="${c.chore_id}" role="button">
-				<button class="check" data-act="chore-done" data-id="${c.chore_id}" ${mine(c) ? 'data-mine' : ''} aria-label="Done" title="Mark done">${icon('check')}</button>
+				<button class="check ${c._waiting && !c._skipped ? 'on' : ''}" data-act="chore-done" data-id="${c.chore_id}" ${mine(c) ? 'data-mine' : ''} aria-label="Done" title="Mark done">${icon('check')}</button>
 				<span class="what"><b>${esc(c.chore_name || (d && d.name) || 'Chore')}</b>${items ? `<small>${esc(items)}</small>` : ''}</span>
 				<span class="tag ${paused(c) ? '' : st.cls}">${paused(c) ? icon('pause', 'tiny') + 'Paused' : esc(st.tag)}</span>
 			</div>`;
@@ -262,7 +264,7 @@
 		const items = listedText(d);
 		return `
 			<div class="card shop-item chore-card ${due.rank === 0 ? 'bad' : ''}" data-act="chore" data-id="${c.chore_id}" role="button">
-				<button class="check" data-act="chore-done" data-id="${c.chore_id}" ${mine(c) ? 'data-mine' : ''} aria-label="Done" title="Mark done">${icon('check')}</button>
+				<button class="check ${c._waiting && !c._skipped ? 'on' : ''}" data-act="chore-done" data-id="${c.chore_id}" ${mine(c) ? 'data-mine' : ''} aria-label="Done" title="Mark done">${icon('check')}</button>
 				<div class="body">
 					<div class="title">${esc(c.chore_name || (d && d.name) || 'Chore')}</div>
 					${items ? `<div class="meta listed">${esc(items)}</div>` : ''}
@@ -369,7 +371,7 @@
 		await loadChores().catch(() => {});
 		if (d.consume_product_on_execution == 1 && !(opts && opts.skip)) B.loadStock().catch(() => {});
 		const next = currentOf(id);
-		const when = next && scheduled(next) ? ' · ' + dueOf(next).label.replace(/^Due/, 'next due').replace(/^(\d)/, 'next $1') : '';
+		const when = next && next._waiting ? ' · sends when you’re back online' : next && scheduled(next) ? ' · ' + dueOf(next).label.replace(/^Due/, 'next due').replace(/^(\d)/, 'next $1') : '';
 		toast(`${opts && opts.skip ? 'Skipped' : 'Done'}: ${name}${when}`, { action: log && log.id ? 'Undo' : null, onAction: () => undo(log.id, id) });
 		redrawAll(id);
 	}

@@ -71,8 +71,10 @@
 	// reads the user from this header on every call, so their access and their name go on what's done.
 	const ACT_KEY = 'basil.actAs';
 	let ACT_AS = localStorage.getItem(ACT_KEY) || '';
-	function setActAs(id)
+	async function setActAs(id)
 	{
+		// What Basil saved offline was this user's: forgotten, once any changes still waiting are given up
+		if (B.offline && !await B.offline.forget('Switch users')) return;
 		if (id) localStorage.setItem(ACT_KEY, String(id));
 		else localStorage.removeItem(ACT_KEY);
 		location.reload();
@@ -202,7 +204,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.127';
+	const VERSION = '0.5.128';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -345,8 +347,15 @@
 		return e;
 	}
 
-	const api = window.BasilMockApi || serverApi;
-	const raw = window.BasilMockApi ? (m, p, b) => window.BasilMockApi(m, p, b, true) : serverRaw;
+	// Every call goes through offline.js once it's loaded: reads are saved for offline use (and answered from
+	// there when the server can't be reached), and changes made offline are queued for when it can
+	const baseApi = window.BasilMockApi || serverApi;
+	const api = (method, path, body) => (B.offline ? B.offline.call(method, path, body) : baseApi(method, path, body));
+	const baseRaw = window.BasilMockApi ? (m, p, b) => window.BasilMockApi(m, p, b, true) : serverRaw;
+	const raw = (method, path, body) => (B.offline ? B.offline.callRaw(method, path, body, baseRaw) : baseRaw(method, path, body));
+	// Whose saved data and queue this is: the server, the key or session, and who an admin acts as (offline.js
+	// keeps only a hash of it)
+	const offlineSeed = () => [API, STANDALONE ? C.apiKey || '' : '', SESSION, ACT_AS].join('|');
 	const get = (p) => api('GET', p);
 	const post = (p, b) => api('POST', p, b || {});
 	const put = (p, b) => api('PUT', p, b || {});
@@ -430,6 +439,9 @@
 		key: '<path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>',
 		user: '<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>',
 		people: '<path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>',
+		// Material's cloud_off and cloud_upload (outlined, as Android's): the header's Offline pill (offline.js)
+		cloudOff: '<path d="M24 15c0-2.64-2.05-4.78-4.65-4.96C18.67 6.59 15.64 4 12 4c-1.33 0-2.57.36-3.65.97l1.49 1.49C10.51 6.17 11.23 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 .99-.48 1.85-1.21 2.4l1.41 1.41c1.09-.92 1.8-2.27 1.8-3.81zM4.41 3.86L3 5.27l2.77 2.77h-.42C2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h11.73l2 2 1.41-1.41L4.41 3.86zM6 18c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73l8 8H6z"/>',
+		cloudUpload: '<path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3zM8 13h2.55v3h2.9v-3H16l-4-4z"/>',
 		logout: '<path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>',
 		undo: '<path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/>',
 		// Material's description, Android's Icons.Default.Description
@@ -1722,6 +1734,7 @@
 				<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
 				<h1 class="page-title">${ico ? icon(ico, 'title-ico') : ''}${esc(title || '')}</h1>
 				${extra || ''}
+				${B.offline ? B.offline.pill() : ''}
 				<button class="icon-btn" data-act="refresh" title="Refresh">${icon('refresh')}</button>
 				<button class="icon-btn" data-act="settings" title="Settings">${icon('settings')}</button>
 			</header>`;
@@ -1866,8 +1879,9 @@
 			renderView();
 		},
 		flutter: () => flutter(),
-		disconnect: () =>
+		disconnect: async () =>
 		{
+			if (B.offline && !await B.offline.forget('Disconnect')) return;
 			localStorage.removeItem(STORE_KEY);
 			location.reload();
 		},
@@ -1967,7 +1981,8 @@
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, uploadUserfileNamed, choosePhoto, photoMenu, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
-		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu
+		loadScriptOnce, qrSvg, STORE_KEY, VERSION, HEADER_AUTH, authHeaders, classic: () => CLASSIC, pageList, pageOf, setActAs, menuItems, moreItems, arrangeMenu,
+		baseApi, offlineSeed, cantReach
 	});
 
 	// ---------------------------------------------------------------- boot
@@ -2233,6 +2248,8 @@
 
 	async function signOut()
 	{
+		// What Basil saved offline was this user's
+		if (B.offline && !await B.offline.forget('Sign out')) return;
 		try
 		{
 			forgetActAs();
@@ -2316,7 +2333,9 @@
 		renderNav();
 		route();
 		await ensureUserfields();
-		refresh();
+		await refresh();
+		// The first screen showed what was saved at once; from here reads go to the server first
+		if (B.offline) B.offline.started();
 	}
 
 	// Settings that change the tabs (Scan only) rebuild the shell
