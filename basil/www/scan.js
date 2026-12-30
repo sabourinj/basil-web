@@ -1169,7 +1169,8 @@
 				<div class="field"><label for="np-days">Due after (days)</label><input id="np-days" data-f="days" type="number" min="0" inputmode="numeric"></div>
 				${standalone ? `<label class="switch"><input type="checkbox" id="np-stock" checked><span>Add to stock</span></label>
 				<div class="field" id="np-amount-field"><label for="np-amount">Amount</label><input id="np-amount" type="number" min="0" step="any" inputmode="decimal" value="1">
-					<div class="np-conv" id="np-conv" hidden><span class="faint">or</span><input id="np-conv-n" type="number" min="0" step="any" inputmode="decimal" aria-label="Weight in another unit"><select id="np-conv-qu" aria-label="Unit"></select></div></div>` : ''}
+					<div class="np-conv" id="np-conv" hidden><span class="faint">or</span><input id="np-conv-n" type="number" min="0" step="any" inputmode="decimal" aria-label="Weight in another unit"><select id="np-conv-qu" aria-label="Unit"></select></div></div>
+				${labels() ? '<label class="switch"><input type="checkbox" id="np-print" checked><span>Print label</span></label>' : ''}` : ''}
 				<div class="dlg-btns"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="submit" class="btn primary" data-act="np-save">${carryOn ? `${icon('cart')}Create &amp; add` : 'Create'}</button></div>
 			</form>`);
 		sheet._np = st;
@@ -1237,15 +1238,17 @@
 			if (!st.touched.product_group_id) show('product_group_id', g ? g.id : '');
 			if (!st.touched.qu_id) show('qu_id', B.unitFor(cat.unit));
 		});
-		// Without a barcode: Add to stock shows the amount, and the button says whether a label prints
-		const stockSwitch = $('#np-stock', sheet);
+		// Without a barcode: Add to stock shows the amount, Print label (where labels are set up) says whether
+		// one prints, and the button says both
+		const stockSwitch = $('#np-stock', sheet), printSwitch = $('#np-print', sheet);
 		const saveLabel = () =>
 		{
-			const add = stockSwitch.checked;
+			const add = stockSwitch.checked, print = !!(printSwitch && printSwitch.checked);
 			$('#np-amount-field', sheet).hidden = !add;
-			$('[data-act="np-save"]', sheet).innerHTML = labels() ? `${icon('printer')}${add ? 'Add' : 'Create'} &amp; print label` : add ? `${icon('plus')}Add` : 'Create';
+			$('[data-act="np-save"]', sheet).innerHTML = print ? `${icon('printer')}${add ? 'Add' : 'Create'} &amp; print label` : add ? `${icon('plus')}Add` : 'Create';
 		};
 		if (stockSwitch) { stockSwitch.addEventListener('change', saveLabel); saveLabel(); }
+		if (printSwitch) printSwitch.addEventListener('change', saveLabel);
 		// A weight (a tenderloin in ounces): Amount says the unit and takes decimals, and the household's other
 		// weight units can be typed beside it (1.2 lb fills in 19.2 oz); what's stored is in the stock unit
 		const amountIn = $('#np-amount', sheet);
@@ -1357,6 +1360,7 @@
 			if (freezer) fields.default_best_before_days_after_freezing = days;
 		}
 		const addStock = st.standalone && $('#np-stock', sheet).checked;
+		const print = st.standalone && labels() && !!($('#np-print', sheet) || {}).checked;
 		const amount = parseFloat($('#np-amount', sheet) ? $('#np-amount', sheet).value : '') || 0;
 		if (addStock && !(amount > 0)) { toast(weightOf(st.qu_id) ? 'How much does it weigh?' : 'How many?', { error: true }); return $('#np-amount', sheet).focus(); }
 		// The stock's due date. Without days, the group's due-date strategy decides, as a purchase scan's: asked
@@ -1435,13 +1439,13 @@
 			return doScan(code, { again: true, here: true });
 		}
 		if (code) { S.ui.result = null; paintResult(); }
-		if (st.standalone) return bookNewProduct(id, name, { addStock, amount, due, locId: fields.location_id, quId: fields.qu_id });
+		if (st.standalone) return bookNewProduct(id, name, { addStock, print, amount, due, locId: fields.location_id, quId: fields.qu_id });
 		toast(`Created ${name}`);
 		if (S.route !== 'scan') renderView();
 	}
 
-	// New product (no barcode): its stock, due "due after" days from today, and its label where labels are
-	// set up: the stock entry's, else the product's. Leftovers prints the same way.
+	// New product (no barcode): its stock, due "due after" days from today, and with Print label on (only
+	// offered where labels are set up) its label: the stock entry's, else the product's. Leftovers prints the same way.
 	async function bookNewProduct(id, name, o)
 	{
 		let text = `Created ${name}`, entryId = null;
@@ -1457,7 +1461,7 @@
 				const where = loc(first && first.location_id || o.locId);
 				text = `Added ${name} (${amountText(o.amount, o.quId)})${where ? ' to ' + where.name : ''}`
 					+ (o.due && o.due !== NEVER ? ', due ' + fmtDay(parseDay(o.due), { weekday: 'short', month: 'short', day: 'numeric' }) : '');
-				if (labels())
+				if (o.print)
 				{
 					const ents = await get(`/stock/products/${id}/entries`).catch(() => []);
 					const e = ents.find((x) => first && x.stock_id === first.stock_id) || ents[0];
@@ -1471,7 +1475,7 @@
 				return toast(`Created ${name}, but couldn't add it to stock: ` + (cantReach(e) ? B.UNREACHABLE : e.message || 'HTTP ' + e.status), { error: true });
 			}
 		}
-		if (labels())
+		if (o.print)
 		{
 			let printed = false;
 			try { await (entryId ? printEntry(entryId) : printProduct(id)); printed = true; sound('printed'); }

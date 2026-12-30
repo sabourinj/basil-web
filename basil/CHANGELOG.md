@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.129
+
+- **New product has a Print label switch.** Where label printing is set up, it's on to start and the button says **Add & print label** (or **Create & print label** without Add to stock); turn it off to make the product, and its stock, with no label. Same in the Android app.
+
 ## 0.5.128
 
 - **Basil works offline.** Every page opens with what the server said last (Stock, Shop, Plan, Chores, Recipes, your lists, Activity, Dashboards), then updates. Over https the app itself is kept too, so it opens with no connection. Offline, **Scan** buys, uses, opens and discards products it has seen, **Stock** − and + change amounts, **Shop** adds, ticks, removes and clears items, **Plan** marks meals done, edits notes, moves and deletes them, and **Chores** are done or skipped. Each change shows at once and waits in the browser; the header says **Offline · 3 waiting**, and they're sent in order once the server answers. Same in the Android and iOS apps.
