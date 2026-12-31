@@ -6003,7 +6003,8 @@ html.cooking body {
 	grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.entity-row + .entity-row {
+/* Rows a filter hides stay in the list, so the first row shown must not get a divider from one of them */
+.entity-row:not([hidden]) ~ .entity-row:not([hidden]) {
 	border-top: 1px solid var(--border);
 	border-radius: 0;
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.131
+
+- **A filtered list no longer shows a stray line above its first row.** In a custom list's List view, a search or filter that hid the items before the first one shown left that item's divider on top of it.
+
 ## 0.5.130
 
 - **Adding stock of a new product no longer makes it due today.** The Stock tab's **+** booked a product with no default due days (a new product) as due today; it's now never due, as with Basil Server 0.8.47 everywhere else.
