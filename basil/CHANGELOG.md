@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.130
+
+- **Adding stock of a new product no longer makes it due today.** The Stock tab's **+** booked a product with no default due days (a new product) as due today; it's now never due, as with Basil Server 0.8.47 everywhere else.
+
 ## 0.5.129
 
 - **New product has a Print label switch.** Where label printing is set up, it's on to start and the button says **Add & print label** (or **Create & print label** without Add to stock); turn it off to make the product, and its stock, with no label. Same in the Android app.

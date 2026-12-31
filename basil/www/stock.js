@@ -431,7 +431,8 @@
 	{
 		const frozen = loc(locationId) && loc(locationId).is_freezer == 1 && parseInt(p.default_best_before_days_after_freezing, 10) > 0;
 		const days = parseInt(frozen ? p.default_best_before_days_after_freezing : p.default_best_before_days, 10) || 0;
-		return days === -1 ? NEVER : iso(addDays(today(), Math.max(0, days)));
+		// No default due days (0, a new product's value) never expires: grocy would book it due today
+		return days > 0 ? iso(addDays(today(), days)) : NEVER;
 	}
 
 	// Taps on a stepper's − and + still waiting for the server, by product and location: each books on its own,
