@@ -281,8 +281,15 @@
 		const sources = [['products', 'New products'], ['stock', 'Stock'], ['shopping', 'Shopping'], ['meal_plan', 'Meal plan'], ['chores', 'Chores'], ['entity:1', 'Warranties'], ['admin', 'Admin']]
 			.map(([id, label]) => ({ id, label }));
 		const wanted = params.get('sources') ? params.get('sources').split(',') : null;
-		const who = params.get('user'), via = params.get('via');
-		let list = items.filter((e) => (!wanted || wanted.includes(e.source)) && (!who || e.user_id == who) && (!via || e.via === via))
+		// Any of each filter's values; every filter set applies (Basil Server's services/activity.py)
+		const who = params.getAll('user'), vias = params.getAll('via').concat(params.get('via_none') ? [null] : []);
+		const since = params.get('since'), until = params.get('until');
+		const words = (params.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean);
+		const says = (e) => [e.text, e.detail, e.user_name, e.via].filter(Boolean).join(' ').toLowerCase();
+		let list = items.filter((e) => (!wanted || wanted.includes(e.source))
+			&& (!who.length || who.some((u) => (u === 'none' ? e.user_id == null : e.user_id == u)))
+			&& (!vias.length || vias.includes(e.via)) && (!since || e.at.slice(0, 10) >= since) && (!until || e.at.slice(0, 10) <= until)
+			&& words.every((w) => says(e).includes(w)))
 			.sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
 		const before = params.get('before');
 		if (before) { const [bat, bid] = before.split('|'); list = list.filter((e) => e.at < bat || (e.at === bat && e.id < bid)); }

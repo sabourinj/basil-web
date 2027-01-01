@@ -204,7 +204,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.133';
+	const VERSION = '0.5.134';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -2050,6 +2050,8 @@
 		C.activity = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity'));
 		// Activity's filters by who did it and the device it came from (activity.js)
 		C.activityFilters = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity_filters'));
+		// ...as a custom list's: several at once, None, When and search (Basil Server 0.8.51)
+		C.activityFilters2 = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity_filters_2'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.accessMine = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('access_mine'));
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')

@@ -2,10 +2,12 @@
  * What's happened across the household, newest first (Basil Server's /basil/activity, feature "activity"):
  * stock added, used and moved, new products, shopping, recipes, the meal plan, chores, custom entities' items
  * and logs, and for admins people, keys, devices and sign-ins, each with who did it and how they were
- * connected. Someone sees the modules they manage; an admin sees everything. Filters at the top pick the
- * sources, and (feature "activity_filters") who did it and the device it came from, kept in this browser. A
- * meal the school menu sync added comes from "School menus", with no one. A filtered page can come back short,
- * even empty, with more to read: the server stops after reading so far.
+ * connected. Someone sees the modules they manage; an admin sees everything.
+ * Filters work as a custom list's do: a search box, and a chip for each filter (Module, then with feature
+ * "activity_filters_2" Who, Device and When) that opens a dialog to tick any of its choices, with None for
+ * entries with no one or no device, and Clear. The server does the filtering, a page at a time; this browser
+ * keeps the filters (not the search). A meal the school menu sync added comes from "School menus", with no
+ * one. A filtered page can come back short, even empty, with more to read: the server stops after reading so far.
  * To review, for anyone with Manage on Stock: the new products no one has looked over yet (feature
  * "product_review"), as a table whose cells are edited in place. Saving a row's fix takes it off, as Dismiss
  * does for the ticked ones (or all of them, after asking), for everyone, in every app. A phone stacks each
@@ -40,20 +42,52 @@
 	const savedSources = () => (B.prefs.activitySources || []).filter((id) => id !== HIDDEN_SOURCE);
 	const pickedSources = () => savedSources().filter((id) => ((S.data.activity || {}).sources || []).some((s) => s.id === id));
 
-	// Who and which device, picked at the top; null is anyone, any device
-	const pickedUser = () => (C.activityFilters && B.prefs.activityUser != null ? B.prefs.activityUser : null);
-	const pickedVia = () => (C.activityFilters && B.prefs.activityVia ? B.prefs.activityVia : null);
-	const filtered = () => pickedUser() != null || pickedVia() != null;
+	// Who, which device and when: feature "activity_filters_2". Kept as lists; NO_ONE is None (no one, or no device)
+	const NO_ONE = 'none';
+	const more2 = () => !!C.activityFilters2;
+	const pickedUsers = () => (more2() ? (B.prefs.activityUsers || []).map(String) : []);
+	const pickedVias = () => (more2() ? B.prefs.activityVias || [] : []);
+	const pickedWhen = () => (more2() && B.prefs.activityWhen && WHEN.some((w) => w.id === B.prefs.activityWhen.preset) ? B.prefs.activityWhen : null);
+	let words = '';  // the search box, this visit only
+	const WHEN = [
+		{ id: 'today', label: 'Today' },
+		{ id: 'last7', label: 'Last 7 days' },
+		{ id: 'last30', label: 'Last 30 days' },
+		{ id: 'year', label: 'This year' },
+		{ id: 'range', label: 'Between…' }
+	];
+	// When's first and last days, as YYYY-MM-DD; '' is open
+	function whenDays(w)
+	{
+		const now = B.today(), day = B.iso(now);
+		switch (w.preset)
+		{
+			case 'today': return [day, day];
+			case 'last7': return [B.iso(B.addDays(now, -6)), day];
+			case 'last30': return [B.iso(B.addDays(now, -29)), day];
+			case 'year': return [`${now.getFullYear()}-01-01`, day];
+			default: return [w.from || '', w.to || ''];
+		}
+	}
+	const filtered = () => !!(pickedSources().length || pickedUsers().length || pickedVias().length || pickedWhen() || words.trim());
 
-	// The feed's address: the sources, who and device picked, and where to read on from
+	// The feed's address: the sources, who, devices, days and words picked, and where to read on from
 	function feedUrl(before)
 	{
 		const q = new URLSearchParams();
 		const chosen = savedSources();
 		if (before) q.set('before', before);
 		if (chosen.length) q.set('sources', chosen.join(','));
-		if (pickedUser() != null) q.set('user', pickedUser());
-		if (pickedVia()) q.set('via', pickedVia());
+		pickedUsers().forEach((u) => q.append('user', u));
+		pickedVias().forEach((v) => (v === NO_ONE ? q.set('via_none', '1') : q.append('via', v)));
+		const w = pickedWhen();
+		if (w)
+		{
+			const [since, until] = whenDays(w);
+			if (since) q.set('since', since);
+			if (until) q.set('until', until);
+		}
+		if (more2() && words.trim()) q.set('q', words.trim());
 		const s = q.toString();
 		return '/basil/activity' + (s ? '?' + s : '');
 	}
@@ -200,7 +234,7 @@
 		if (!a.items.length && a.next)
 			return `<div class="empty">${icon('history')}<b>None of the latest match</b><div>Older entries may.</div></div>${older()}`;
 		if (!a.items.length && filtered())
-			return `<div class="empty">${icon('history')}<b>Nothing matches</b><div>Nothing in Activity was done by them, or came from that device.</div></div>`;
+			return `<div class="empty">${icon('search')}<b>Nothing matches</b><div><button type="button" class="btn" data-act="act-filters-clear" style="margin-top:12px">Clear filters</button></div></div>`;
 		if (!a.items.length)
 			return `<div class="empty">${icon('history')}<b>Nothing yet</b><div>What happens across the household shows up here.</div></div>`;
 		const days = [];
@@ -214,36 +248,154 @@
 			+ (a.next ? older() : '');
 	}
 
-	// The filters: To review, then All and each source this user may see
+	// The filters: To review, then a chip for each filter, as a custom list has them, and Clear when any is on
+	const FILTERS = [
+		{ id: 'module', label: 'Module', title: 'Filter by module' },
+		{ id: 'who', label: 'Who', title: 'Filter by person', more: true },
+		{ id: 'device', label: 'Device', title: 'Filter by device', more: true },
+		{ id: 'when', label: 'When', title: 'Filter by day', more: true }
+	];
+	// A filter's choices, as { v, label }: the ones the server offers, and any still picked that it no longer
+	// does, so they can be unticked
+	function choicesOf(id)
+	{
+		const a = S.data.activity || {};
+		let offered = [], picked = [];
+		if (id === 'module')
+		{
+			offered = (a.sources || []).filter((s) => s.id !== HIDDEN_SOURCE).map((s) => ({ v: s.id, label: s.label }));
+			picked = pickedSources();
+		}
+		else if (id === 'who')
+		{
+			offered = (a.people || []).map((p) => ({ v: String(p.id), label: p.name }));
+			picked = pickedUsers().filter((x) => x !== NO_ONE);
+		}
+		else if (id === 'device')
+		{
+			offered = (a.devices || []).map((d) => ({ v: d, label: d }));
+			picked = pickedVias().filter((x) => x !== NO_ONE);
+		}
+		return offered.concat(picked.filter((x) => !offered.some((o) => o.v === x)).map((x) => ({ v: x, label: id === 'who' ? 'Someone removed' : x })));
+	}
+	const pickedOf = (id) => ({ module: pickedSources, who: pickedUsers, device: pickedVias }[id] || (() => []))();
+	const noneLabel = (id) => (id === 'who' ? 'No one' : 'No device');
+	// What a filter reads as on its chip; '' when it's off
+	function filterText(id)
+	{
+		if (id === 'when')
+		{
+			const w = pickedWhen();
+			if (!w) return '';
+			if (w.preset !== 'range') return WHEN.find((x) => x.id === w.preset).label;
+			const day = (d) => B.fmtDay(B.parseDay(d), { year: 'numeric', month: 'short', day: 'numeric' });
+			return w.from && w.to ? `${day(w.from)} – ${day(w.to)}` : w.from ? `From ${day(w.from)}` : `Until ${day(w.to)}`;
+		}
+		const picked = pickedOf(id);
+		const names = picked.map((x) => (x === NO_ONE ? noneLabel(id) : (choicesOf(id).find((c) => c.v === x) || { label: x }).label));
+		return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+	}
 	function filters()
 	{
-		const a = S.data.activity;
 		const n = S.data.recentCount;
-		const chosen = pickedSources();
-		const chip = (act, on, label, ic, extra = '') => `<button type="button" class="chip ${on ? 'on' : ''}" data-act="${act}" ${extra} aria-pressed="${on}">${icon(ic)}${esc(label)}</button>`;
-		const review = reviews() && !reviewOnly() ? chip('act-review', reviewing, n ? `To review (${n})` : 'To review', 'newReleases', 'data-role="act-review"') : '';
+		const review = reviews() && !reviewOnly()
+			? `<button type="button" class="chip ${reviewing ? 'on' : ''}" data-act="act-review" data-role="act-review" aria-pressed="${reviewing}">${icon('newReleases')}${esc(n ? `To review (${n})` : 'To review')}</button>` : '';
 		if (reviewOnly()) return '';
-		const all = chip('act-source', !reviewing && !chosen.length, 'All', 'history', 'data-v=""');
-		const each = ((a && a.sources) || []).filter((s) => s.id !== HIDDEN_SOURCE).map((s) => chip('act-source', !reviewing && chosen.includes(s.id), s.label, sourceIcon(s.id), `data-v="${esc(s.id)}"`)).join('');
-		const who = reviewing ? '' : whoAndHow(a);
-		return `<div class="scroller act-filters">${review}${all}${each}</div>${who ? `<div class="scroller act-filters act-who">${who}</div>` : ''}`;
+		const chips = FILTERS.filter((f) => !f.more || more2()).map((f) =>
+		{
+			const text = filterText(f.id);
+			const on = !reviewing && !!text;
+			return `<button type="button" class="chip${on ? ' on' : ''}" data-act="act-filter" data-v="${f.id}" aria-pressed="${on}" aria-haspopup="dialog">${esc(on ? `${f.label}: ${text}` : f.label)}${icon('chevD')}</button>`;
+		}).join('');
+		const clear = !reviewing && (pickedSources().length || pickedUsers().length || pickedVias().length || pickedWhen())
+			? `<button type="button" class="chip" data-act="act-filters-clear" title="Clear filters">${icon('x')}Clear</button>` : '';
+		return `<div class="scroller act-filters">${review}${chips}${clear}</div>`;
 	}
 
-	// Who did it and the device it came from: Anyone and Any device, or one of those the server lists. One
-	// picked before that the list no longer has stays on offer, so it can be seen and cleared
-	function whoAndHow(a)
+	// The search box, as a custom list's: it searches what entries say, their detail, who and the device
+	const searchBox = () => (more2() && !inReview()
+		? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="act-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search activity" value="${esc(words)}"><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${words ? '' : 'hidden'}>${icon('x')}</button></label>`
+		: '');
+
+	// One filter's dialog: its choices to tick (with None), or a span of days; Show or Clear
+	async function editFilter(id)
 	{
-		if (!C.activityFilters || !a) return '';
-		const user = pickedUser(), via = pickedVia();
-		const people = (a.people || []).slice();
-		if (user != null && !people.some((p) => p.id == user)) people.push({ id: user, name: 'Someone removed' });
-		const devices = (a.devices || []).slice();
-		if (via && !devices.includes(via)) devices.push(via);
-		const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
-		return `<select class="chip ${user != null ? 'on' : ''}" data-act-change="act-user" aria-label="Who did it">${opt('', 'Anyone', user == null)}${
-			people.map((p) => opt(p.id, p.name, p.id == user)).join('')}</select>`
-			+ `<select class="chip ${via ? 'on' : ''}" data-act-change="act-via" aria-label="Which device">${opt('', 'Any device', !via)}${
-			devices.map((d) => opt(d, d, d === via)).join('')}</select>`;
+		const f = FILTERS.find((x) => x.id === id);
+		if (!f) return;
+		const old = pickedWhen();
+		const st = id === 'when' ? { preset: old ? old.preset : '', from: old && old.from || '', to: old && old.to || '' } : { picked: pickedOf(id).slice() };
+		const chip = (attr, value, label, on) => `<button type="button" class="chip ${on ? 'on' : ''}" ${attr}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
+		const body = () =>
+		{
+			if (id === 'when')
+				return `<div class="chips">${[{ id: '', label: 'Any time' }].concat(WHEN).map((w) => chip('data-preset', w.id, w.label, st.preset === w.id)).join('')}</div>
+					<div class="field-grid" data-range ${st.preset === 'range' ? '' : 'hidden'} style="margin-top:10px">
+						<div class="field"><label>From</label><input type="date" data-from value="${esc(st.from)}"></div>
+						<div class="field"><label>To</label><input type="date" data-to value="${esc(st.to)}"></div>
+					</div>`;
+			const list = `<div class="chips" data-choices>${choicesOf(id).map((c) => chip('data-choice', c.v, c.label, st.picked.includes(c.v))).join('')}</div>`;
+			if (id === 'module') return `<p class="faint" style="margin:0 0 8px">Entries from any of these</p>${list}`;
+			// None, for entries with no one or no device, set apart from the choices
+			return `<p class="faint" style="margin:0 0 8px">Entries ${id === 'who' ? 'by' : 'from'} any of these</p>
+				<div class="chips">${chip('data-choice', NO_ONE, noneLabel(id), st.picked.includes(NO_ONE))}</div>
+				<hr class="filter-sep">${list}`;
+		};
+		const r = await B.dialog(`
+			${B.dlgTitle(f.title)}
+			<div data-body>${body()}</div>
+			<div class="dlg-btns"><button class="btn" data-dlg="clear">Clear</button><button class="btn primary" data-dlg="apply">Show</button></div>`, (box) =>
+		{
+			box.addEventListener('click', (ev) =>
+			{
+				const t = ev.target.closest('[data-choice],[data-preset]');
+				if (!t) return;
+				if (t.dataset.choice != null)
+				{
+					const c = t.dataset.choice;
+					st.picked = st.picked.includes(c) ? st.picked.filter((x) => x !== c) : st.picked.concat(c);
+				}
+				else st.preset = t.dataset.preset;
+				box.querySelector('[data-body]').innerHTML = body();
+			});
+			box.addEventListener('input', (ev) =>
+			{
+				if (ev.target.matches('[data-from]')) st.from = ev.target.value;
+				if (ev.target.matches('[data-to]')) st.to = ev.target.value;
+			});
+		});
+		if (!r) return;
+		const apply = r === 'apply';
+		if (id === 'when')
+		{
+			let w = null;
+			if (apply && st.preset === 'range')
+			{
+				const [from, to] = st.from && st.to && st.from > st.to ? [st.to, st.from] : [st.from, st.to];
+				w = from || to ? { preset: 'range', from, to } : null;
+			}
+			else if (apply && st.preset) w = { preset: st.preset };
+			setPref('activityWhen', w);
+		}
+		else
+		{
+			let v = apply ? st.picked : [];
+			// Every module is all of them
+			if (id === 'module' && v.length === choicesOf('module').length) v = [];
+			setPref({ module: 'activitySources', who: 'activityUsers', device: 'activityVias' }[id], v);
+		}
+		reviewing = false;
+		reload();
+		renderView();
+	}
+
+	function clearFilters()
+	{
+		['activitySources', 'activityUsers', 'activityVias'].forEach((k) => setPref(k, []));
+		setPref('activityWhen', null);
+		words = '';
+		reviewing = false;
+		reload();
+		renderView();
 	}
 
 	// ---------------------------------------------------------------- To review
@@ -366,7 +518,11 @@
 			body = `<div class="empty">${icon('alert')}<b>Couldn’t load Activity</b><div><button type="button" class="btn" data-act="act-retry" style="margin-top:12px">${icon('refresh')}Try again</button></div></div>`;
 		else if (!data) body = `<div class="stack">${'<div class="skeleton"></div>'.repeat(5)}</div>`;
 		else body = timeline(data);
-		v.innerHTML = `${topbar('Activity')}${filters()}${body}`;
+		// A redraw while typing keeps the search box focused where it was
+		const typing = document.activeElement && document.activeElement.id === 'act-q' ? document.activeElement.selectionStart : null;
+		v.innerHTML = `${topbar('Activity')}${searchBox()}${filters()}${body}`;
+		const q = document.getElementById('act-q');
+		if (typing != null && q) { q.focus(); q.setSelectionRange(typing, typing); }
 	}
 
 	// ---------------------------------------------------------------- doing
@@ -485,16 +641,14 @@
 	}
 	document.addEventListener('input', typed);
 	document.addEventListener('change', typed);
-	// Who and which device: a new feed from the top
-	document.addEventListener('change', (e) =>
+	// The search box: a new feed from the top, once typing pauses
+	let typingTimer = null;
+	document.addEventListener('input', (e) =>
 	{
-		const act = e.target.dataset && e.target.dataset.actChange;
-		if (act !== 'act-user' && act !== 'act-via') return;
-		const v = e.target.value;
-		if (act === 'act-user') setPref('activityUser', v === '' ? null : parseInt(v, 10));
-		else setPref('activityVia', v || null);
-		reload();
-		renderView();
+		if (e.target.id !== 'act-q') return;
+		words = e.target.value;
+		clearTimeout(typingTimer);
+		typingTimer = setTimeout(() => { reload(); renderView(); }, 350);
 	});
 	// In a cell, Enter saves that row and Esc puts it back as it was
 	document.addEventListener('keydown', (e) =>
@@ -515,21 +669,8 @@
 	});
 
 	Object.assign(actions, {
-		// A source on or off; All clears them. Picking every source is All too
-		'act-source': (el) =>
-		{
-			const id = el.dataset.v;
-			const sources = ((S.data.activity || {}).sources || []).map((s) => s.id);
-			let chosen = pickedSources();
-			if (!id) chosen = [];
-			else if (reviewing) chosen = [id];
-			else chosen = chosen.includes(id) ? chosen.filter((x) => x !== id) : chosen.concat(id);
-			if (chosen.length === sources.length) chosen = [];
-			reviewing = false;
-			setPref('activitySources', chosen);
-			reload();
-			renderView();
-		},
+		'act-filter': (el) => editFilter(el.dataset.v),
+		'act-filters-clear': () => clearFilters(),
 		'act-review': () =>
 		{
 			reviewing = !reviewing;

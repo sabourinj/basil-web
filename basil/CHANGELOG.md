@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.134
+
+- **Activity's filters work like a custom list's.** A search box finds words in what happened, who and the device. Chips for Module, Who, Device and When each open a dialog to tick any of their choices (Who and Device have None, for entries with no one or no device, like the school menu sync's), and When has Today, Last 7 days, Last 30 days, This year and a span of days. A chip says what it's set to, and Clear turns them all off. Needs Basil Server 0.8.51.
+
 ## 0.5.133
 
 - **Activity can be filtered by who did something and by the device it came from.** Two pickers under the source chips, Anyone and Any device, list the household's people and every device entries came from; both are kept in this browser, and work with the sources and Show older. A filtered page can stop short with older entries still to look through: Show older carries on. Meals the school menu sync added come from "School menus", so they can be picked out. Needs Basil Server 0.8.49. Same in the Android and iOS apps.
