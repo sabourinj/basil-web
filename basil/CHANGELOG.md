@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.133
+
+- **Activity can be filtered by who did something and by the device it came from.** Two pickers under the source chips, Anyone and Any device, list the household's people and every device entries came from; both are kept in this browser, and work with the sources and Show older. A filtered page can stop short with older entries still to look through: Show older carries on. Meals the school menu sync added come from "School menus", so they can be picked out. Needs Basil Server 0.8.49. Same in the Android and iOS apps.
+
 ## 0.5.132
 
 - **Dashboards show Gemini's insights.** With Gemini turned on in Settings, and on a Basil Server that holds a Gemini key you're allowed to use, the dashboard shown starts with a few short sentences on its figures for the period: what got better, what got worse, where the money went. Each has a green, red or grey dot, as the KPI arrows do; the refresh button asks Gemini again. Only that section's figures are sent to Google. Needs Basil Server 0.8.48. Same in the Android app.

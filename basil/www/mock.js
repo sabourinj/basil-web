@@ -275,16 +275,24 @@
 		userobjects.filter((o) => o.userentity_id == 1).forEach((o) => add('entity:1', 'userobjects:' + o.id, stamp(ago(o.id * 40)), 'Added an item', o.basil_code || '', 1, 'Basil Web', { object_id: o.id }));
 		add('admin', 'basil_devices:1', stamp(ago(60)), 'Paired Kitchen', 'Basil Capture', 1, 'Basil Web');
 		add('admin', 'sessions:4', stamp(ago(3)), 'Signed in', 'Chrome on Mac', 2, null);
+		// Meals the school menu sync added: no one, from "School menus"
+		[['Chicken Fingers', 1], ['Cheese Pizza / Pepperoni Pizza', 2]].forEach(([dish, n]) => add('meal_plan', 'meal_plan:' + (900 + n), stamp(ago(n * 6 + 1)), `Planned ${dish}`,
+			`For ${new Date(Date.now() + n * 86400000).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · Kids Lunch`, null, 'School menus'));
 		const sources = [['products', 'New products'], ['stock', 'Stock'], ['shopping', 'Shopping'], ['meal_plan', 'Meal plan'], ['chores', 'Chores'], ['entity:1', 'Warranties'], ['admin', 'Admin']]
 			.map(([id, label]) => ({ id, label }));
 		const wanted = params.get('sources') ? params.get('sources').split(',') : null;
-		let list = items.filter((e) => !wanted || wanted.includes(e.source)).sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
+		const who = params.get('user'), via = params.get('via');
+		let list = items.filter((e) => (!wanted || wanted.includes(e.source)) && (!who || e.user_id == who) && (!via || e.via === via))
+			.sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
 		const before = params.get('before');
 		if (before) { const [bat, bid] = before.split('|'); list = list.filter((e) => e.at < bat || (e.at === bat && e.id < bid)); }
 		const limit = parseInt(params.get('limit'), 10) || 100;
 		const page = list.slice(0, limit);
 		const last = page[page.length - 1];
-		return { sources, items: page, next: list.length > limit && last ? `${last.at}|${last.id}` : null, waiting: recentProducts().length };
+		const people = users.map((u) => ({ id: u.id, name: name(u.id) })).filter((p) => p.name);
+		const devices = [...new Set(items.map((e) => e.via).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+		return { sources, items: page, next: list.length > limit && last ? `${last.at}|${last.id}` : null, waiting: recentProducts().length,
+			people, devices };
 	}
 	const stamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
 	const at = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh || 0, mm || 0, 0, 0); return stamp(d); };

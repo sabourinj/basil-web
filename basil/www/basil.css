@@ -6763,6 +6763,11 @@ select.chip.dash-board,
 	margin-bottom: 12px;
 }
 
+/* Who did it and the device it came from, under the sources */
+.act-filters:has(+ .act-who) {
+	margin-bottom: 6px;
+}
+
 .act-day {
 	margin: 18px 4px 8px;
 	font-size: 14px;

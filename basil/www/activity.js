@@ -3,7 +3,9 @@
  * stock added, used and moved, new products, shopping, recipes, the meal plan, chores, custom entities' items
  * and logs, and for admins people, keys, devices and sign-ins, each with who did it and how they were
  * connected. Someone sees the modules they manage; an admin sees everything. Filters at the top pick the
- * sources, kept in this browser.
+ * sources, and (feature "activity_filters") who did it and the device it came from, kept in this browser. A
+ * meal the school menu sync added comes from "School menus", with no one. A filtered page can come back short,
+ * even empty, with more to read: the server stops after reading so far.
  * To review, for anyone with Manage on Stock: the new products no one has looked over yet (feature
  * "product_review"), as a table whose cells are edited in place. Saving a row's fix takes it off, as Dismiss
  * does for the ticked ones (or all of them, after asking), for everyone, in every app. A phone stacks each
@@ -38,10 +40,27 @@
 	const savedSources = () => (B.prefs.activitySources || []).filter((id) => id !== HIDDEN_SOURCE);
 	const pickedSources = () => savedSources().filter((id) => ((S.data.activity || {}).sources || []).some((s) => s.id === id));
 
+	// Who and which device, picked at the top; null is anyone, any device
+	const pickedUser = () => (C.activityFilters && B.prefs.activityUser != null ? B.prefs.activityUser : null);
+	const pickedVia = () => (C.activityFilters && B.prefs.activityVia ? B.prefs.activityVia : null);
+	const filtered = () => pickedUser() != null || pickedVia() != null;
+
+	// The feed's address: the sources, who and device picked, and where to read on from
+	function feedUrl(before)
+	{
+		const q = new URLSearchParams();
+		const chosen = savedSources();
+		if (before) q.set('before', before);
+		if (chosen.length) q.set('sources', chosen.join(','));
+		if (pickedUser() != null) q.set('user', pickedUser());
+		if (pickedVia()) q.set('via', pickedVia());
+		const s = q.toString();
+		return '/basil/activity' + (s ? '?' + s : '');
+	}
+
 	async function loadFeed()
 	{
-		const chosen = savedSources();
-		const r = await get('/basil/activity' + (chosen.length ? '?sources=' + encodeURIComponent(chosen.join(',')) : ''));
+		const r = await get(feedUrl());
 		S.data.activity = r;
 		if (r.waiting != null) S.data.recentCount = r.waiting;
 	}
@@ -80,8 +99,7 @@
 	{
 		const a = S.data.activity;
 		if (!a || !a.next || more) return;
-		const chosen = savedSources();
-		more = get(`/basil/activity?before=${encodeURIComponent(a.next)}` + (chosen.length ? '&sources=' + encodeURIComponent(chosen.join(',')) : ''))
+		more = get(feedUrl(a.next))
 			.then((r) => { if (S.data.activity === a) { a.items = a.items.concat(r.items); a.next = r.next; } })
 			.catch((e) => toast(e.message, { error: true }))
 			.finally(() => { more = null; if (S.route === 'activity') renderView(); });
@@ -177,6 +195,12 @@
 
 	function timeline(a)
 	{
+		const older = () => `<div class="act-more"><button type="button" class="btn" data-act="act-more" ${more ? 'disabled' : ''}>${more ? 'Loading…' : 'Show older'}</button></div>`;
+		// A filtered page stops after reading so far: none matched yet, but there's more to read
+		if (!a.items.length && a.next)
+			return `<div class="empty">${icon('history')}<b>None of the latest match</b><div>Older entries may.</div></div>${older()}`;
+		if (!a.items.length && filtered())
+			return `<div class="empty">${icon('history')}<b>Nothing matches</b><div>Nothing in Activity was done by them, or came from that device.</div></div>`;
 		if (!a.items.length)
 			return `<div class="empty">${icon('history')}<b>Nothing yet</b><div>What happens across the household shows up here.</div></div>`;
 		const days = [];
@@ -187,7 +211,7 @@
 			days[days.length - 1].items.push(e);
 		}
 		return days.map((d) => `<h3 class="act-day">${esc(d.day)}</h3><div class="card act-list">${d.items.map(entry).join('')}</div>`).join('')
-			+ (a.next ? `<div class="act-more"><button type="button" class="btn" data-act="act-more" ${more ? 'disabled' : ''}>${more ? 'Loading…' : 'Show older'}</button></div>` : '');
+			+ (a.next ? older() : '');
 	}
 
 	// The filters: To review, then All and each source this user may see
@@ -201,7 +225,25 @@
 		if (reviewOnly()) return '';
 		const all = chip('act-source', !reviewing && !chosen.length, 'All', 'history', 'data-v=""');
 		const each = ((a && a.sources) || []).filter((s) => s.id !== HIDDEN_SOURCE).map((s) => chip('act-source', !reviewing && chosen.includes(s.id), s.label, sourceIcon(s.id), `data-v="${esc(s.id)}"`)).join('');
-		return `<div class="scroller act-filters">${review}${all}${each}</div>`;
+		const who = reviewing ? '' : whoAndHow(a);
+		return `<div class="scroller act-filters">${review}${all}${each}</div>${who ? `<div class="scroller act-filters act-who">${who}</div>` : ''}`;
+	}
+
+	// Who did it and the device it came from: Anyone and Any device, or one of those the server lists. One
+	// picked before that the list no longer has stays on offer, so it can be seen and cleared
+	function whoAndHow(a)
+	{
+		if (!C.activityFilters || !a) return '';
+		const user = pickedUser(), via = pickedVia();
+		const people = (a.people || []).slice();
+		if (user != null && !people.some((p) => p.id == user)) people.push({ id: user, name: 'Someone removed' });
+		const devices = (a.devices || []).slice();
+		if (via && !devices.includes(via)) devices.push(via);
+		const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
+		return `<select class="chip ${user != null ? 'on' : ''}" data-act-change="act-user" aria-label="Who did it">${opt('', 'Anyone', user == null)}${
+			people.map((p) => opt(p.id, p.name, p.id == user)).join('')}</select>`
+			+ `<select class="chip ${via ? 'on' : ''}" data-act-change="act-via" aria-label="Which device">${opt('', 'Any device', !via)}${
+			devices.map((d) => opt(d, d, d === via)).join('')}</select>`;
 	}
 
 	// ---------------------------------------------------------------- To review
@@ -443,6 +485,17 @@
 	}
 	document.addEventListener('input', typed);
 	document.addEventListener('change', typed);
+	// Who and which device: a new feed from the top
+	document.addEventListener('change', (e) =>
+	{
+		const act = e.target.dataset && e.target.dataset.actChange;
+		if (act !== 'act-user' && act !== 'act-via') return;
+		const v = e.target.value;
+		if (act === 'act-user') setPref('activityUser', v === '' ? null : parseInt(v, 10));
+		else setPref('activityVia', v || null);
+		reload();
+		renderView();
+	});
 	// In a cell, Enter saves that row and Esc puts it back as it was
 	document.addEventListener('keydown', (e) =>
 	{
