@@ -204,7 +204,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.131';
+	const VERSION = '0.5.132';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -318,7 +318,10 @@
 		{
 			if (res.status === 401 && LOGIN) sessionEnded();
 			else if (res.status === 401 && !STANDALONE && !PROXIED) location.href = U('/login');
-			if (unreachableStatus(res.status)) throw unreachable(res.status);
+			// ...but a 502 or 504 with Basil's error_message is Basil Server's own, when something behind it
+			// (Gemini, a barcode catalog) failed: the server was reached, so say what went wrong
+			if (unreachableStatus(res.status) && !(json && typeof json.error_message === 'string' && json.error_message.trim()))
+				throw unreachable(res.status);
 			throw httpError(res.status, bodyMessage(json) || res.statusText || 'Request failed');
 		}
 		return json;
@@ -2033,6 +2036,8 @@
 		C.recipeRequests = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_requests'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
+		// ...and Gemini's few words on a dashboard's section, when the server has a Gemini key this user may use
+		C.dashboardInsights = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboard_insights'));
 		// A chore paused for a stretch of days: chores.paused_from and paused_until (chores.js)
 		C.chorePause = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('chore_pause'));
 		// Two products may share a name (grocy's names are unique): Create product only hints (scan.js)

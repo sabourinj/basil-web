@@ -6678,6 +6678,85 @@ select.chip.dash-board,
 	margin: 18px 6px;
 }
 
+/* Gemini's insights on the section shown, above its KPIs: a dot in the KPI arrows' good and bad colours */
+.dash-insights {
+	margin-bottom: 12px;
+}
+
+.dash-ins-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: -6px -8px 4px 0; /* the refresh button's own space, so the card keeps its padding */
+}
+
+.dash-ins-head > svg {
+	width: 18px;
+	height: 18px;
+	fill: var(--accent);
+	flex: none;
+}
+
+.dash-ins-head h3 {
+	margin: 0;
+	font-size: 15px;
+	flex: 1;
+}
+
+.dash-ins-again {
+	width: 36px;
+	height: 36px;
+	color: var(--text-2);
+}
+
+.dash-ins-again svg {
+	width: 20px;
+	height: 20px;
+}
+
+.dash-ins {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 8px;
+	font-size: 14px;
+	line-height: 1.45;
+}
+
+.dash-ins li {
+	display: flex;
+	gap: 10px;
+}
+
+.dash-ins-dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	margin-top: 6px;
+	background: var(--text-3);
+}
+
+.dash-ins-dot.good {
+	background: var(--accent);
+}
+
+.dash-ins-dot.bad {
+	background: var(--danger);
+}
+
+.dash-ins-wait,
+.dash-ins-error {
+	margin: 4px 0;
+	font-size: 14px;
+}
+
+.dash-ins-by {
+	margin-top: 10px;
+	font-size: 12px;
+}
+
 /* ---------- Activity (activity.js) ---------- */
 
 .act-filters {

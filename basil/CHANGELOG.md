@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.132
+
+- **Dashboards show Gemini's insights.** With Gemini turned on in Settings, and on a Basil Server that holds a Gemini key you're allowed to use, the dashboard shown starts with a few short sentences on its figures for the period: what got better, what got worse, where the money went. Each has a green, red or grey dot, as the KPI arrows do; the refresh button asks Gemini again. Only that section's figures are sent to Google. Needs Basil Server 0.8.48. Same in the Android app.
+- **A Basil Server error behind a 502 or 504 is shown as itself.** When something behind the server fails (Gemini, a barcode catalog), Basil says what went wrong instead of “Can’t reach the server”, and doesn't go offline.
+
 ## 0.5.131
 
 - **A filtered list no longer shows a stray line above its first row.** In a custom list's List view, a search or filter that hid the items before the first one shown left that item's divider on top of it.

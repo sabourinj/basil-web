@@ -4,11 +4,13 @@
  * spending and what was thrown out, and each custom entity turned on for Dashboards in its settings.
  * The server names every figure and chart, so Basil for Android shows the same words.
  * Charts are inline SVG and plain bars: no libraries, so it works offline.
+ * With Gemini on, a few words on the section shown, written from its figures by Basil Server
+ * (/basil/dashboard/insights, feature "dashboard_insights").
  * Loaded after app.js (the shared core, Basil). */
 (function (B)
 {
 	'use strict';
-	const { C, S, get, esc, icon, topbar, renderView, toast, actions } = B;
+	const { C, S, get, esc, icon, topbar, renderView, toast, actions, prefs, aiAllowed } = B;
 
 	// The periods to pick from, as Basil for Android has them
 	const PERIODS = [{ days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 90, label: '90 days' }, { days: 365, label: 'Year' }];
@@ -40,6 +42,43 @@
 		failed = null;
 		loading = loadDashboard().catch((e) => { failed = days(); toast(e.message, { error: true }); })
 			.finally(() => { loading = null; if (S.route === 'dashboards') renderView(); });
+	}
+
+	// ---------------------------------------------------------------- insights
+
+	// Gemini's few words on the section shown: the server has them (with its Gemini key, for a user allowed
+	// AI), and this user turned Gemini on in Settings
+	const insightsShown = () => !!C.dashboardInsights && aiAllowed() && !!prefs.ai;
+	const insights = {};  // by "section|days": the answer, or { error }
+	const asking = new Set();  // the same keys, while they're being fetched
+
+	function loadInsights(section, n, refresh)
+	{
+		const k = `${section}|${n}`;
+		if (asking.has(k)) return;
+		asking.add(k);
+		if (refresh) delete insights[k];
+		get(`/basil/dashboard/insights?section=${encodeURIComponent(section)}&days=${n}${refresh ? '&refresh=1' : ''}`)
+			.then((a) => { insights[k] = a; }, (e) => { insights[k] = { error: e.message || 'Couldn’t get Gemini’s view' }; })
+			.finally(() => { asking.delete(k); if (S.route === 'dashboards') renderView(); });
+	}
+
+	function insightsCard(section, n)
+	{
+		const k = `${section.key}|${n}`;
+		const a = insights[k];
+		if (!a) loadInsights(section.key, n);  // answers after the figures are drawn
+		const busy = asking.has(k);
+		const again = `<button type="button" class="icon-btn dash-ins-again${busy ? ' spin' : ''}" data-act="dash-insights" data-section="${esc(section.key)}" title="Ask again" aria-label="Ask Gemini again" ${busy ? 'disabled' : ''}>${icon('refresh')}</button>`;
+		let body;
+		if (busy || !a) body = `<p class="faint dash-ins-wait">Reading the figures…</p>`;
+		else if (a.error) body = `<p class="faint dash-ins-error">${esc(a.error)}</p>`;
+		else if (!(a.insights || []).length) body = `<p class="faint dash-ins-wait">Nothing stands out in this period.</p>`;
+		else body = `<ul class="dash-ins">${a.insights.map((i) =>
+			`<li><span class="dash-ins-dot ${i.tone === 'good' || i.tone === 'bad' ? i.tone : ''}" aria-label="${i.tone === 'good' ? 'Good' : i.tone === 'bad' ? 'Needs a look' : 'Note'}"></span>${esc(i.text)}</li>`).join('')}</ul>`;
+		const by = a && !a.error && !busy ? `<div class="faint dash-ins-by">Written by Gemini</div>` : '';
+		return `<div class="card dash-insights" aria-live="polite">
+			<div class="dash-ins-head">${icon('sparkle')}<h3>Insights</h3>${again}</div>${body}${by}</div>`;
 	}
 
 	// ---------------------------------------------------------------- numbers
@@ -164,6 +203,7 @@
 			body = `<div class="empty">${icon('chart')}<b>Nothing to show yet</b><div>Turn on Show on Dashboards in a custom entity’s settings to see it here.</div></div>`;
 		else body = (one ? [one] : board.sections).map((s) => `
 			${one ? '' : `<div class="section-label">${esc(s.title)}</div>`}
+			${insightsShown() ? insightsCard(s, board.days) : ''}
 			<div class="dash-kpis">${s.kpis.map((k) => kpiTile(k, board)).join('')}</div>
 			<div class="grid dash-charts">${s.charts.map((c) => chartCard(c, board)).join('')}</div>`).join('')
 			+ (board.sections.some((s) => s.entity_id != null) ? '' : `<p class="faint dash-hint">To see a custom entity here too, turn on Show on Dashboards in its settings.</p>`);
@@ -182,7 +222,12 @@
 			localStorage.setItem(DAYS_KEY, el.dataset.days);
 			renderView();  // asks for the new period
 		},
-		'dash-retry': () => reload()
+		'dash-retry': () => reload(),
+		'dash-insights': (el) =>
+		{
+			loadInsights(el.dataset.section, days(), true);
+			renderView();  // Reading the figures…
+		}
 	});
 
 	document.addEventListener('change', (e) =>

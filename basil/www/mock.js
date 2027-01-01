@@ -191,6 +191,59 @@
 				row_created_timestamp: j.at || stamp(ago(j.hours)), user_id: j.by, location_id: j.to || (p && p.location_id) };
 		});
 	}
+	// Dashboards (Basil Server's /basil/dashboard): made-up figures for stock and Warranties, the same shape as the server's
+	function dashboardBoard(params)
+	{
+		const days = parseInt(params.get('days'), 10) || 30;
+		const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+		const n = days <= 14 ? days : days <= 120 ? Math.ceil(days / 7) : 12;
+		const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+		const buckets = Array.from({ length: n }, (_, i) =>
+		{
+			const d = new Date(); d.setDate(d.getDate() - Math.round(((n - 1 - i) * days) / n));
+			return { label: days <= 14 ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] : days <= 120 ? `${mon[d.getMonth()]} ${d.getDate()}` : mon[d.getMonth()] };
+		});
+		const scale = days / 30;
+		const wave = (base, k) => buckets.map((_, i) => Math.max(0, Math.round(base * (1 + 0.45 * Math.sin(i * 1.7 + k)))));
+		const spent = wave(62 * scale * 30 / n / 4.3, 0.4);
+		const kpi = (key, label, kind, value, previous, better, detail) => ({ key, label, kind, value, previous, better: better || null, unit: null, detail: detail || null });
+		const stock = { key: 'stock', title: 'Stock', entity_id: null,
+			kpis: [
+				kpi('spent', 'Spent', 'money', Math.round(268 * scale), Math.round(301 * scale), 'down', `${Math.round(19 * scale)} purchases`),
+				kpi('thrown_out', 'Thrown out', 'percent', 8.3, 12.5, 'down', `${Math.round(3 * scale)} of ${Math.round(36 * scale)} things finished`),
+				kpi('thrown_out_value', 'Money thrown out', 'money', Math.round(14 * scale), Math.round(11 * scale), 'down'),
+				kpi('used_in_time', 'Used in time', 'percent', 86, 79, 'up', `${Math.round(18 * scale)} of ${Math.round(21 * scale)} things with a date`),
+				kpi('bought', 'Bought', 'count', Math.round(19 * scale), Math.round(22 * scale)),
+				kpi('used', 'Used', 'count', Math.round(33 * scale), Math.round(30 * scale))
+			],
+			charts: [
+				{ key: 'spent', title: 'Spent', type: 'bars', kind: 'money', series: [{ label: 'Spent', values: spent }] },
+				{ key: 'used_thrown', title: 'Used and thrown out', type: 'bars', kind: 'count', series: [{ label: 'Used', values: wave(33 * scale / n, 1) }, { label: 'Thrown out', values: wave(3 * scale / n + 0.3, 2.2) }] },
+				{ key: 'spent_by_group', title: 'Spent by group', type: 'breakdown', kind: 'money', rows: [['Dairy', 84], ['Vegetables', 61], ['Meat', 57], ['Snacks', 38], ['No group', 28]].map(([label, v]) => ({ label, value: Math.round(v * scale) })) },
+				{ key: 'thrown_most', title: 'Thrown out most', type: 'breakdown', kind: 'count', rows: [{ label: 'Milk', value: 2 }, { label: 'Spinach', value: 1 }] }
+			] };
+		const warranties = { key: 'entity:1', title: 'Warranties', entity_id: 1,
+			kpis: [kpi('added', 'Added', 'count', Math.max(1, Math.round(2 * scale)), Math.round(1 * scale), null)],
+			charts: [{ key: 'added', title: 'Added', type: 'bars', kind: 'count', series: [{ label: 'Added', values: buckets.map((_, i) => (i % 3 === 1 ? 1 : 0)) }] }] };
+		return { days, from: day(days - 1), to: day(0), previous_from: day(2 * days - 1), previous_to: day(days), bucket: days <= 14 ? 'day' : days <= 120 ? 'week' : 'month',
+			buckets, currency: 'USD', sections: [stock, warranties] };
+	}
+	// ...and Gemini's insights on one section (/basil/dashboard/insights), written here instead
+	function dashboardInsights(params)
+	{
+		const section = params.get('section'), days = parseInt(params.get('days'), 10) || 30;
+		const period = days === 365 ? 'year' : days === 7 ? 'week' : `${days} days`, was = days === 365 || days === 7 ? `the ${period} before` : 'the period before';
+		const insights = section === 'stock' ? [
+			{ tone: 'good', text: `You threw out 8% of what you finished in the last ${period}, down from 13% ${was}.` },
+			{ tone: 'good', text: 'Spending fell about 11%, with dairy still the biggest share at a third of the total.' },
+			{ tone: 'bad', text: 'Milk was thrown out most; buying a smaller size may help.' },
+			{ tone: 'neutral', text: 'Used in time rose to 86% of things with a date.' }
+		] : section === 'entity:1' ? [
+			{ tone: 'neutral', text: `A couple of warranties were added in the last ${period}, one more than ${was}.` }
+		] : null;
+		if (!insights) throw err(404, 'No such dashboard section');
+		return { section, days, from: null, to: null, insights, model: 'gemini-flash-latest', generated_at: new Date().toISOString(), cached: !/[?&]refresh=1/.test('?' + params.toString()) };
+	}
 	function activityFeed(params)
 	{
 		const name = (id) => (users.find((u) => u.id == id) || {}).display_name || null;
@@ -681,6 +734,8 @@
 			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
 			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
 			if (path === '/basil/activity') return activityFeed(new URLSearchParams(qs || ''));
+			if (path === '/basil/dashboard') return dashboardBoard(new URLSearchParams(qs || ''));
+			if (path === '/basil/dashboard/insights') return dashboardInsights(new URLSearchParams(qs || ''));
 			if (path === '/chores') return choresCurrent();
 			if (path === '/users') return users;
 			if ((m = path.match(/^\/chores\/(\d+)$/)))
