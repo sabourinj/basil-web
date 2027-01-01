@@ -204,7 +204,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.5.134';
+	const VERSION = '0.5.135';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1990,9 +1990,13 @@
 
 	// ---------------------------------------------------------------- boot
 
+	// Whether the config came from the server (reconfigure() reads it again)
+	let remoteConfig = false;
+
 	// Standalone: read what the Blade page would have injected from the API instead
 	async function loadRemoteConfig()
 	{
+		remoteConfig = true;
 		// A user to act as that is gone, or a signed-in user who is no longer an admin: be yourself
 		if (ACT_AS)
 		{
@@ -2354,6 +2358,19 @@
 		renderShell();
 		route();
 	}
+
+	// Basil opened with the server's saved answers, and the server's own differ (it was updated since the last
+	// visit, say): the config is read again, so what the server gained or lost shows, then everything again
+	// (offline.js). Only where the config came from the server (not the Blade page)
+	async function reconfigure()
+	{
+		if (!remoteConfig) return refresh(true);
+		try { await loadRemoteConfig(); }
+		catch (e) { return; }
+		restart();
+		await refresh(true);
+	}
+	B.reconfigure = reconfigure;
 
 	new MutationObserver(() => hydrateImages()).observe(document.getElementById('app').parentNode, { childList: true, subtree: true });
 

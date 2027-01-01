@@ -367,7 +367,11 @@
 
 	// Answers fetched in the background as Basil opened, for the reads that ask again right after (30 s)
 	const fresh = new Map();
-	let checking = 0, changed = false, freshAfterStart = false;
+	let checking = 0, changed = false, freshAfterStart = false, configChanged = false;
+	// What Basil opened with that sets what it offers: the server's features, its config and this user's settings.
+	// When the server's answer differs (an update since the last visit), the config is read again, so a feature
+	// the server gained shows without reloading the page
+	const CONFIG = new Set(['/system/info', '/system/config', '/user/settings', '/user']);
 
 	function recheck(path, before)
 	{
@@ -377,14 +381,14 @@
 			const text = JSON.stringify(data);
 			if (data != null) save(path, text);
 			fresh.set(path, { text, at: Date.now() });
-			if (text !== before) changed = true;
+			if (text !== before) { changed = true; if (CONFIG.has(path)) configChanged = true; }
 		}, (e) => { if (reachFailure(e)) goOffline('server'); }).finally(() =>
 		{
 			if (--checking || !changed) return;
 			changed = false;
 			// What's on screen is older than the server's: shown again, from what just came
 			if (state.fast) freshAfterStart = true;
-			else B.refresh(true);
+			else again();
 		});
 	}
 
@@ -738,10 +742,17 @@
 	// ---------------------------------------------------------------- after the first screen
 
 	// Basil has opened: reads go to the server first from here, and what was done offline is sent
+	// Shows the server's answers that just came: the config first, when that changed
+	function again()
+	{
+		if (configChanged && B.reconfigure) { configChanged = false; B.reconfigure(); }
+		else B.refresh(true);
+	}
+
 	function started()
 	{
 		state.fast = false;
-		if (freshAfterStart) { freshAfterStart = false; B.refresh(true); }
+		if (freshAfterStart) { freshAfterStart = false; again(); }
 		if (!state.online) schedule();
 		else sync().then(() => setTimeout(warm, 3000));
 		showRefused();

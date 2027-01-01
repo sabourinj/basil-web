@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.135
+
+- **A server update shows on the first visit after it.** Basil opens with what it saved last time, the server's list of features included, then asks the server again; the new answer now sets what Basil offers too. Before, the first visit after an update (Activity's Who, Device and When, say) looked like the server didn't have them until the page was reloaded.
+
 ## 0.5.134
 
 - **Activity's filters work like a custom list's.** A search box finds words in what happened, who and the device. Chips for Module, Who, Device and When each open a dialog to tick any of their choices (Who and Device have None, for entries with no one or no device, like the school menu sync's), and When has Today, Last 7 days, Last 30 days, This year and a span of days. A chip says what it's set to, and Clear turns them all off. Needs Basil Server 0.8.51.
