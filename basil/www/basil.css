@@ -4865,6 +4865,26 @@ body.dragging-meal * {
 	resize: vertical;
 }
 
+.ideas-staples .staples-say {
+	margin: 8px 0;
+	font-size: 13px;
+}
+
+.ideas-staples .chip[disabled] {
+	cursor: default;
+}
+
+.staples-add {
+	display: flex;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.staples-add input {
+	flex: 1;
+	min-width: 0;
+}
+
 .idea-pic {
 	width: calc(100% + 32px);
 	margin: -14px -16px 6px;

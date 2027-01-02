@@ -228,6 +228,77 @@
 		emit('prefs', key, value);
 	}
 
+	// ---------------------------------------------------------------- pantry staples
+
+	// What the household always has at hand, which meal ideas and recipe import leave out (sabourinj/Basil#85).
+	// Basil Server keeps one list for every app (pantry_staples) with the common items to tick. This browser kept
+	// its own before (the pref pantryStaples, for meal ideas): it's copied up once, while nobody has saved the
+	// server's. On grocy, meal ideas keep this browser's list and recipe import the fixed default.
+	const STAPLES_DEFAULT = ['salt', 'pepper', 'cooking oil', 'water'];
+	const ST = { staples: null, choices: [], saved: false, at: 0 };
+	const splitStaples = (t) => String(t || '').toLowerCase().split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+	async function loadStaples(force)
+	{
+		if (!C.pantryStaples) return null;
+		if (ST.staples && !force && Date.now() - ST.at < 60000) return ST;
+		Object.assign(ST, await get('/basil/pantry-staples'), { at: Date.now() });
+		if (prefs.pantryStaples != null)
+		{
+			const mine = splitStaples(prefs.pantryStaples);
+			if (!ST.saved && mine.length && can('recipes', 'edit'))
+			{
+				try { Object.assign(ST, await put('/basil/pantry-staples', { staples: mine })); }
+				catch (e) { return ST; }  // tried again next time
+			}
+			delete prefs.pantryStaples;
+			localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+		}
+		return ST;
+	}
+
+	// The staples as chips to tick, under a disclosure that names them, drawn into [host]. The household's own
+	// come after the common ones. Someone without Edit on Recipes sees them but can't change them.
+	function staplesPicker(host, onChange)
+	{
+		let open = false;
+		const draw = () =>
+		{
+			const on = new Set(ST.staples), edit = can('recipes', 'edit');
+			const all = ST.choices.concat(ST.staples.filter((s) => !ST.choices.includes(s)));
+			host.innerHTML = `<details class="ideas-staples"${open ? ' open' : ''}><summary>Pantry staples <span class="faint">${esc(ST.staples.join(', ') || 'none')}</span></summary>
+				<p class="faint staples-say">Always at hand, for the whole household: meal ideas don't plan around them, and an imported recipe leaves them out.${edit ? '' : ' Someone who can edit recipes can change them.'}</p>
+				<div class="chips">${all.map((s) => `<button type="button" class="chip ${on.has(s) ? 'on' : ''}" data-staple="${esc(s)}"${edit ? '' : ' disabled'}>${esc(s)}</button>`).join('')}</div>
+				${edit ? `<div class="staples-add"><input data-staple-new maxlength="60" placeholder="Add your own" aria-label="Add your own staple"><button type="button" class="btn" data-staple-add>Add</button></div>` : ''}</details>`;
+			host.querySelector('details').addEventListener('toggle', (e) => { open = e.target.open; });
+		};
+		const save = async (list) =>
+		{
+			const before = ST.staples;
+			ST.staples = list;
+			draw();
+			try { Object.assign(ST, await put('/basil/pantry-staples', { staples: list }), { at: Date.now() }); }
+			catch (e) { ST.staples = before; toast("Couldn't save the staples: " + e.message, { error: true }); }
+			draw();
+			if (onChange) onChange();
+		};
+		const add = () =>
+		{
+			const input = host.querySelector('[data-staple-new]');
+			const name = (input.value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+			if (!name) return;
+			if (!ST.staples.includes(name)) save(ST.staples.concat([name]));
+			else input.value = '';
+		};
+		host.addEventListener('click', (e) =>
+		{
+			const chip = e.target.closest('[data-staple]');
+			if (chip) return save(chip.classList.contains('on') ? ST.staples.filter((s) => s !== chip.dataset.staple) : ST.staples.concat([chip.dataset.staple]));
+			if (e.target.closest('[data-staple-add]')) add();
+		});
+		host.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-staple-new]')) { e.preventDefault(); add(); } });
+		draw();
+	}
+
 	// How this user likes lists shown: Stock's sort and view, Chores' view, each custom list's view, and Plan's
 	// days to show. Basil Server keeps them (view_prefs) so they follow the person; this browser keeps a copy.
 	// On grocy they stay in this browser. A server that doesn't send plan_days (before 0.8.15) doesn't keep
@@ -2025,7 +2096,7 @@
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, fold, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
-		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
+		prefs, setPref, STAPLES_DEFAULT, splitStaples, loadStaples, staplesPicker, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, uploadUserfileNamed, choosePhoto, photoMenu, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
@@ -2092,6 +2163,8 @@
 		// A recipe's text-only ingredients, linked to no product (/basil/recipes/{id}/text-ingredients), and an
 		// import that makes no products ("create_products": false)
 		C.recipeTextIngredients = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_text_ingredients'));
+		// The household's pantry staples, one list for meal ideas and recipe import in every app (/basil/pantry-staples)
+		C.pantryStaples = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('pantry_staples'));
 		// An imported PDF's dish photo as the recipe's picture: the server takes it from the page (/basil/recipes/{id}/picture-from-pdf)
 		C.recipePdfPicture = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_pdf_picture'));
 		// Share with Open Food Facts from Activity's To review: the server has an OFF account (/basil/off/products/{id})

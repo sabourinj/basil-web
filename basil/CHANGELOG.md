@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **One pantry staples list for the household** ([#85](https://github.com/sabourinj/Basil/issues/85)). With Basil Server, meal ideas and recipe import use the same list, kept on the server for every app, and both show it: "Pantry staples" under Add recipe's import and in the meal ideas sheet, as chips to tick from common pantry items, plus your own. It's what Gemini assumes is at hand, and what an imported recipe leaves out. Changing it needs Edit on Recipes. The list this browser kept for meal ideas is copied to the server once, if nobody has set the household's yet. On grocy nothing changes.
+
+## Unreleased
+
 - **Share with Open Food Facts starts from the product's picture.** When the product already has a picture in Basil, big enough for Open Food Facts (at least 640×160 pixels), it fills the Front photo, with a note to retake it if you didn't take it yourself. Tap it to take a new one.
 
 ## 0.8.2

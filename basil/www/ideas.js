@@ -10,10 +10,13 @@
 	const EATERS = ['Everyone', 'Kids', 'Adults'];
 	const SERVINGS = [1, 2, 3, 4, 6, 8];
 	// What the household always has: Gemini assumes them and doesn't plan around them, and they stay out
-	// of the stock it's shown. This browser keeps the list, as it keeps the Gemini key.
+	// of the stock it's shown. Basil Server keeps one list for the household (pantry_staples, shared with recipe
+	// import and the other apps); on grocy this browser keeps it, as it keeps the Gemini key.
 	const STAPLES = 'salt, pepper, oil, butter, flour, sugar, vinegar, baking powder, baking soda, herbs and spices';
+	let household = null;  // Basil Server's list, once read
 	const servings = () => (SERVINGS.includes(+B.prefs.ideaServings) ? +B.prefs.ideaServings : 4);
-	const staplesText = () => (B.prefs.pantryStaples == null ? STAPLES : String(B.prefs.pantryStaples));
+	const staplesText = () => household ? household.staples.join(', ')
+		: C.pantryStaples ? B.STAPLES_DEFAULT.join(', ') : B.prefs.pantryStaples == null ? STAPLES : String(B.prefs.pantryStaples);
 	const stapleTerms = () => staplesText().toLowerCase().split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
 
 	// A stock item that's one of them: "Olive oil", "Sea salt", "Flour, all-purpose"; not "Flour tortillas"
@@ -255,6 +258,7 @@
 		I.confirmed = null;
 		I.planned = {};
 		if (!aiReady()) return failIdeas(B.aiAllowed() ? 'Turn on Gemini AI in Settings to get meal ideas.' : 'An admin has turned Gemini AI off for your account.');
+		if (C.pantryStaples) household = await B.loadStaples().catch(() => household);
 		const s = stockLines();
 		if (!s.any) return failIdeas('Nothing in stock to cook from yet.');
 		I.state = 'loading';
@@ -336,15 +340,18 @@
 				<label class="dlg-label">How many servings?</label>
 				<div class="chips">${SERVINGS.map((n) => `<button class="chip ${n === req.servings ? 'on' : ''}" data-act="ideas-servings" data-v="${n}">${n}</button>`).join('')}</div>
 				<div class="field"><label for="ideas-note">Anything else? (optional)</label><input id="ideas-note" maxlength="200" placeholder="e.g. quick, vegetarian, no nuts" value="${esc(req.note || '')}"></div>
-				<details class="ideas-staples"><summary>Pantry staples <span class="faint">${esc(staplesText().trim() || 'none')}</span></summary>
+				${C.pantryStaples ? '<div data-staples-host></div>' : `<details class="ideas-staples"><summary>Pantry staples <span class="faint">${esc(staplesText().trim() || 'none')}</span></summary>
 					<div class="field"><label for="ideas-staples">Always on hand, so Gemini doesn’t plan around them or count them as missing</label>
-					<textarea id="ideas-staples" rows="2" maxlength="500" placeholder="${esc(STAPLES)}">${esc(staplesText())}</textarea></div></details>
+					<textarea id="ideas-staples" rows="2" maxlength="500" placeholder="${esc(STAPLES)}">${esc(staplesText())}</textarea></div></details>`}
 				<button class="btn primary block" data-act="ideas-go">✨ Suggest ${esc(req.meal.toLowerCase())} ideas</button>`;
 			const note = $('#ideas-note', sheet);
 			note.addEventListener('input', () => { req.note = note.value; });
 			note.addEventListener('keydown', (e) => { if (e.key === 'Enter') suggest(); });
 			const st = $('#ideas-staples', sheet);
-			st.addEventListener('change', () => { B.setPref('pantryStaples', st.value.trim()); draw(); });
+			if (st) st.addEventListener('change', () => { B.setPref('pantryStaples', st.value.trim()); draw(); });
+			// The household's list, from Basil Server, to see and tick
+			const host = $('[data-staples-host]', sheet);
+			if (host) B.loadStaples().then((got) => { household = got; if (host.isConnected) B.staplesPicker(host); }).catch(() => {});
 			return;
 		}
 		if (I.state === 'loading')

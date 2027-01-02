@@ -149,6 +149,10 @@
 	const serviceUsers = [{ id: 3, username: 'kitchen-capture', display_name: 'Kitchen Capture' }];
 	// Basil Server's recipe requests: [recipe, user], each person once
 	let requests = [[1, 2]];
+	// The household's pantry staples (Basil Server's /basil/pantry-staples), null until saved
+	let staples = null;
+	const pantryStaples = () => ({ staples: staples || ['salt', 'pepper', 'cooking oil', 'water'], saved: staples != null,
+		choices: ['salt', 'pepper', 'dried herbs', 'ground spices', 'cooking oil', 'olive oil', 'butter', 'flour', 'sugar', 'baking powder', 'baking soda', 'vinegar', 'soy sauce', 'rice', 'pasta', 'water', 'garlic', 'onions', 'eggs', 'milk'] });
 	// Recipes shared as public links (Basil Server's /basil/recipes/{id}/share): recipe id -> token
 	const shared = new Map();
 	// Text-only ingredients (Basil Server's /basil/recipes/{id}/text-ingredients), linked to no product: recipe id -> list
@@ -811,6 +815,7 @@
 			if (path === '/stock/volatile') return { missing_products: missing(), due_products: [], overdue_products: [], expired_products: [] };
 			if (path === '/recipes/fulfillment') return fulfillment();
 			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
+			if (path === '/basil/pantry-staples') return pantryStaples();
 			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/share$/))) return shareState(m[1]);
 			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/text-ingredients$/))) return textState(m[1]);
 			if ((m = path.match(/^\/basil\/off\/products\/(\d+)$/))) return offPreview(m[1]);
@@ -1069,6 +1074,7 @@
 		if (method === 'PUT')
 		{
 			if (path.startsWith('/files/')) return null;
+			if (path === '/basil/pantry-staples') { staples = (body.staples || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean); return pantryStaples(); }
 			// Marked done on the plan, a recipe's requests are settled, as Basil Server's trigger does
 			if ((m = path.match(/^\/objects\/meal_plan\/(\d+)$/)) && body && body.done == 1)
 			{

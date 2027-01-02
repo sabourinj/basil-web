@@ -589,6 +589,7 @@
 				</div>
 				<input type="file" accept="image/*" capture="environment" multiple hidden data-pick="camera">
 				<input type="file" accept="${IMPORT_ACCEPT}" multiple hidden data-pick="file">
+				${C.pantryStaples ? '<div data-staples-host></div>' : ''}
 				<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn" data-manual>Manual entry</button></div>
 			</div>` : ''}
 			<div data-step="manual"${importable ? ' hidden' : ''}>
@@ -614,6 +615,9 @@
 				done('import');
 			}));
 			if (!importable) setTimeout(() => input.focus(), 50);
+			// The household's pantry staples, which an import leaves out: seen and changed here, as on meal ideas
+			const host = box.querySelector('[data-staples-host]');
+			if (host) B.loadStaples().then(() => { if (host.isConnected) B.staplesPicker(host); }).catch(() => {});
 			S.ui.dlgBox = box;
 		});
 		if (r === 'import') return importRecipe(S.ui.dlgBox._files);
@@ -670,7 +674,14 @@
 	}
 
 	// [products]: names as importProducts gives them; [produce]: plain produce names
-	function importPrompt(products, produce)
+	// "salt, pepper, cooking oil and water"; none leaves "nothing" a staple
+	function staplesWords(list)
+	{
+		const l = (list || []).filter(Boolean);
+		return !l.length ? 'nothing (none are listed)' : l.length === 1 ? l[0] : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+	}
+
+	function importPrompt(products, produce, staples)
 	{
 		const listed = products.slice(0, IMPORT_MAX_PRODUCTS);
 		return [
@@ -692,7 +703,7 @@
 			'- "stock_item": when the ingredient is plainly one of the household\'s products listed below, that product\'s name exactly as listed, without " (generic)"; otherwise "". Only the same food: not "Butter" for margarine or "Milk" for buttermilk.',
 			'  A product marked "(generic)" stands for every brand and kind of that food. Whenever a generic product fits, give it rather than a brand or a particular kind: "Eggs" for eggs, not "Large Brown Eggs".',
 			'  Fresh produce goes by its plain name, as in the produce names below: "Roma tomatoes" are Tomatoes and "Granny Smith apples" are Apples, so a listed "Tomatoes" or "Apples" fits them.',
-			'- "from": "stock" when "stock_item" is set; otherwise "staple" for salt, pepper, cooking oil and water; otherwise "buy".',
+			`- "from": "stock" when "stock_item" is set; otherwise "staple" for ${staplesWords(staples)}; otherwise "buy".`,
 			'',
 			'"steps": the method, in order: one step for each numbered step or paragraph, worded as the recipe words it, without the numbers. Keep the amounts, times and temperatures in them. Leave out stories, tips, nutrition and serving suggestions that aren\'t part of making it.',
 			'',
@@ -855,7 +866,9 @@
 			for (const f of files) parts.push(await importPart(f));
 			if (parts.reduce((n, x) => n + x.size, 0) > IMPORT_MAX_BYTES) throw new Error('That’s too much to send at once. Try fewer pages, or a smaller file.');
 			step('Gemini is reading the recipe…');
-			const answer = await B.ai.json(importPrompt(importProducts(S.data.products), await produceNames()), 0, IMPORT_SCHEMA, parts.map(({ size, ...x }) => x));
+			// The household's pantry staples (Basil Server's), which the recipe leaves out
+			const staples = C.pantryStaples ? ((await B.loadStaples().catch(() => null)) || {}).staples || B.STAPLES_DEFAULT : B.STAPLES_DEFAULT;
+			const answer = await B.ai.json(importPrompt(importProducts(S.data.products), await produceNames(), staples), 0, IMPORT_SCHEMA, parts.map(({ size, ...x }) => x));
 			const body = parseImport(answer);
 			body.name = freeName(body.name);
 			// Nothing new in stock: what no product matches is kept as text
