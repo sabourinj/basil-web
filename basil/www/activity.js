@@ -12,6 +12,12 @@
  * "product_review"), as a table whose cells are edited in place. Saving a row's fix takes it off, as Dismiss
  * does for the ticked ones (or all of them, after asking), for everyone, in every app. A phone stacks each
  * row's cells. The count beside Activity in the menu is how many are waiting.
+ * A row's Share with Open Food Facts (feature "off_contribute": the server has an Open Food Facts account) asks
+ * the server what OFF has for the product's barcode, then takes what the package says: the fields OFF lacks,
+ * a front photo taken now (required), and photos of the ingredients and nutrition table if OFF lacks them. The
+ * person confirms they took the photos and read the details off the package. Not this one stops the offer. It
+ * doesn't mark the product looked over, and looking it over doesn't send it. On a grocy server there's no such
+ * feature, so no button.
  * Basil for Android has the same page, in the same words, its To review a list. Loaded after app.js. */
 (function (B)
 {
@@ -413,6 +419,172 @@
 		renderView();
 	}
 
+	// ---------------------------------------------------------------- Share with Open Food Facts
+
+	// The server has an OFF account (Basil Server 0.8.53), and this user looks products over
+	const offOn = () => !!C.offContribute && reviews();
+	// OFF knows products by barcode: no button on a product without one (all of them while barcodes aren't loaded)
+	const hasBarcode = (it) => !S.data.barcodesByProduct || (S.data.barcodesByProduct.get(String(it.id)) || []).length > 0;
+	const offDeclined = new Set();  // Not this one, this visit: their button goes (the dialog says so on the next visit)
+	const OFF_FIELDS = [
+		{ id: 'product_name', label: 'Name' },
+		{ id: 'brands', label: 'Brand' },
+		{ id: 'quantity', label: 'Quantity', hint: 'With its unit, e.g. 500 g' }
+	];
+	const OFF_PHOTOS = [
+		{ id: 'front', label: 'Front', required: true },
+		{ id: 'ingredients', label: 'Ingredients' },
+		{ id: 'nutrition', label: 'Nutrition facts' }
+	];
+	const OFF_TERMS = 'https://world.openfoodfacts.org/terms-of-use';
+
+	// A photo as the server takes it: a JPEG data: URL, no wider than 1600 pixels
+	async function photoData(file)
+	{
+		const jpeg = await B.shrinkImage(file, 1600, 0.85);
+		return new Promise((ok, fail) =>
+		{
+			const r = new FileReader();
+			r.onload = () => ok(r.result);
+			r.onerror = () => fail(new Error('The photo couldn’t be read.'));
+			r.readAsDataURL(jpeg);
+		});
+	}
+
+	async function shareOff(id)
+	{
+		const it = find(id);
+		if (!it) return;
+		const st = { preview: null, error: null, code: null, values: {}, photos: {}, urls: {}, confirmed: false, busy: false };
+		const bc = () => st.preview && st.preview.barcodes.find((b) => b.barcode === st.code);
+		const listOf = (ids, all) => all.filter((x) => ids.includes(x.id)).map((x) => x.label.toLowerCase());
+		const words = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || '');
+		const lastTry = (b) => b.contributions.find((c) => c.status !== 'declined');
+		function choose(code)
+		{
+			st.code = code;
+			const b = bc();
+			st.values = {};
+			if (b) b.missing_fields.forEach((f) => { st.values[f] = b.would_fill[f] || st.preview.prefill[f] || ''; });
+		}
+		// Send needs the front photo and the confirmation, and a new product its name
+		const ready = () => !!(bc() && st.photos.front && st.confirmed && !st.busy && (bc().known || (st.values.product_name || '').trim()));
+		function body()
+		{
+			if (st.error) return `<p>${esc(st.error)}</p><div class="dlg-btns"><button class="btn primary" data-dlg="cancel">Close</button></div>`;
+			if (!st.preview) return `<p class="faint">Asking Open Food Facts…</p><div class="stack"><div class="skeleton"></div></div>`;
+			const p = st.preview;
+			if (!p.barcodes.length)
+				return `<p>${esc(it.name)} has no barcode Open Food Facts could know. Only products with a barcode from the package can be shared.</p>
+					<div class="dlg-btns"><button class="btn primary" data-dlg="cancel">Close</button></div>`;
+			const b = bc();
+			const pick = p.barcodes.length > 1
+				? `<div class="chips" style="justify-content:center;margin-bottom:10px">${p.barcodes.map((x) => `<button type="button" class="chip ${x.barcode === st.code ? 'on' : ''}" data-off-code="${esc(x.barcode)}">${esc(x.barcode)}</button>`).join('')}</div>` : '';
+			if (!b.reachable)
+				return `${pick}<p>Open Food Facts couldn’t be asked about ${esc(b.barcode)}: ${esc(b.error || 'no answer')}. Try again later.</p>
+					<div class="dlg-btns"><button class="btn primary" data-dlg="cancel">Close</button></div>`;
+			if (!b.missing_fields.length && !b.missing_images.length)
+				return `${pick}<p>Open Food Facts already has ${esc(b.barcode)}${b.off.fields.product_name ? ` as ${esc(b.off.fields.product_name)}` : ''}, with its name, brand, quantity and photos. There’s nothing to add.</p>
+					<div class="dlg-btns"><button class="btn primary" data-dlg="cancel">Close</button></div>`;
+			const lacks = words(listOf(b.missing_fields, OFF_FIELDS).concat(listOf(b.missing_images, OFF_PHOTOS).map((x) => x + ' photo')));
+			const last = lastTry(b);
+			const intro = b.known
+				? `Open Food Facts knows ${esc(b.barcode)}${b.off.fields.product_name ? ` as ${esc(b.off.fields.product_name)}` : ''}, but has no ${esc(lacks)}. Basil adds only those: nothing it has is changed.`
+				: `Open Food Facts doesn’t know ${esc(b.barcode)} yet. Sharing adds it for everyone.`;
+			const history = [b.declined ? 'Someone chose Not this one before.' : '',
+				last ? `${last.status === 'failed' ? 'A try failed' : last.status === 'partial' ? 'Some of it was sent' : 'Sent'} ${esc(when(last.created))}${last.created_by_name ? ` by ${esc(last.created_by_name)}` : ''}.` : ''].filter(Boolean).join(' ');
+			const fields = b.missing_fields.map((f) =>
+			{
+				const d = OFF_FIELDS.find((x) => x.id === f);
+				return `<div class="field"><label for="off-${f}">${d.label}</label><input id="off-${f}" data-off-field="${f}" value="${esc(st.values[f] || '')}" maxlength="200" ${d.hint ? `placeholder="${esc(d.hint)}"` : ''} autocomplete="off"></div>`;
+			}).join('');
+			const photos = OFF_PHOTOS.filter((x) => x.required || b.missing_images.includes(x.id)).map((x) => `
+				<button type="button" class="off-photo ${st.photos[x.id] ? 'set' : ''}" data-off-photo="${x.id}" aria-label="${st.photos[x.id] ? 'Retake' : 'Take'} the ${x.label.toLowerCase()} photo">
+					${st.urls[x.id] ? `<img src="${esc(st.urls[x.id])}" alt="">` : icon('camera')}
+					<span>${x.label}${x.required ? ' *' : ''}</span>
+				</button>`).join('');
+			return `${pick}
+				<p>${intro}</p>
+				${history ? `<p class="faint">${history}</p>` : ''}
+				${fields ? `<p class="faint" style="margin-bottom:6px"><b>As printed on the package</b></p><div class="off-fields">${fields}</div>` : ''}
+				<p class="faint" style="margin:10px 0 6px">Photos of the package, taken now${b.missing_images.includes('front') ? '' : '. Open Food Facts keeps its own front photo'}</p>
+				<div class="off-photos">${photos}</div>
+				<label class="switch off-confirm"><span>I took these photos and read these details off the package.<small>They’re shared under Open Food Facts’ open licences. <a href="${OFF_TERMS}" target="_blank" rel="noopener">Terms</a></small></span><input type="checkbox" data-off-confirm ${st.confirmed ? 'checked' : ''}></label>
+				<div class="dlg-btns">
+					<button class="btn" data-off-decline style="white-space:nowrap">Not this one</button><span style="flex:1"></span>
+					<button class="btn" data-dlg="cancel">Cancel</button>
+					<button class="btn primary" data-off-send ${ready() ? '' : 'disabled'}>${st.busy ? '<span class="spinner"></span>' : ''}Send</button>
+				</div>`;
+		}
+		const sent = await B.dialog(`${B.dlgTitle('Share with Open Food Facts')}<div data-off-body>${body()}</div>`, (box, done) =>
+		{
+			const redraw = () => { box.querySelector('[data-off-body]').innerHTML = body(); };
+			get(`/basil/off/products/${it.id}`)
+				.then((p) => { st.preview = p; const first = p.barcodes.find((x) => x.offer) || p.barcodes[0]; if (first) choose(first.barcode); })
+				.catch((e) => { st.error = e.message; })
+				.finally(redraw);
+			box.addEventListener('input', (ev) =>
+			{
+				const f = ev.target.dataset.offField;
+				if (f) st.values[f] = ev.target.value;
+				if (ev.target.matches('[data-off-confirm]')) st.confirmed = ev.target.checked;
+				// Typing only wakes Send, so the field keeps its caret
+				const send = box.querySelector('[data-off-send]');
+				if (send) send.disabled = !ready();
+			});
+			box.addEventListener('click', async (ev) =>
+			{
+				const t = ev.target.closest('[data-off-code],[data-off-photo],[data-off-send],[data-off-decline]');
+				if (!t || st.busy) return;
+				ev.preventDefault();
+				if (t.dataset.offCode) { choose(t.dataset.offCode); redraw(); return; }
+				if (t.dataset.offPhoto)
+				{
+					const file = await B.choosePhoto(true);
+					if (!file) return;
+					const k = t.dataset.offPhoto;
+					if (st.urls[k]) URL.revokeObjectURL(st.urls[k]);
+					st.photos[k] = file;
+					st.urls[k] = URL.createObjectURL(file);
+					redraw();
+					return;
+				}
+				st.busy = true;
+				redraw();
+				try
+				{
+					if (t.hasAttribute('data-off-decline'))
+					{
+						await post(`/basil/off/products/${it.id}/decline`, { barcode: st.code });
+						done('declined');
+						return;
+					}
+					const b = bc();
+					const req = { barcode: st.code, confirmed: true, photos: {} };
+					b.missing_fields.forEach((f) => { if ((st.values[f] || '').trim()) req[f] = st.values[f].trim(); });
+					for (const k of Object.keys(st.photos)) req.photos[k] = await photoData(st.photos[k]);
+					const r = await post(`/basil/off/products/${it.id}`, req);
+					done(r);
+				}
+				catch (e)
+				{
+					st.busy = false;
+					redraw();
+					toast(e.message, { error: true });
+				}
+			});
+		});
+		Object.values(st.urls).forEach((u) => URL.revokeObjectURL(u));
+		if (sent === 'declined')
+		{
+			offDeclined.add(it.id);
+			refreshEdits(it.id);
+			toast(`${it.name} won’t be offered to Open Food Facts again`);
+		}
+		else if (sent && sent.status === 'partial') toast(`Sent, but a photo didn’t go: ${sent.error}. Share again to retry it.`, { error: true });
+		else if (sent) toast(sent.created ? `Added ${it.name} to Open Food Facts. Thank you!` : `Added to ${it.name} on Open Food Facts. Thank you!`);
+	}
+
 	// ---------------------------------------------------------------- To review
 
 	const draftFrom = (it) => ({ id: it.id, name: it.name, brand: it.brand || '', group: it.product_group_id ? String(it.product_group_id) : '',
@@ -447,8 +619,11 @@
 		${S.data.groups.map((g) => `<option value="${g.id}" ${String(g.id) === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}`;
 	const locationOptions = (sel) => S.data.locations.map((l) => `<option value="${l.id}" ${String(l.id) === sel ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
 
-	// A row's last cell: Save, once something in it changed
-	const rowButton = (it) => (edited(it)
+	// A row's last cell: Share with Open Food Facts, and Save once something in it changed
+	const offButton = (it) => (offOn() && hasBarcode(it) && !offDeclined.has(it.id)
+		? `<button type="button" class="icon-btn" data-act="recent-off" data-id="${it.id}" title="Share with Open Food Facts" aria-label="Share ${esc(it.name)} with Open Food Facts">${icon('cloudUpload')}</button>`
+		: '');
+	const rowButton = (it) => offButton(it) + (edited(it)
 		? `<button type="button" class="icon-btn save" data-act="recent-row-ok" data-id="${it.id}" title="Save" aria-label="Save ${esc(it.name)}">${icon('check')}</button>`
 		: '');
 
@@ -476,7 +651,7 @@
 		const all = picked.size === items.length;
 		return `
 			<div class="card recent-table-wrap">
-				<table class="recent-table">
+				<table class="recent-table ${offOn() ? 'off' : ''}">
 					<thead><tr>
 						<th class="pick"><button type="button" class="check ${all ? 'on' : ''}" data-act="recent-pick-all" aria-label="${all ? 'Select none' : 'Select all'}" aria-pressed="${all}">${icon('check')}</button></th>
 						<th class="name">Name</th><th>Brand</th><th>Product group</th><th>Default location</th><th>Added</th><th>By</th><th class="acts"><span class="sr-only">Save</span></th>
@@ -725,7 +900,8 @@
 				ok: 'Dismiss' });
 			if (ok) commit(ids);
 		},
-		'recent-photo': (el) => pickPhoto(el.dataset.id)
+		'recent-photo': (el) => pickPhoto(el.dataset.id),
+		'recent-off': (el) => shareOff(el.dataset.id)
 	});
 
 	Object.assign(B, { loadRecent, loadFeed });

@@ -165,6 +165,52 @@
 		[21, { hours: 28, by: 2, via: 'Basil Bulk · Garage' }],
 		[25, { hours: 75, by: null, via: null }]
 	]);
+	// Open Food Facts, as the server reports it (Basil Server's /basil/off/products/{id}): it knows the cheddar, without a
+	// brand or photos, and nothing else; each send and Not this one is remembered, as basil_off_contributions is
+	const OFF_FIELDS = ['product_name', 'brands', 'quantity'], OFF_PHOTOS = ['front', 'ingredients', 'nutrition'];
+	const offKnown = new Map([['0021000604739', { fields: { product_name: 'Sharp Cheddar', brands: null, quantity: '8 oz' }, images: {} }]]);
+	const offTries = [];
+	function offPreview(id)
+	{
+		const p = products.find((x) => x.id == id);
+		if (!p) throw err(404, `There is no product ${id}`);
+		const prefill = { product_name: p.name, brands: p.brand || null, quantity: null };
+		const barcodes = product_barcodes.filter((b) => b.product_id == id && /^\d{6,14}$/.test(b.barcode)).map((b) =>
+		{
+			const off = offKnown.get(b.barcode) || null;
+			const missing_fields = OFF_FIELDS.filter((f) => !off || !off.fields[f]);
+			const missing_images = OFF_PHOTOS.filter((f) => !off || !off.images[f]);
+			const contributions = offTries.filter((t) => t.barcode === b.barcode).slice().reverse();
+			const declined = contributions.some((t) => t.status === 'declined');
+			const would_fill = {};
+			missing_fields.forEach((f) => { if (prefill[f]) would_fill[f] = prefill[f]; });
+			return { barcode: b.barcode, reachable: true, known: !!off, off, missing_fields, missing_images, would_fill, contributions, declined,
+				offer: !declined && !!(missing_fields.length || missing_images.length) };
+		});
+		return { product_id: p.id, name: p.name, server: 'world.openfoodfacts.net', prefill, barcodes, offer: barcodes.some((b) => b.offer) };
+	}
+	function offSend(id, body)
+	{
+		const b = offPreview(id).barcodes.find((x) => x.barcode === body.barcode);
+		if (!b) throw err(400, `${body.barcode || 'That'} isn't one of this product's barcodes that Open Food Facts could know`);
+		if (body.confirmed !== true) throw err(400, 'Confirm that you took these photos and read these details off the package');
+		if (!body.photos || !body.photos.front) throw err(400, 'A front photo of the package, taken now, is needed');
+		const fields = {};
+		b.missing_fields.forEach((f) => { if (body[f]) fields[f] = body[f]; });
+		const images = Object.keys(body.photos).filter((k) => b.missing_images.includes(k));
+		if (!b.known && !fields.product_name) throw err(400, 'A new product needs its name, as printed on the package');
+		if (!Object.keys(fields).length && !images.length) throw err(409, 'Open Food Facts already has all of that');
+		const off = offKnown.get(b.barcode) || { fields: {}, images: {} };
+		Object.assign(off.fields, fields);
+		images.forEach((k) => { off.images[k] = true; });
+		offKnown.set(b.barcode, off);
+		const skipped = OFF_FIELDS.filter((f) => body[f] && !(f in fields)).concat(Object.keys(body.photos).filter((k) => !images.includes(k)));
+		const t = { id: offTries.length + 1, barcode: b.barcode, status: 'sent', fields, images, server: 'world.openfoodfacts.net', error: null,
+			created: stamp(new Date()), created_by: 1, created_by_name: 'Demo user' };
+		offTries.push(t);
+		return { id: t.id, status: 'sent', barcode: b.barcode, server: t.server, created: !b.known, fields, images, skipped, error: null };
+	}
+
 	function recentProducts()
 	{
 		const rows = [...review.entries()].map(([id, r]) => [products.find((p) => p.id === id), r]).filter(([p]) => p && !+p.no_own_stock)
@@ -219,7 +265,9 @@
 				kpi('thrown_out_value', 'Money thrown out', 'money', Math.round(14 * scale), Math.round(11 * scale), 'down'),
 				kpi('used_in_time', 'Used in time', 'percent', 86, 79, 'up', `${Math.round(18 * scale)} of ${Math.round(21 * scale)} things with a date`),
 				kpi('bought', 'Bought', 'count', Math.round(19 * scale), Math.round(22 * scale)),
-				kpi('used', 'Used', 'count', Math.round(33 * scale), Math.round(30 * scale))
+				kpi('used', 'Used', 'count', Math.round(33 * scale), Math.round(30 * scale)),
+				// Basil Server adds it where it has an Open Food Facts account (#54)
+				kpi('off_shared', 'Shared with Open Food Facts', 'count', Math.round(4 * scale), Math.round(2 * scale), 'up', `${Math.round(9 * scale)} photos · 12 in all`)
 			],
 			charts: [
 				{ key: 'spent', title: 'Spent', type: 'bars', kind: 'money', series: [{ label: 'Spent', values: spent }] },
@@ -753,6 +801,7 @@
 			if (path === '/recipes/fulfillment') return fulfillment();
 			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
 			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/share$/))) return shareState(m[1]);
+			if ((m = path.match(/^\/basil\/off\/products\/(\d+)$/))) return offPreview(m[1]);
 			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
 			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
 			if (path === '/basil/activity') return activityFeed(new URLSearchParams(qs || ''));
@@ -932,6 +981,14 @@
 					return { name: g.name, product_id: p.id, product_name: p.name, created, skipped: false };
 				});
 				return { created_object_id: recipe.id, ingredients: made };
+			}
+			if ((m = path.match(/^\/basil\/off\/products\/(\d+)$/))) return offSend(m[1], body);
+			if ((m = path.match(/^\/basil\/off\/products\/(\d+)\/decline$/)))
+			{
+				const codes = offPreview(m[1]).barcodes.map((b) => b.barcode).filter((c) => !body.barcode || c === body.barcode);
+				codes.forEach((c) => offTries.push({ id: offTries.length + 1, barcode: c, status: 'declined', fields: {}, images: [], server: 'world.openfoodfacts.net',
+					error: null, created: stamp(new Date()), created_by: 1, created_by_name: 'Demo user' }));
+				return { barcodes: codes };
 			}
 			if (path === '/basil/products/recent/reviewed')
 			{
