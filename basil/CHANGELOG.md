@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Attributions credit the sources your server uses.** Settings › About › Attributions now lists, after Basil's own credits, the outside sources whose data Basil keeps: Open Food Facts and the other barcode catalogs that are on, the databases your custom lists look codes up in, Gemini, and school menu services. Only the ones in use are listed. Needs Basil Server with the `attributions` feature.
+
 ## 0.5.136
 
 - **A purchase ticks its shopping list item** ([#40](https://github.com/sabourinj/Basil/issues/40)). Basil Server 0.8.52 lowers or ticks the list item a purchase covers, and undoing the purchase puts it back; the shopping list is read again after a purchase or an undo. On a grocy server the list stays as it was.

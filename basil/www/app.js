@@ -2034,6 +2034,8 @@
 		// public database to fill the entity's other fields (field_lookup)
 		C.fieldScan = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_scan'));
 		C.fieldLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_lookup'));
+		// /api/basil/attributions: the outside sources in use, credited in Settings › About › Attributions
+		C.attributions = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('attributions'));
 		C.fieldLog = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_log'));
 		// People fields: a custom field holding one or more of the household's users
 		C.userFields = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('user_fields'));

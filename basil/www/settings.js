@@ -14,7 +14,9 @@
 		recipes: ['plan'], chores: ['chores'] };
 	const firstFor = (route) => FIRST[route] || ((B.pageOf(route) || {}).entity ? ['entities'] : null);
 	// Settings › About › Attributions
-	// Where Basil came from first; Android's Attributions.kt keeps the same list
+	// Where Basil came from first; Android's Attributions.kt keeps the same list. The outside sources whose data
+	// Basil keeps (Open Food Facts, book and music databases...) come after, from Basil Server, which lists only
+	// the ones in use there
 	const ATTRIBUTIONS = [
 		{ what: 'Basil v1', who: 'Justin Sabourin’s 2010 hobby project, where Basil began', license: '2010' },
 		{ what: 'grocy', who: 'Bernd Bestel. It revitalized Basil as this advanced version', license: 'MIT', href: 'https://grocy.info' },
@@ -689,12 +691,17 @@
 
 	Object.assign(actions, {
 		settings: () => openSettings(),
-		'set-attributions': () => dialog(`
+		'set-attributions': async () =>
+		{
+			const sources = C.attributions ? await get('/basil/attributions').then((r) => r.attributions || []).catch(() => []) : [];
+			const list = ATTRIBUTIONS.concat(sources.map((a) => ({ what: a.what, who: a.who, license: a.license, href: /^https:\/\//.test(a.url || '') ? a.url : '' })));
+			return dialog(`
 			<h3>Attributions</h3>
 			<div class="dlg-list">
-				${ATTRIBUTIONS.map((a) => { const inner = `<span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span><em>${esc(a.license)}</em>`; return a.href ? `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener">${inner}</a>` : `<div class="dlg-item">${inner}</div>`; }).join('')}
+				${list.map((a) => { const inner = `<span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span><em>${esc(a.license)}</em>`; return a.href ? `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener">${inner}</a>` : `<div class="dlg-item">${inner}</div>`; }).join('')}
 			</div>
-			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`),
+			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`);
+		},
 		'connect-phone': () => connectPhone(),
 		'my-keys': () => myKeys(),
 		'act-as': () => actAs(),

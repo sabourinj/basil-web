@@ -756,6 +756,9 @@
 			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
 			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
 			if (path === '/basil/activity') return activityFeed(new URLSearchParams(qs || ''));
+			if (path === '/basil/attributions') return { attributions: [
+				{ id: 'openfoodfacts', what: 'Product data and pictures', who: 'Open Food Facts contributors', license: 'ODbL · photos CC BY-SA', url: 'https://world.openfoodfacts.org' },
+				{ id: 'openlibrary', what: 'Book data and covers', who: 'Open Library, Internet Archive', license: 'Open data', url: 'https://openlibrary.org' }] };
 			if (path === '/basil/dashboard') return dashboardBoard(new URLSearchParams(qs || ''));
 			if (path === '/basil/dashboard/insights') return dashboardInsights(new URLSearchParams(qs || ''));
 			if (path === '/chores') return choresCurrent();
