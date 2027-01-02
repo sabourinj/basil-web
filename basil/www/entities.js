@@ -184,7 +184,9 @@
 		books: (c) => isbnOk(c.replace(/[\s-]/g, '')),
 		vehicles: (c) => /^[A-HJ-NPR-Z0-9]{17}$/.test(c.replace(/[\s-]/g, '').toUpperCase()),
 		music: (c) => /^([0-9]{8}|[0-9]{12,14})$/.test(c.replace(/[\s-]/g, '')) && gtinOk(c.replace(/[\s-]/g, '')),
-		products: (c) => COMPLETE.music(c)
+		products: (c) => COMPLETE.music(c),
+		// A barcode; a typed title waits for the field to be left
+		movies: (c) => COMPLETE.music(c)
 	};
 	const codeComplete = (source, code) => !!(COMPLETE[source] && COMPLETE[source](String(code || '').trim()));
 
@@ -1015,6 +1017,15 @@
 
 	const localNow = () => { const d = new Date(); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
+	// What a lookup's database asks to be shown with its data (TMDB's terms: its logo and notice)
+	function creditLine(a)
+	{
+		const https = (u) => /^https:\/\//i.test(String(u || ''));
+		if (!a || !a.notice) return '';
+		const logo = https(a.logo) ? `<img src="${esc(a.logo)}" alt="${esc(a.name || '')}" height="10">` : esc(a.name || '');
+		return `<small class="faint lookup-credit">${https(a.url) ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${logo}</a>` : logo} ${esc(a.notice)}</small>`;
+	}
+
 	// A field a code is scanned or typed into: a scan button beside it, and a line under it that says
 	// what a lookup found
 	function codeInput(f, v, st, label, attrs)
@@ -1027,7 +1038,8 @@
 		const number = /^number/.test(f.type) ? `type="number" ${f.type === 'number-integral' ? 'step="1" inputmode="numeric"' : 'step="any" inputmode="decimal"'}` : 'maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false"';
 		return `<div class="field"><label>${label}${f.type === 'number-currency' ? ` (${esc(C.currency || 'USD')})` : ''}</label>
 			<div class="code-row"><input ${attrs} ${number} ${lk ? 'enterkeyhint="search"' : ''} value="${esc(v)}">${scan}</div>
-			${hint ? `<small class="${msg && msg.error ? 'bad' : 'faint'}" data-code-msg="${esc(f.name)}">${esc(hint)}</small>` : ''}</div>`;
+			${hint ? `<small class="${msg && msg.error ? 'bad' : 'faint'}" data-code-msg="${esc(f.name)}">${esc(hint)}</small>` : ''}
+			${msg && msg.credit ? creditLine(msg.credit) : ''}</div>`;
 	}
 
 	// A pick-from-a-list field folds to one row saying what's chosen ("Fiction, Signed", or None);
@@ -1205,11 +1217,11 @@
 		draw();
 		if (it && fieldsOf(e).some(logOf)) loadItemLog(e, st).then(() => { if (sheet.isConnected) draw(); }).catch(() => {});
 
-		const setMsg = (name, text, error) =>
+		const setMsg = (name, text, error, credit) =>
 		{
-			st.msg[name] = text ? { text, error: !!error } : null;
+			st.msg[name] = text ? { text, error: !!error, credit: credit || null } : null;
 			const el = sheet.querySelector(`[data-code-msg="${CSS.escape(name)}"]`);
-			if (el && text) { el.textContent = text; el.className = error ? 'bad' : 'faint'; }
+			if (el && text && !credit && !sheet.querySelector('.lookup-credit')) { el.textContent = text; el.className = error ? 'bad' : 'faint'; }
 			else draw();
 		};
 
@@ -1267,7 +1279,7 @@
 			}
 			// The empty fields fill at once
 			const fetching = apply(changes.filter((c) => !c.mine));
-			setMsg(f.name, `Found in ${r.found_in}`);
+			setMsg(f.name, `Found in ${r.found_in}`, false, r.attribution);
 			draw();
 			// What the user filled in is theirs: offer to replace it rather than doing it
 			const theirs = changes.filter((c) => c.mine);

@@ -2438,6 +2438,18 @@ textarea.notes:focus {
 	min-width: 0;
 }
 
+/* A lookup's database credit under the field (TMDB's logo and notice) */
+.lookup-credit {
+	display: block;
+	margin-top: 4px;
+}
+
+.lookup-credit img {
+	height: 10px;
+	vertical-align: middle;
+	margin-right: 4px;
+}
+
 /* A whole number, with − and + at its end */
 .num-row .round {
 	flex: none;

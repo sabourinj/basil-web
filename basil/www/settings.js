@@ -24,6 +24,10 @@
 		{ what: 'Barcode reading', who: 'zxing-wasm', license: 'MIT', href: 'https://github.com/Sec-ant/zxing-wasm' },
 		{ what: 'PLU codes', who: 'International Federation for Produce Standards', license: 'IFPS', href: 'https://www.ifpsglobal.com/' }
 	];
+	// When the server's movies lookup uses TMDB, its terms ask for its logo and this notice in About
+	const TMDB = { what: 'Movie data', who: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', license: 'TMDB',
+		href: 'https://www.themoviedb.org',
+		logo: 'https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg' };
 	const CHORE_VIEWS = { when: 'By due date', person: 'By person', mine: 'Mine' };
 	// Stock's views, the same three each custom list has. On a phone the pages leave their switch
 	// out (it crowded the filter chips) and these rows are where the view is picked
@@ -694,11 +698,14 @@
 		'set-attributions': async () =>
 		{
 			const sources = C.attributions ? await get('/basil/attributions').then((r) => r.attributions || []).catch(() => []) : [];
-			const list = ATTRIBUTIONS.concat(sources.map((a) => ({ what: a.what, who: a.who, license: a.license, href: /^https:\/\//.test(a.url || '') ? a.url : '' })));
+			// TMDB's terms want its logo with the notice: the server lists TMDB while a movies field uses it
+			const list = ATTRIBUTIONS.concat(C.tmdb && !C.attributions ? [TMDB] : [],
+				sources.map((a) => ({ what: a.what, who: a.who, license: a.license, href: /^https:\/\//.test(a.url || '') ? a.url : '',
+					logo: a.id === 'tmdb' ? TMDB.logo : '' })));
 			return dialog(`
 			<h3>Attributions</h3>
 			<div class="dlg-list">
-				${list.map((a) => { const inner = `<span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span><em>${esc(a.license)}</em>`; return a.href ? `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener">${inner}</a>` : `<div class="dlg-item">${inner}</div>`; }).join('')}
+				${list.map((a) => { const inner = `<span><b>${esc(a.what)}</b><small>${esc(a.who)}</small></span>${a.logo ? `<img src="${a.logo}" alt="${esc(a.license)}" height="12">` : `<em>${esc(a.license)}</em>`}`; return a.href ? `<a class="dlg-item" href="${a.href}" target="_blank" rel="noopener">${inner}</a>` : `<div class="dlg-item">${inner}</div>`; }).join('')}
 			</div>
 			<div class="dlg-btns"><button class="btn primary" data-dlg="ok">Done</button></div>`);
 		},
