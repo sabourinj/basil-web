@@ -368,6 +368,14 @@
 	// Answers fetched in the background as Basil opened, for the reads that ask again right after (30 s)
 	const fresh = new Map();
 	let checking = 0, changed = false, freshAfterStart = false, configChanged = false;
+	// Writes sent to the server so far. A write makes every answer read before it old: those kept in fresh go,
+	// and a background read that was asked before a write lands is dropped (sabourinj/Basil#47)
+	let sentWrites = 0;
+	function wrote()
+	{
+		sentWrites++;
+		fresh.clear();
+	}
 	// What Basil opened with that sets what it offers: the server's features, its config and this user's settings.
 	// When the server's answer differs (an update since the last visit), the config is read again, so a feature
 	// the server gained shows without reloading the page
@@ -376,8 +384,11 @@
 	function recheck(path, before)
 	{
 		checking++;
+		const asked = sentWrites;
 		baseApi('GET', path).then((data) =>
 		{
+			// Something was written meanwhile, so this may be from before it: the next read asks again
+			if (sentWrites !== asked) return;
 			const text = JSON.stringify(data);
 			if (data != null) save(path, text);
 			fresh.set(path, { text, at: Date.now() });
@@ -401,8 +412,9 @@
 			if (r !== undefined) return r;
 			throw offlineError('Offline · This needs a connection');
 		}
-		// Opening: what was saved shows at once, and the server's answer follows
-		if (state.fast && keep && mem.has(path))
+		// Opening: what was saved shows at once, and the server's answer follows. Not once something was
+		// written: what was saved is older than that
+		if (state.fast && keep && mem.has(path) && !sentWrites)
 		{
 			recheck(path, mem.get(path).text);
 			return shown(path, saved(path));
@@ -415,8 +427,10 @@
 		}
 		try
 		{
+			const asked = sentWrites;
 			const data = await baseApi('GET', path);
-			if (keep && data != null) save(path, JSON.stringify(data));
+			// Saved only if nothing was written while it was read; it's still the answer to this read
+			if (keep && data != null && sentWrites === asked) save(path, JSON.stringify(data));
 			return shown(path, data);
 		}
 		catch (e)
@@ -474,10 +488,17 @@
 		}
 	}
 
+	// A write that may have reached the server, refused or not: reads from before it are old
+	async function writeNow(method, path, body)
+	{
+		try { return await write(method, path, body); }
+		finally { wrote(); }
+	}
+
 	async function call(method, path, body)
 	{
 		await ensureLoaded();
-		return method === 'GET' ? read(path) : write(method, path, body);
+		return method === 'GET' ? read(path) : writeNow(method, path, body);
 	}
 
 	// Pictures: they need the server
@@ -490,6 +511,7 @@
 			if (reachFailure(e)) goOffline('server');
 			throw e;
 		}
+		finally { if (method !== 'GET') wrote(); }
 	}
 
 	// ---------------------------------------------------------------- sending what was queued
@@ -508,6 +530,7 @@
 				if (reachFailure(e)) throw e;
 				return { ok: false, status: e.status || 0, message: e.message };
 			}
+			finally { if (method !== 'GET') wrote(); }
 		};
 		const verdict = (r, goneIsDone) => (r.ok ? { answer: 'sent', reply: r.reply }
 			: goneIsDone && r.status === 404 ? { answer: 'sent' } : { answer: R.answerFor(r.status), why: r.message });
