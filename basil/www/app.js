@@ -2035,6 +2035,8 @@
 		C.fieldScan = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_scan'));
 		C.fieldLookup = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_lookup'));
 		C.fieldLog = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('field_log'));
+		// The server's movies lookup uses TMDB (its admin saved a key): About credits TMDB, as its terms ask
+		C.tmdb = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('tmdb'));
 		// People fields: a custom field holding one or more of the household's users
 		C.userFields = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('user_fields'));
 		// A meal period can stop being suggested on Plan (meal_suggest); a custom list can turn its labels off (label_switch)
