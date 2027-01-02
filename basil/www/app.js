@@ -204,7 +204,7 @@
 	}).observe(document.documentElement, { childList: true, subtree: true });
 	C.dueSoonDays = parseInt(C.userSettings.stock_due_soon_days || 5, 10);
 	const NEVER = '2999-12-31';
-	const VERSION = '0.8.2';
+	const VERSION = '0.8.3';
 
 	// ---------------------------------------------------------------- this device's settings
 	// Kept in this browser, like the Android app keeps them on the device
@@ -1573,8 +1573,12 @@
 		renderNav();
 	}
 
-	// Three twinkling stars: meal ideas are ready
-	const NEWS = '<span class="sparkles" aria-label="meal ideas ready"><i></i><i></i><i></i></span>';
+	// Three twinkling stars: meal ideas are ready (Plan), or a recipe was imported while you were elsewhere
+	// (Recipes, and More while Recipes is on it)
+	const NEWS_LABEL = { plan: 'meal ideas ready', recipes: 'recipe imported', more: 'news on More' };
+	const newsOn = (id) => id === 'plan' ? !!S.ui.planNews : id === 'recipes' ? !!S.ui.recipeNews
+		: id === 'more' && moreItems().some((n) => n.id !== 'more' && newsOn(n.id));
+	const news = (id) => newsOn(id) ? `<span class="sparkles" aria-label="${NEWS_LABEL[id]}"><i></i><i></i><i></i></span>` : '';
 
 	// ---------------------------------------------------------------- sideways rows with a mouse
 
@@ -1672,14 +1676,14 @@
 		bar.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
 		bar.innerHTML = tabs.map((n) => `
 			<a class="tab ${onTab(n.id) ? 'active' : ''}" href="#/${n.id}">
-				<span class="pill ${n.id === 'plan' && S.ui.planNews ? 'news' : ''}">${navIcon(n.icon, onTab(n.id))}${n.id === 'shop' && badge ? `<span class="badge">${badge}</span>` : ''}${n.id === 'plan' && S.ui.planNews ? NEWS : ''}${n.count && n.count() ? `<span class="badge">${n.count()}</span>` : ''}</span>${esc(n.label)}
+				<span class="pill ${newsOn(n.id) ? 'news' : ''}">${navIcon(n.icon, onTab(n.id))}${n.id === 'shop' && badge ? `<span class="badge">${badge}</span>` : ''}${news(n.id)}${n.count && n.count() ? `<span class="badge">${n.count()}</span>` : ''}</span>${esc(n.label)}
 			</a>`).join('');
 	}
 
 	function sideItem(n)
 	{
 		const on = S.route === n.id, badge = n.id === 'shop' ? shopBadge() : n.count ? n.count() : 0;
-		return `<a class="nav-item ${on ? 'active' : ''}" href="#/${esc(n.id)}">${navIcon(n.icon, on)}<span>${esc(n.label)}</span>${badge ? `<span class="count">${badge}</span>` : ''}${n.id === 'plan' && S.ui.planNews ? NEWS : ''}</a>`;
+		return `<a class="nav-item ${on ? 'active' : ''}" href="#/${esc(n.id)}">${navIcon(n.icon, on)}<span>${esc(n.label)}</span>${badge ? `<span class="count">${badge}</span>` : ''}${news(n.id)}</a>`;
 	}
 
 	// Tap and hold a menu item (the sidebar's, the tab bar's, or one on More) to arrange the menu
