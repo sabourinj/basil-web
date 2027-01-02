@@ -177,22 +177,27 @@
 	// Where it is: the stock's locations, or the product's own when there's none
 	const placeOf = (r) => (r.amount > 0 ? r.locSummary : (loc(r.p.location_id) || {}).name) || '';
 	const brandPlace = (r) => (r.p.brand ? `<b>${esc(r.p.brand)}</b>${placeOf(r) ? ' · ' : ''}` : '') + esc(placeOf(r));
-	// The lifespan track, always drawn so every card keeps its height; empty with no dates
+	// Whether what's in stock has a due date: none for a product that never expires (grocy's
+	// 2999-12-31, no date at all, or the 0 default due days that basil-server books as never)
+	const hasDue = (r) => !!(r.amount > 0 && r.due);
+	// The lifespan track, only when there's a due date; empty until there's a purchase date too.
+	// Without one the card leaves its place out, and the grid's row still keeps them all one height.
 	const track = (r) => {
-		const bar = r.amount > 0 && r.due && r.due.frac != null;
+		if (!hasDue(r)) return '';
+		const bar = r.due.frac != null;
 		return `<div class="track" aria-hidden="true">${bar ? `<div class="fill ${r.due.level}" style="width:${(r.due.frac * 100).toFixed(1)}%"></div>` : ''}</div>`;
 	};
 	const amountOf = (r) => (r.amount > 0 ? esc(amountText(r.amount, r.p.qu_id_stock)) : '');
 	const photo = (r, px) => (r.p.picture_file_name ? `<span data-act="photo" data-path="${esc(productPictureUrl(r.p.picture_file_name, 256))}">${thumb(r.p, px)}</span>` : thumb(r.p, px));
 
-	// Grid: name, brand and place, amount and status each one line, and the lifespan track
+	// Grid: name, brand and place, amount and status each one line, and the lifespan track when it's due
 	function productCard(r)
 	{
 		const p = r.p;
 		const all = statusesOf(r);
 		const cls = r.dnb || r.amount <= 0 ? 'bad' : r.low ? 'warn' : '';
 		return `
-			<div class="card product-card ${cls} ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
+			<div class="card product-card ${cls} ${r.amount > 0 ? '' : 'out'} ${hasDue(r) ? '' : 'no-due'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
 				${photo(r)}
 				<div class="body">
 					${titleLine(r)}
@@ -210,7 +215,7 @@
 		const all = statusesOf(r);
 		const rest = all.slice(1).map((x) => x.text).join(' · ');
 		return `
-			<div class="stock-tile ${r.amount > 0 ? '' : 'out'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
+			<div class="stock-tile ${r.amount > 0 ? '' : 'out'} ${hasDue(r) ? '' : 'no-due'}" data-act="product" data-id="${p.id}" role="button" tabindex="0">
 				<div class="cover">${thumb(p, 320, 'tile')}
 					${all.length ? `<span class="tag solid ${all[0].tone}">${esc(all[0].text)}</span>` : ''}
 					${r.amount > 0 ? `<span class="qty">${amountOf(r)}</span>` : ''}
@@ -978,7 +983,10 @@
 			}
 			else
 			{
-				const code = box.querySelector('[data-code]').value.trim();
+				const typed = box.querySelector('[data-code]').value.trim();
+				// A GS1 QR or Data Matrix code is saved as the GTIN inside (gs1.js), which every scan of it finds
+				const gs1 = window.BasilGs1 ? window.BasilGs1.parse(typed) : null;
+				const code = gs1 ? gs1.gtin : typed;
 				const amount = parseFloat(box.querySelector('[data-amount]').value);
 				const body = { product_id: parseInt(p.id, 10), barcode: code, amount: amount > 0 ? amount : null,
 					qu_id: parseInt(box.querySelector('[data-unit]').value, 10) || null, note: box.querySelector('[data-note]').value.trim() };

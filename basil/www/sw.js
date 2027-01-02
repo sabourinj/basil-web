@@ -20,7 +20,7 @@ const SCOPE = new URL(self.registration ? self.registration.scope : './', self.l
 
 const SHELL = [
 	'./', 'config.js', 'manifest.webmanifest', 'basil.css',
-	'offline-rules.js', 'app.js', 'offline.js', 'camera.js', 'lookup.js', 'stock.js', 'audit.js', 'shop.js', 'scan.js', 'produce.js',
+	'offline-rules.js', 'app.js', 'offline.js', 'gs1.js', 'camera.js', 'lookup.js', 'stock.js', 'audit.js', 'shop.js', 'scan.js', 'produce.js',
 	'plan.js', 'ai.js', 'ideas.js', 'recipes.js', 'cook.js', 'chores.js', 'entities.js', 'dashboard.js', 'activity.js', 'settings.js',
 	'assets/basil-logo.png', 'assets/fonts/PlusJakartaSans.ttf', 'assets/fonts/JetBrainsMono.ttf',
 	'assets/icons/favicon-32.png', 'assets/icons/favicon-64.png', 'assets/icons/apple-touch-icon.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
