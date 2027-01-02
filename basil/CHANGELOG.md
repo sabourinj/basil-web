@@ -4,6 +4,7 @@
 
 - **Shop's heading switches lists** ([#88](https://github.com/sabourinj/Basil/issues/88)). The heading is still the list's own name; with more than one list it now has a small arrow, and tapping it opens your lists to switch to. The separate list picker on the right is gone. With one list, the heading is plain text.
 - **Importing a recipe says you can leave while Gemini reads it** ([#84](https://github.com/sabourinj/Basil/issues/84)), as meal ideas do: "This takes a while. You can look around Basil meanwhile; Recipes sparkles when it's ready." If you went elsewhere, Recipes (and More, when Recipes is on it) sparkles, the toast has Open, and the recipe opens when you come to Recipes. When it finishes it no longer closes whatever sheet you had open then (an Edit product in progress lost its changes); it closes only its own.
+- **One pantry staples list for the household** ([#85](https://github.com/sabourinj/Basil/issues/85)). With Basil Server, meal ideas and recipe import use the same list, kept on the server for every app, and both show it: "Pantry staples" under Add recipe's import and in the meal ideas sheet, as chips to tick from common pantry items, plus your own. It's what Gemini assumes is at hand, and what an imported recipe leaves out. Changing it needs Edit on Recipes. The list this browser kept for meal ideas is copied to the server once, if nobody has set the household's yet. On grocy nothing changes.
 
 ## 0.8.3
 
