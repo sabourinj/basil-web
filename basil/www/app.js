@@ -362,7 +362,14 @@
 	// keeps only a hash of it)
 	const offlineSeed = () => [API, STANDALONE ? C.apiKey || '' : '', SESSION, ACT_AS].join('|');
 	const get = (p) => api('GET', p);
-	const post = (p, b) => api('POST', p, b || {});
+	// Basil Server settles a product's shopping list item when it's bought, and puts it back when that's undone
+	// (purchase_settles_list, sabourinj/Basil#40): the list is read again after either. Grocy leaves the list be.
+	const SETTLES_LIST = /^\/stock\/(products\/(by-barcode\/)?[^/]+\/add|transactions\/[^/]+\/undo|bookings\/[^/]+\/undo)$/;
+	const post = (p, b) => api('POST', p, b || {}).then((res) =>
+	{
+		if (C.purchaseSettlesList && SETTLES_LIST.test(p) && flag('SHOPPINGLIST')) loadShop().then(() => renderNav()).catch(() => {});
+		return res;
+	});
 	const put = (p, b) => api('PUT', p, b || {});
 	const del = (p) => api('DELETE', p);
 
@@ -2063,6 +2070,9 @@
 		C.activityFilters = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity_filters'));
 		// ...as a custom list's: several at once, None, When and search (Basil Server 0.8.51)
 		C.activityFilters2 = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('activity_filters_2'));
+		// A purchase lowers or ticks its shopping list item on Basil Server, and undoing it puts the item back:
+		// the list is only read again. On grocy nothing touches the list.
+		C.purchaseSettlesList = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('purchase_settles_list'));
 		// This user's level for each module and custom entity (null: everything allowed, as on grocy)
 		C.accessMine = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('access_mine'));
 		C.modules = C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('module_access')
