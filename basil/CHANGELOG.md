@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3
 
 - **A recipe's Request it is now just Request**, as on Android and iOS.
 - **The recipe share window has no Send… button.** Copy link is there, and the link is copied when the window opens.
