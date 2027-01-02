@@ -636,7 +636,8 @@
 	// saved meal idea is), and the server matches each ingredient to a product, a brand's through its generic product.
 	// With text-only ingredients it makes no product: what matches none is kept as text ("create_products": false);
 	// without them (an older server) it makes one for what's missing. Gemini also says where a photo of the finished
-	// dish is in what's attached, and that part of the user's own picture becomes the recipe's.
+	// dish is in what's attached, and that part of the user's own picture becomes the recipe's; from a PDF, Basil
+	// Server takes the photo embedded in that page.
 	// Android's and iOS's RecipeImport ask Gemini the same, word for word: change all three together.
 	const canImport = () => C.recipeSteps && B.aiReady();
 	const IMPORT_ACCEPT = 'image/*,application/pdf,text/plain,text/markdown,text/html,.txt,.md,.html,.htm';
@@ -799,6 +800,19 @@
 		return out;
 	}
 
+	const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+
+	// A PDF page's dish photo as the recipe's picture: Basil Server takes the largest photo embedded in that page
+	// (page from 0), and answers 404 when it has none
+	async function pdfPicture(id, file, page)
+	{
+		const res = await raw('POST', `/basil/recipes/${id}/picture-from-pdf?page=${page}`, file, 'application/pdf');
+		const name = res && res.picture_file_name;
+		if (!name) return;
+		const r = recipeOf(id);
+		if (r) { r.picture_file_name = name; delete r._emoji; }
+	}
+
 	// A file as Gemini takes it: a picture shrunk to a readable JPEG, a PDF as it is, a text file as text
 	async function importPart(file)
 	{
@@ -808,7 +822,7 @@
 			const blob = await B.shrinkImage(file, 2000, 0.85);
 			return { mimeType: 'image/jpeg', data: await blobBase64(blob), size: blob.size };
 		}
-		if (type === 'application/pdf' || /\.pdf$/i.test(file.name)) return { mimeType: 'application/pdf', data: await blobBase64(file), size: file.size };
+		if (isPdf(file)) return { mimeType: 'application/pdf', data: await blobBase64(file), size: file.size };
 		if (/^text\//.test(type) || /\.(txt|md|html?)$/i.test(file.name))
 		{
 			const words = await file.text();
@@ -849,12 +863,18 @@
 			const res = await post('/basil/recipes', body);
 			const id = res.created_object_id;
 			const made = res.ingredients || [];
-			// The dish's photo, cut from the user's own picture (a PDF or text file has none to cut)
+			// The dish's photo, cut from the user's own picture (a text file has none)
 			const photo = importPhoto(answer);
 			const file = photo && files[photo.page];
 			if (file && (file.type || '').startsWith('image/'))
 			{
 				try { await savePicture(id, await cropPhoto(file, photo.box)); }
+				catch (e) { /* the recipe is saved; it just has no picture */ }
+			}
+			// From a PDF, Basil Server takes the photo embedded in that page
+			else if (file && isPdf(file) && C.recipePdfPicture)
+			{
+				try { await pdfPicture(id, file, photo.page); }
 				catch (e) { /* the recipe is saved; it just has no picture */ }
 			}
 			await Promise.all([loadRecipes(), made.some((g) => g.created) ? B.loadStock().catch(() => {}) : null]);

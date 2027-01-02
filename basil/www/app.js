@@ -330,9 +330,10 @@
 	}
 
 	// Bytes rather than JSON (picture uploads)
-	async function serverRaw(method, path, body)
+	// [type]: the body's Content-Type (a PDF), octet-stream unless given. A JSON answer is returned, else null
+	async function serverRaw(method, path, body, type)
 	{
-		const headers = { 'Content-Type': 'application/octet-stream' };
+		const headers = { 'Content-Type': type || 'application/octet-stream' };
 		Object.assign(headers, authHeaders());
 		const res = await reach(API + path, { method, credentials: STANDALONE ? 'omit' : 'same-origin', headers, body });
 		if (!res.ok)
@@ -342,7 +343,8 @@
 			try { msg = bodyMessage(await res.json()) || msg; } catch (e) { /* not JSON */ }
 			throw httpError(res.status, msg);
 		}
-		return null;
+		if (!/json/.test(res.headers.get('content-type') || '')) return null;
+		try { return await res.json(); } catch (e) { return null; }
 	}
 
 	function httpError(status, message)
@@ -357,7 +359,7 @@
 	const baseApi = window.BasilMockApi || serverApi;
 	const api = (method, path, body) => (B.offline ? B.offline.call(method, path, body) : baseApi(method, path, body));
 	const baseRaw = window.BasilMockApi ? (m, p, b) => window.BasilMockApi(m, p, b, true) : serverRaw;
-	const raw = (method, path, body) => (B.offline ? B.offline.callRaw(method, path, body, baseRaw) : baseRaw(method, path, body));
+	const raw = (method, path, body, type) => (B.offline ? B.offline.callRaw(method, path, body, (m, p, b) => baseRaw(m, p, b, type)) : baseRaw(method, path, body, type));
 	// Whose saved data and queue this is: the server, the key or session, and who an admin acts as (offline.js
 	// keeps only a hash of it)
 	const offlineSeed = () => [API, STANDALONE ? C.apiKey || '' : '', SESSION, ACT_AS].join('|');
@@ -2090,6 +2092,8 @@
 		// A recipe's text-only ingredients, linked to no product (/basil/recipes/{id}/text-ingredients), and an
 		// import that makes no products ("create_products": false)
 		C.recipeTextIngredients = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_text_ingredients'));
+		// An imported PDF's dish photo as the recipe's picture: the server takes it from the page (/basil/recipes/{id}/picture-from-pdf)
+		C.recipePdfPicture = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_pdf_picture'));
 		// Share with Open Food Facts from Activity's To review: the server has an OFF account (/basil/off/products/{id})
 		C.offContribute = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('off_contribute'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)
