@@ -1137,7 +1137,8 @@
 	// A barcode no lookup knew: the user names the product and says where it goes. Saved, the scan it came
 	// from carries on, as a looked-up product's does (a purchase adds the stock). As Basil for Android and iOS.
 	// Without a barcode (New product, on Scan and Stock: a roast for the freezer, meat from the butcher) it can
-	// add the stock itself and print its label, whose code is what's scanned later. [opts.name] fills the name.
+	// add the stock itself and print its label, whose code is what's scanned later. [opts.name] fills the name;
+	// [opts.photo] (Identify with Gemini's) is its picture, which Gemini then identifies it from.
 	let camForSheet = false;
 	function openNewProduct(code, scanMode, opts)
 	{
@@ -1162,7 +1163,7 @@
 			<small class="amber-text np-taken" id="np-taken" hidden></small>
 			<form id="np-form">
 				${C.productBrand ? `<div class="field"><label for="np-brand">Brand</label><input id="np-brand" data-f="brand" maxlength="80" autocomplete="off" list="np-brands">${B.brandList('np-brands')}</div>` : ''}
-				${aiReady() && B.ai ? `<button type="button" class="btn ghost block" data-act="np-ai">${icon('sparkle')}Fill in with Gemini</button>` : ''}
+				${aiReady() && B.ai ? `<button type="button" class="btn ghost block" data-act="np-ai">${icon('sparkle')}Identify with Gemini</button>` : ''}
 				${foldPick('product_group_id', 'Product group', grpName(''), `${S.data.groups.map((g) => `<button type="button" class="chip" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip on" data-v="">Ungrouped</button>`)}
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
 				${foldPick('qu_id', 'Stock unit', unitName(st.qu_id), S.data.qus.map((q) => `<button type="button" class="chip ${String(q.id) === st.qu_id ? 'on' : ''}" data-v="${q.id}">${esc(q.name)}</button>`).join(''))}
@@ -1287,7 +1288,53 @@
 		}
 		// Scans wait while it's open
 		if (liveCam && !camForSheet) { camForSheet = true; liveCam.pause(true); }
-		setTimeout(() => $('#np-name', sheet).focus(), 50);
+		if (opts.photo)
+		{
+			npPicture(sheet, opts.photo);
+			npIdentify($('[data-act="np-ai"]', sheet), sheet);
+		}
+		else setTimeout(() => $('#np-name', sheet).focus(), 50);
+	}
+
+	// Create product's first question, with Gemini on, as Add recipe asks: Identify with Gemini, from a photo
+	// taken or chosen (it becomes the product's picture), or Enter manually. Resolves { photo }, 'manual' or null.
+	async function chooseNewProduct(code)
+	{
+		let photo = null;
+		const r = await dialog(`
+			<h3>Create product</h3>
+			<div class="import-hero">${icon('sparkle')}</div>
+			<p class="faint import-say">Take a picture of it and Gemini fills in its name, brand, group, location and unit. The picture becomes its photo.${code ? `<br><small>Barcode ${esc(code)}</small>` : ''}</p>
+			<div class="import-btns">
+				<button class="btn primary" data-photo="camera">${icon('camera')}Identify with Gemini</button>
+				<button class="btn" data-photo="file">${icon('image')}Choose a picture</button>
+			</div>
+			<input type="file" accept="image/*" capture="environment" hidden data-pick="camera">
+			<input type="file" accept="image/*" hidden data-pick="file">
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn" data-dlg="manual">Enter manually</button></div>`, (box, done) =>
+		{
+			box.querySelectorAll('[data-photo]').forEach((b) => b.addEventListener('click', () => box.querySelector(`[data-pick="${b.dataset.photo}"]`).click()));
+			box.querySelectorAll('[data-pick]').forEach((f) => f.addEventListener('change', () =>
+			{
+				if (!f.files.length) return;
+				photo = f.files[0];
+				done('photo');
+			}));
+		});
+		return r === 'photo' ? { photo } : r;
+	}
+
+	// Create product (a scan's unknown barcode) and New product: with Gemini on, asked first how it's filled in
+	async function startNewProduct(code, scanMode, opts)
+	{
+		opts = opts || {};
+		if (aiReady() && B.ai && !opts.name)
+		{
+			const how = await chooseNewProduct(code);
+			if (!how) return;
+			if (how.photo) opts = Object.assign({}, opts, { photo: how.photo });
+		}
+		openNewProduct(code, scanMode, opts);
 	}
 	B.on('sheet-close', () =>
 	{
@@ -1303,35 +1350,108 @@
 		if (!st) return;
 		const file = await B.photoMenu({ title: ($('#np-name', sheet).value || '').trim() || 'New product' });
 		if (!file || file === 'remove') return;
-		st.picture = file;
+		npPicture(sheet, file);
+	}
+
+	function npPicture(sheet, file)
+	{
+		sheet._np.picture = file;
 		const slot = $('[data-act="np-photo"]', sheet);
 		if (slot) slot.innerHTML = `<img alt="" src="${URL.createObjectURL(file)}">`;
 	}
 
-	// Gemini's group, location and shelf life for the name typed, shown before saving
-	async function npGemini(el)
+	// Identify with Gemini: a photo of the product (its picture, or one taken now, which becomes its picture) that
+	// Gemini reads its name, brand, group, location and unit from. Android's ProductIdentify asks Gemini the same,
+	// word for word: change both together.
+	const IDENTIFY_MAX_EDGE = 1600;
+	function identifyPrompt(groups, locations, units)
 	{
-		const sheet = $('.sheet.open');
+		const listed = (names) => names.join(', ') || '(none)';
+		return [
+			'You are identifying a grocery or household product for Basil, a household\'s kitchen app, from the attached photo of it: its package, its label, or the item itself.',
+			'If the photo doesn\'t show a product you can identify, answer with "found": false and, in "problem", one short sentence saying what you see instead. Otherwise "found" is true and "problem" is "".',
+			'',
+			'"name": what the household would call it on a shopping list: the product itself, with its variety or flavor, in title case. Leave out the brand, the size or weight, and marketing words: "Oat Milk", "Sharp Cheddar Cheese", "Honey Nut Cereal", "Bananas".',
+			'"brand": the brand printed on it, as printed, in title case if it is printed in capitals. "" when it has none or it can\'t be read.',
+			`"group": the product group it belongs in, exactly as written in this list, or "" when none fits: [${listed(groups)}].`,
+			`"location": where the household would keep it, exactly as written in this list, or "" when none fits: [${listed(locations)}].`,
+			`"unit": the unit its stock is counted in, exactly as written in this list: [${listed(units)}]. A packaged product is counted in pieces (a piece, an item, a pack or the like); a weight is only for loose food sold by weight. "" when none fits.`,
+			'',
+			'Answer only with JSON in exactly this shape:',
+			'{"found": true, "problem": "", "name": "Oat Milk", "brand": "Oatly", "group": "Dairy", "location": "Fridge", "unit": "Piece"}'
+		].join('\n');
+	}
+	const IDENTIFY_KEYS = ['found', 'problem', 'name', 'brand', 'group', 'location', 'unit'];
+	const IDENTIFY_SCHEMA = {
+		type: 'OBJECT', required: IDENTIFY_KEYS, propertyOrdering: IDENTIFY_KEYS,
+		properties: Object.fromEntries(IDENTIFY_KEYS.map((k) => [k, { type: k === 'found' ? 'BOOLEAN' : 'STRING' }]))
+	};
+	// A name still in capitals, as a package prints it, in title case
+	const titleCase = (t) => (t && t === t.toUpperCase() && /\p{L}/u.test(t) ? t.toLowerCase().replace(/(^|[\s(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t);
+	const blobBase64 = (blob) => new Promise((resolve, reject) =>
+	{
+		const fr = new FileReader();
+		fr.onload = () => resolve(String(fr.result).replace(/^data:[^,]*,/, ''));
+		fr.onerror = () => reject(new Error('The picture couldn’t be read.'));
+		fr.readAsDataURL(blob);
+	});
+
+	// [sheet] is the one just opened, not yet .open
+	async function npIdentify(el, sheet)
+	{
+		sheet = sheet || $('.sheet.open');
 		const st = sheet && sheet._np;
-		if (!st) return;
-		const name = ($('#np-name', sheet).value || '').trim();
-		if (!name) { toast('Type its name first', { error: true }); return $('#np-name', sheet).focus(); }
+		if (!st || !el) return;
+		if (!st.picture)
+		{
+			const file = await B.photoMenu({ title: ($('#np-name', sheet).value || '').trim() || 'New product' });
+			if (!file || file === 'remove' || !sheet.isConnected) return;
+			npPicture(sheet, file);
+		}
 		const label = el.innerHTML;
 		el.disabled = true;
-		el.innerHTML = '<span class="spinner"></span>Asking Gemini…';
+		el.innerHTML = '<span class="spinner"></span>Gemini is identifying it…';
 		try
 		{
-			const s = await B.ai.suggest(name);
+			const blob = await B.shrinkImage(st.picture, IDENTIFY_MAX_EDGE, 0.85);
+			const j = await B.ai.json(identifyPrompt(S.data.groups.map((g) => g.name), S.data.locations.map((l) => l.name), S.data.qus.map((q) => q.name)),
+				0, IDENTIFY_SCHEMA, [{ mimeType: 'image/jpeg', data: await blobBase64(blob) }]);
 			if (!sheet.isConnected) return;
-			if (s.product_group_id) { st.touched.product_group_id = true; sheet._show('product_group_id', s.product_group_id); }
-			if (s.location_id) { st.touched.location_id = true; sheet._show('location_id', s.location_id); }
-			delete s.product_group_id;
-			delete s.location_id;
-			st.shelf = s;
-			if (s.default_best_before_days > 0) $('#np-days', sheet).value = s.default_best_before_days;
+			const name = titleCase(String(j.name || '').trim()).slice(0, 120);
+			if (j.found === false || !name)
+			{
+				const problem = String(j.problem || '').trim().replace(/\.$/, '');
+				throw new Error(problem ? `Gemini couldn't tell what it is: ${problem}.` : "Gemini couldn't tell what it is.");
+			}
+			const pick = (list, said) => list.find((x) => x.name.trim().toLowerCase() === String(said || '').trim().toLowerCase());
+			const g = pick(S.data.groups, j.group), l = pick(S.data.locations, j.location), q = pick(S.data.qus, j.unit);
+			// Its own picks win over the ones the name suggests
+			if (g) st.touched.product_group_id = true;
+			if (q) st.touched.qu_id = true;
+			const nameIn = $('#np-name', sheet);
+			nameIn.value = name;
+			nameIn.dispatchEvent(new Event('input', { bubbles: true }));
+			const brandIn = $('#np-brand', sheet);
+			if (brandIn && j.brand) { brandIn.value = titleCase(String(j.brand).trim()).slice(0, 80); brandIn.dispatchEvent(new Event('input', { bubbles: true })); }
+			if (g) sheet._show('product_group_id', g.id);
+			if (l) { st.touched.location_id = true; sheet._show('location_id', l.id); }
+			if (q) sheet._show('qu_id', q.id);
+			// And how long it lasts, as for any new product's name
+			el.innerHTML = '<span class="spinner"></span>Estimating shelf life…';
+			const shelf = await B.ai.suggest(name).catch(() => ({}));
+			if (!sheet.isConnected) return;
+			delete shelf.product_group_id;
+			delete shelf.location_id;
+			st.shelf = shelf;
+			const days = $('#np-days', sheet);
+			if (shelf.default_best_before_days > 0 && !days.value) days.value = shelf.default_best_before_days;
 		}
-		catch (e) { toast('Gemini: ' + e.message, { error: true }); }
-		finally { el.disabled = false; el.innerHTML = label; }
+		catch (e) { toast((/^Gemini/.test(e.message) ? '' : 'Gemini: ') + e.message, { error: true }); }
+		finally
+		{
+			el.disabled = false;
+			el.innerHTML = label;
+		}
 	}
 
 	async function saveNewProduct()
@@ -1522,11 +1642,11 @@
 			i.focus();
 		},
 		'lo-add': () => addLeftover(),
-		'r-create': () => { const r = S.ui.result; if (r && r.unknown) openNewProduct(r.code, r.mode); },
+		'r-create': () => { const r = S.ui.result; if (r && r.unknown) startNewProduct(r.code, r.mode); },
 		// No barcode: on Scan's and Stock's headers, and Stock's "no matching items" with the search as its name
-		'new-product': (el) => openNewProduct('', null, { name: el.dataset.name || '' }),
+		'new-product': (el) => startNewProduct('', null, { name: el.dataset.name || '' }),
 		'np-photo': () => npPhoto(),
-		'np-ai': (el) => npGemini(el),
+		'np-ai': (el) => npIdentify(el),
 		// Enter in the name too: the form's implicit submit clicks this button
 		'np-save': () => saveNewProduct(),
 		produce: () => B.openProduce({ mode: S.ui.transfer ? 'transfer' : mode().id })
