@@ -712,7 +712,7 @@
 		// A redraw while typing (Sync finishing) keeps the search box focused where it was
 		const typing = document.activeElement && document.activeElement.id === 'entity-q' ? document.activeElement.selectionStart : null;
 		v.innerHTML = `
-			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="History" aria-label="History">${icon('history')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e))}
+			${topbar(e.caption || e.name, (fields.some(logOf) ? `<button class="icon-btn" data-act="log-report" data-entity="${e.id}" title="History" aria-label="History">${icon('history')}</button>` : '') + (links() ? `<a class="icon-btn" href="${U('/userobjects/' + encodeURIComponent(e.name))}" title="${esc(e.caption || e.name)} in Grocy">${icon('external')}</a>` : ''), entityIcon(e), `<button type="button" class="icon-btn" data-act="entity-edit" data-id="${e.id}" title="Edit fields" aria-label="Edit fields">${icon('pencil')}</button>`)}
 			${e.description ? `<p class="muted" style="margin:-6px 0 12px">${esc(e.description)}</p>` : ''}
 			${fields.length ? `<label class="search" style="margin-bottom:10px">${icon('search')}<input id="entity-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search ${esc((e.caption || e.name).toLowerCase())}" value="${esc(S.ui.entityQ || '')}"><span class="hint" id="entity-count"></span><button type="button" class="icon-btn q-clear" data-act="q-clear" title="Clear" aria-label="Clear" ${S.ui.entityQ ? '' : 'hidden'}>${icon('x')}</button></label>` : ''}
 			<div class="entity-bar">
@@ -917,7 +917,7 @@
 		return v.from && v.to ? `${day(v.from)} – ${day(v.to)}` : v.from ? `From ${day(v.from)}` : `Until ${day(v.to)}`;
 	}
 
-	// Fields, then a chip for each field that filters, and Clear when any is on
+	// A chip for each field that filters, and Clear when any is on (Edit fields is the pencil by the name)
 	function barChips(e)
 	{
 		const set = filtersOf(e);
@@ -929,7 +929,7 @@
 			return `<button type="button" class="chip${on ? ' on' : ''}" data-act="entity-filter" data-entity="${e.id}" data-field="${esc(f.name)}" aria-pressed="${on}" aria-haspopup="dialog">${esc(on ? `${name}: ${filterText(f, v)}` : name)}${icon('chevD')}</button>`;
 		});
 		const clear = activeFilters(e).length ? `<button type="button" class="chip" data-act="entity-filters-clear" data-entity="${e.id}" title="Clear filters">${icon('x')}Clear</button>` : '';
-		return `<button class="chip" data-act="entity-edit" data-id="${e.id}">${icon('pencil')}Fields</button>${chips.join('')}${clear}`;
+		return chips.join('') + clear;
 	}
 	function filtersChanged(e)
 	{

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Edit fields is a pencil by a custom list's name** ([#44](https://github.com/sabourinj/Basil/issues/44)), instead of the Fields chip at the start of the filters. It opens the same editor, and shows for whoever can manage the list, as before.
+
 ## 0.6.0
 
 - **Movies lookup** ([#38](https://github.com/sabourinj/Basil/issues/38)). A custom field can look a movie up by its disc's barcode or a typed title, through Basil Server. When TMDB filled a field, its logo and notice show under it, as TMDB's terms ask.
