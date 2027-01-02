@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **No empty bar on stock cards without a due date** ([#50](https://github.com/sabourinj/Basil/issues/50)). Stock's Grid cards and Tiles draw the time-remaining bar only for a product that has a due date. One that never expires (no date, or grocy's 2999-12-31) leaves the bar and its space out; next to a card with a bar it still matches that card's height.
+
 ## 0.6.0
 
 - **Movies lookup** ([#38](https://github.com/sabourinj/Basil/issues/38)). A custom field can look a movie up by its disc's barcode or a typed title, through Basil Server. When TMDB filled a field, its logo and notice show under it, as TMDB's terms ask.
