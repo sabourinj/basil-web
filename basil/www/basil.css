@@ -5981,6 +5981,13 @@ html.cooking body {
 	height: 20px;
 }
 
+/* On a phone the chips need the room: Stock's and a custom list's view is picked in Settings instead */
+@media (max-width: 699px) {
+	.entity-bar .seg.views {
+		display: none;
+	}
+}
+
 /* List: one compact row per item */
 .entity-rows {
 	padding: 4px;

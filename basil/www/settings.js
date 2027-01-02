@@ -23,7 +23,8 @@
 		{ what: 'PLU codes', who: 'International Federation for Produce Standards', license: 'IFPS', href: 'https://www.ifpsglobal.com/' }
 	];
 	const CHORE_VIEWS = { when: 'By when', person: 'By person' };
-	// Stock's views, as each custom list has them
+	// Stock's views, the same three each custom list has. On a phone the pages leave their switch
+	// out (it crowded the filter chips) and these rows are where the view is picked
 	const STOCK_VIEWS = { list: 'List', grid: 'Grid', tiles: 'Tiles' };
 	const STOCK_VIEW_ICONS = { list: 'viewList', grid: 'viewGrid', tiles: 'image' };
 
@@ -109,8 +110,14 @@
 		// Only the lists this user can set up, and Add for an admin (any user on grocy)
 		const ents = (S.data.entities || []).filter((e) => can(`entity:${e.id}`, 'manage'));
 		const addEntity = !C.modules || C.isAdmin;
-		out.entities = ents.length || addEntity ? `
+		// Opened from a custom list: its view first, for anyone who can see the list
+		const here = /^entity\/\d+$/.test(S.route || '') ? (S.data.entities || []).find((e) => String(e.id) === S.route.split('/')[1]) : null;
+		const hereView = here && STOCK_VIEWS[(prefs.entityViews || {})[here.id]] ? prefs.entityViews[here.id] : 'grid';
+		out.entities = ents.length || addEntity || here ? `
 			<div class="section-label">Custom entities</div>
+			${here ? `<div class="set-sub">${esc(here.caption || here.name)}</div>
+			${row({ act: 'set-entity-view', id: here.id, icon: STOCK_VIEW_ICONS[hereView], label: 'View', value: STOCK_VIEWS[hereView], sub: 'List rows, Grid cards, or Tiles with the picture first' })}
+			${ents.length || addEntity ? '<div class="set-sub">Set up</div>' : ''}` : ''}
 			${ents.map((e) => row({ act: 'entity-edit', id: e.id, icon: 'note', label: e.caption || e.name, sub: 'Change its name and fields' })).join('')}
 			${addEntity ? row({ act: 'entity-edit', id: '', icon: 'plus', label: 'Add custom entity', sub: 'A list of your own, like warranties or books, with the fields you choose' }) : ''}` : '';
 		const secs = S.data.sections.filter((s) => s.id != -1);
@@ -719,6 +726,13 @@
 			const now = STOCK_VIEWS[prefs.stockView] ? prefs.stockView : 'grid';
 			const v = await pickDialog({ title: 'View', items: Object.entries(STOCK_VIEWS).map(([k, l]) => ({ value: k, label: l, right: k === now ? '✓' : '' })) });
 			if (v) { setPref('stockView', v); draw(); renderView(); }
+		},
+		'set-entity-view': async (el) =>
+		{
+			const id = el.dataset.id;
+			const now = STOCK_VIEWS[(prefs.entityViews || {})[id]] ? prefs.entityViews[id] : 'grid';
+			const v = await pickDialog({ title: 'View', items: Object.entries(STOCK_VIEWS).map(([k, l]) => ({ value: k, label: l, right: k === now ? '✓' : '' })) });
+			if (v) { setPref('entityViews', Object.assign({}, prefs.entityViews, { [id]: v })); draw(); renderView(); }
 		},
 		'set-due-soon': async () =>
 		{
