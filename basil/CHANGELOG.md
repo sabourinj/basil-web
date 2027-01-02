@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Parent product is now Generic product** ([#52](https://github.com/sabourinj/Basil/issues/52)), and Edit product shows it right under Product group instead of inside More settings: both say what kind of thing a product is.
+
 ## 0.5.136
 
 - **A purchase ticks its shopping list item** ([#40](https://github.com/sabourinj/Basil/issues/40)). Basil Server 0.8.52 lowers or ticks the list item a purchase covers, and undoing the purchase puts it back; the shopping list is read again after a purchase or an undo. On a grocy server the list stays as it was.

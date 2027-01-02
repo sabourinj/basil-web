@@ -945,7 +945,7 @@
 		}
 		catch (e)
 		{
-			if (e.status === 405) return fail('Move not allowed (Parent Product). Check settings.', code);
+			if (e.status === 405) return fail('Move not allowed (Generic product). Check settings.', code);
 			if (cantReach(e)) return fail(reachText(e), code, { server: true });
 			fail(e.status === 400 ? `The server refused the move: ${e.message}` : `Move failed: ${e.status ? 'HTTP ' + e.status : e.message}`, code, { server: isServerError(e) });
 		}
