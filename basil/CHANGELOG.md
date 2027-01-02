@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.136
+
+- **A purchase ticks its shopping list item** ([#40](https://github.com/sabourinj/Basil/issues/40)). Basil Server 0.8.52 lowers or ticks the list item a purchase covers, and undoing the purchase puts it back; the shopping list is read again after a purchase or an undo. On a grocy server the list stays as it was.
+- **Recipes can be shared as a link** ([#36](https://github.com/sabourinj/Basil/issues/36)). Share on a recipe makes a link anyone can open without signing in, showing the recipe card and cooking mode, and copies it; Stop sharing turns the link off. Needs Basil Server 0.8.52.
+- **Identify with Gemini** ([#29](https://github.com/sabourinj/Basil/issues/29)). Creating a product for an unknown barcode, or a new product without a name, first asks: Identify with Gemini or Enter manually. Gemini reads a picture, which also becomes the product's photo, and fills in the fields. It replaces Fill in with Gemini.
+- **"On plan" on recipes** ([#35](https://github.com/sabourinj/Basil/issues/35)). A recipe planned for today or later shows an On plan chip, and the open recipe says when.
+- **One "What to eat" card on the planner** ([#30](https://github.com/sabourinj/Basil/issues/30)). Leftovers to eat, Gemini's suggestions and the recipes stock covers share one row, in that order, instead of two blocks. Leftovers are still saved from the takeout button in the top bar.
+- **Chores show By due date, By person or Mine** ([#34](https://github.com/sabourinj/Basil/issues/34)). One toggle replaces the two; Mine is the chores that are your turn. A "My turn" chosen before becomes Mine.
+- **On a phone, Stock and custom lists pick their view in Settings** ([#37](https://github.com/sabourinj/Basil/issues/37)), so the filter chips get the whole row. Settings opened from a custom list now has its View too. Wider screens keep the switch.
+- **Saving a stock edit keeps your place** ([#41](https://github.com/sabourinj/Basil/issues/41)) instead of jumping back to the top, and brings the product's card into view if the edit moved it.
+- **Activity review suggests brands** as you type, as adding a product does ([#32](https://github.com/sabourinj/Basil/issues/32)), and Activity's Who leaves out service accounts such as Capture's and Bulk's ([#33](https://github.com/sabourinj/Basil/issues/33)).
+
 ## 0.5.135
 
 - **A server update shows on the first visit after it.** Basil opens with what it saved last time, the server's list of features included, then asks the server again; the new answer now sets what Basil offers too. Before, the first visit after an update (Activity's Who, Device and When, say) looked like the server didn't have them until the page was reloaded.
