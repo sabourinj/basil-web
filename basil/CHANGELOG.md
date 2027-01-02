@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Typing in a search box isn't interrupted by a refresh** ([#67](https://github.com/sabourinj/Basil/issues/67)). When the screen redrew in the background (another device changing stock, coming back to the tab), Stock's search box lost focus mid-word and the keys went nowhere. A redraw now keeps the box you're typing in focused, with what you typed and the caret where it was, on Stock, Recipes and every other screen.
+
 ## 0.7.0
 
 - **Edit fields is a pencil by a custom list's name** ([#44](https://github.com/sabourinj/Basil/issues/44)), instead of the Fields chip at the start of the filters. It opens the same editor, and shows for whoever can manage the list, as before.
