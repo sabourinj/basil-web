@@ -45,8 +45,11 @@
 		return f.due_score > 0 ? 'Uses things due soon' : 'All in stock';
 	}
 
-	function ideasCard(slot)
+	// Leftovers still good lead the row when there are some (o.lead, their tiles, and o.sub, which meal
+	// they're for), so leftovers, Gemini and recipes share one card: eat up what's cooked first.
+	function ideasCard(slot, o)
 	{
+		const lead = (o && o.lead) || '';
 		const ai = aiReady();
 		const recipe = (id) => S.data.recipes.find((r) => r.id == id);
 		const fulfil = (id) => S.data.fulfillment.find((f) => f.recipe_id == id) || { recipe_id: id };
@@ -60,11 +63,11 @@
 		const at = `data-day="${slot.day}" data-section="${sec}"`;
 		const working = I.state === 'loading';
 		const n = cookable.length;
-		const sub = n ? '' : ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas';
+		const sub = lead ? esc(o.sub || '') : n ? '' : ai ? 'Meal ideas from your stock, using what’s expiring first' : 'Turn on Gemini AI in Settings for meal ideas';
 		// The sparkle is Gemini's: without AI, a card of recipes you can make has none (as on Android and iOS)
-		const head = `<div class="card-head">${ai || !n ? icon('sparkle') : ''}<div><b>What can I make?</b>${sub ? `<div class="muted">${sub}</div>` : ''}</div>
-			${n ? '' : `<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" ${at} ${ai ? '' : 'disabled'}>${working ? 'Working…' : 'Suggest'}</button>`}</div>`;
-		if (!n) return `<div class="card ideas">${head}</div>`;
+		const head = `<div class="card-head">${ai || (!n && !lead) ? icon('sparkle') : ''}<div><b>${lead ? 'What to eat' : 'What can I make?'}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</div>
+			${n || lead ? '' : `<button class="btn ${ai ? 'primary' : ''}" data-act="ideas-open" ${at} ${ai ? '' : 'disabled'}>${working ? 'Working…' : 'Suggest'}</button>`}</div>`;
+		if (!n && !lead) return `<div class="card ideas">${head}</div>`;
 		const tiles = cookable.map((f) =>
 		{
 			const r = recipe(f.recipe_id);
@@ -76,7 +79,7 @@
 				<button class="btn" data-act="make-plan" data-id="${r.id}" ${at}>${icon('calendar')}Plan</button></div></div>`;
 		}).join('');
 		const ask = ai ? `<button class="lo ask" data-act="ideas-open" ${at}>${icon('sparkle')}<b>${working ? 'Working…' : 'Suggest'}</b><small>New ideas from Gemini</small></button>` : '';
-		return `<div class="card ideas">${head}<div class="shelf">${ask}${tiles}</div></div>`;
+		return `<div class="card ideas">${head}<div class="shelf">${lead}${ask}${tiles}</div></div>`;
 	}
 
 	// A recipe from the card into a meal: the one asked for, starting from the next open one; or, dragged,

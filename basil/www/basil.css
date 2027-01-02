@@ -3800,7 +3800,7 @@ body.auditing .tabbar {
 	color: var(--text-2);
 }
 
-/* Leftovers to eat and What can I make?, moved as one to the shorter column */
+/* What to eat (leftovers, then ideas), moved to the shorter column */
 .now-extra {
 	display: flex;
 	flex-direction: column;
@@ -3972,23 +3972,30 @@ body.auditing .tabbar {
 	gap: 6px;
 }
 
-.shelf .lo.save {
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	min-height: 180px;
-	border-style: dashed;
-	border-color: var(--border-strong);
-	background: transparent;
-	color: var(--text-2);
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
+/* A leftover leads the row of What to eat, marked on its picture so it reads apart from the recipes */
+.shelf .lo.left {
+	position: relative;
 }
 
-.shelf .lo.save svg {
-	width: 22px;
-	height: 22px;
+.shelf .lo-tag {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 8px 3px 6px;
+	border-radius: 999px;
+	background: var(--surface);
+	color: var(--text);
+	font-size: 11.5px;
+	font-weight: 700;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+
+.shelf .lo-tag svg {
+	width: 13px;
+	height: 13px;
 }
 
 /* A day as compact lines: the meal of the day, a small picture, what it is, and the ⋯ menu */
