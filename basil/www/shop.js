@@ -38,9 +38,13 @@
 		const anyGroup = [...groups.keys()].some(Boolean);
 		const sortedGroups = [...groups.entries()].sort((a, b) => (a[0] === LEFT ? -1 : b[0] === LEFT ? 1 : !a[0] ? 1 : !b[0] ? -1 : a[0].localeCompare(b[0])));
 
-		const listPicker = d.lists.length > 1
-			? `<select class="chip" data-act-change="list" aria-label="Shopping list">${d.lists.map((l) => `<option value="${l.id}" ${l.id == S.ui.listId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`
-			: '';
+		// The heading is the list's own name. With more than one list it is also the way to switch: the name
+		// and a chevron, with the lists' own picker laid over them, so a tap opens the lists (as Android's and
+		// iOS's headings do). With one list it is plain text.
+		const name = (list || {}).name || 'Shopping list';
+		const heading = d.lists.length > 1
+			? `<span class="list-switch"><h2>${esc(name)}</h2>${icon('chevD')}<select data-act-change="list" aria-label="${esc(`Shopping list: ${name}, switch list`)}">${d.lists.map((l) => `<option value="${l.id}" ${l.id == S.ui.listId ? 'selected' : ''}>${esc(l.name || 'Shopping list')}</option>`).join('')}</select></span>`
+			: `<h2>${esc(name)}</h2>`;
 
 		const listed = onList();
 		const lowRows = d.missing.slice().sort((a, b) => a.amount - b.amount || byName(a, b));
@@ -49,10 +53,8 @@
 		v.innerHTML = `
 			${topbar('Shop')}
 			<div class="list-head">
-				${icon('cart')}<h2>${esc((list || {}).name || 'Shopping list')}</h2>
+				${icon('cart')}${heading}
 				<span class="count-pill">${picked.length ? `${shownOpen.length} of ${open.length}` : open.length}</span>
-				<!-- The list always shows; which list it is, when there's more than one, on the right -->
-				<span class="list-head-end">${listPicker}</span>
 			</div>
 			<div class="scroller" style="margin-bottom:6px">
 				<button class="chip" data-act="shop-notes">${icon('editNote')}Notes${hasNotes ? '<span class="dot"></span>' : ''}</button>

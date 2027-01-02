@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Shop's heading switches lists** ([#88](https://github.com/sabourinj/Basil/issues/88)). The heading is still the list's own name; with more than one list it now has a small arrow, and tapping it opens your lists to switch to. The separate list picker on the right is gone. With one list, the heading is plain text.
+
 ## 0.8.3
 
 - **Share with Open Food Facts starts from the product's picture** ([#86](https://github.com/sabourinj/Basil/issues/86)). When the product already has a picture in Basil, big enough for Open Food Facts (at least 640×160 pixels), it fills the Front photo, with a note to retake it if you didn't take it yourself. Tap it to take a new one.

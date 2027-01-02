@@ -1656,6 +1656,45 @@ button.card:active {
 	font-weight: 700;
 }
 
+/* With more than one list, the heading switches lists: the name and a chevron, with the lists' own
+   (invisible) picker laid over them, so a tap or click opens it */
+.list-head .list-switch {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin: 0 -6px;
+	padding: 2px 4px 2px 6px;
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.list-head .list-switch:hover {
+	background: var(--surface-2);
+}
+
+.list-head .list-switch:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.list-head .list-switch .i {
+	width: 22px;
+	height: 22px;
+	color: var(--text-2);
+}
+
+.list-head .list-switch select {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+	font-size: 16px; /* no zoom on focus in iOS Safari */
+	appearance: none;
+}
+
 .count-pill {
 	background: var(--surface-2);
 	border-radius: 10px;
@@ -3374,17 +3413,6 @@ body.auditing .tabbar {
 }
 
 /* ---------- Shop ---------- */
-
-.list-head-end {
-	margin-left: auto;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.list-head-end:empty {
-	display: none;
-}
 
 .list-head .btn.ghost {
 	margin-left: auto;
@@ -6629,8 +6657,7 @@ a.dlg-item {
 	margin-left: auto;
 }
 
-select.chip.dash-board,
-.list-head select.chip {
+select.chip.dash-board {
 	font-size: 14px;
 	padding: 8px 30px 8px 14px;
 	background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23d3d3d3'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 8px center / 18px;
