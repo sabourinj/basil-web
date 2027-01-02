@@ -191,10 +191,15 @@
 			`<button type="button" class="${p.days === days() ? 'on' : ''}" data-act="dash-days" data-days="${p.days}" aria-pressed="${p.days === days()}">${esc(p.label)}</button>`).join('')}</div>`;
 		const sections = board ? board.sections : [];
 		const one = sections.length > 1 ? pickedSection(sections) : null;
-		const boards = one ? `<select class="chip dash-board" data-act-change="dash-board" aria-label="Dashboard">${sections.map((s) =>
-			`<option value="${esc(s.key)}" ${s === one ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}</select>` : '';
-		// The dashboard picked sits on the right, as Shop's list picker does
-		const picker = `<div class="dash-head">${period}${boards}</div>`;
+		// The heading is the name of the dashboard on screen, as Shop's is the list's. With more than one it is
+		// also the way to switch: the name and a chevron, with the dashboards' own picker laid over them. With
+		// one it is plain text. The period sits on the right of the same row, below it where the row is narrow.
+		const named = one || (sections.length === 1 ? sections[0] : null);
+		const heading = one
+			? `<span class="list-switch"><h2>${esc(one.title)}</h2>${icon('chevD')}<select data-act-change="dash-board" aria-label="${esc(`Dashboard: ${one.title}, switch dashboard`)}">${sections.map((s) =>
+				`<option value="${esc(s.key)}" ${s === one ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}</select></span>`
+			: named ? `<h2>${esc(named.title)}</h2>` : '';
+		const picker = `<div class="list-head dash-head">${heading}${period}</div>`;
 		let body;
 		if (!board && failed === days())
 			body = `<div class="empty">${icon('alert')}<b>Couldn’t load the figures</b><div><button type="button" class="btn" data-act="dash-retry" style="margin-top:12px">${icon('refresh')}Try again</button></div></div>`;
@@ -202,7 +207,7 @@
 		else if (!board.sections.length)
 			body = `<div class="empty">${icon('chart')}<b>Nothing to show yet</b><div>Turn on Show on Dashboards in a custom entity’s settings to see it here.</div></div>`;
 		else body = (one ? [one] : board.sections).map((s) => `
-			${one ? '' : `<div class="section-label">${esc(s.title)}</div>`}
+			${named ? '' : `<div class="section-label">${esc(s.title)}</div>`}
 			${insightsShown() ? insightsCard(s, board.days) : ''}
 			<div class="dash-kpis">${s.kpis.map((k) => kpiTile(k, board)).join('')}</div>
 			<div class="grid dash-charts">${s.charts.map((c) => chartCard(c, board)).join('')}</div>`).join('')
