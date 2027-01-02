@@ -828,7 +828,7 @@
 	// Active: no list shows an inactive product, so there'd be no way back to switch it on. Delete instead.
 	const MORE_SWITCHES = [
 		['treat_opened_as_out_of_stock', 'Opened counts as used up', 'For the low alert, an opened one doesn’t count'],
-		['cumulate_min_stock_amount_with_sub_products', 'Sub-products count toward the low alert', 'For a generic product'],
+		['cumulate_min_stock_amount_of_sub_products', 'Sub-products count toward the low alert', 'For a generic product'],
 		['not_check_stock_fulfillment_for_recipes', 'Don’t check stock for recipes', 'Recipes treat it as always there, like salt'],
 		['disable_open', 'Can’t be opened', 'Hides Open for it'],
 		['no_own_stock', 'No stock of its own', 'A generic product that only gathers its sub-products'],

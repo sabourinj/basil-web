@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Activity's To review leaves out produce, and each row can be deleted** ([#81](https://github.com/sabourinj/Basil/issues/81)). Produce from the produce picker, picked by name or by the PLU code on its sticker, already has a clean name and its PLU as a barcode, so it no longer waits to be looked over (Basil Server leaves it out). A row's new Delete button deletes the product, after Edit product's warning; if some is in stock, the warning starts with it, as in "Milk has 2 gallons in stock."
+- **New products go somewhere sensible** ([#80](https://github.com/sabourinj/Basil/issues/80)). A product made with no location chosen (produce, a barcode a catalog knows, Gemini's generic products, the Create product sheet's starting location) went to whichever location sorts first by name. It now goes to your Default location for new products, new in Settings under Locations and kept on the server for every Basil app. Left on Automatic, it's a location named Default, else the first one you added; produce goes to a fridge.
+- **"Sub-products count toward the low alert" works** ([#79](https://github.com/sabourinj/Basil/issues/79)). The switch in Edit product › More settings saved a field Basil Server and grocy don't have, so it never showed or changed the real setting. It now does, and a generic product with it on is low when its brands' stock together is below its minimum.
 
 ## 0.8.1
 

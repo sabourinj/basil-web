@@ -1103,7 +1103,7 @@
 				name = base;
 				for (let i = 2; names.has(name.toLowerCase()) && i < 100; i++) name = `${base} ${i}`;
 			}
-			const fridge = S.data.locations.find((l) => /fridge|refrigerator/i.test(l.name)) || S.data.locations[0];
+			const fridge = S.data.locations.find((l) => /fridge|refrigerator/i.test(l.name)) || B.defaultLocation();
 			const serving = S.data.qus.find((q) => /^serving$/i.test(q.name)) || S.data.qus[0];
 			const id = await B.createProduct({ name, location_id: fridge && fridge.id, qu_id: serving && serving.id });
 			await put(`/objects/products/${id}`, { due_type: 2, default_best_before_days: days }).catch(() => {});
@@ -1187,7 +1187,7 @@
 		const { foldPick, locChips } = B;
 		const dl = deviceLoc();
 		const st = {
-			code, scanMode, location_id: String((dl || S.data.locations[0] || {}).id || ''), product_group_id: '',
+			code, scanMode, location_id: String((dl || B.defaultLocation() || {}).id || ''), product_group_id: '',
 			qu_id: String(B.unitFor('item')), touched: {}, shelf: {}, picture: null, standalone
 		};
 		const unitName = (v) => quName(v, 1) || '?';
