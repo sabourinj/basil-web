@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A change shows at once after opening Basil** ([#47](https://github.com/sabourinj/Basil/issues/47)). For half a minute after Basil opened, reading something again right after changing it could give the answer from before the change (a recipe just planned wasn't on the plan yet). A change now outdates what was read before it.
+
 ## 0.5.136
 
 - **A purchase ticks its shopping list item** ([#40](https://github.com/sabourinj/Basil/issues/40)). Basil Server 0.8.52 lowers or ticks the list item a purchase covers, and undoing the purchase puts it back; the shopping list is read again after a purchase or an undo. On a grocy server the list stays as it was.
