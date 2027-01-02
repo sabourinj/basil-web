@@ -1036,6 +1036,23 @@ button.card:active {
 	flex: none;
 }
 
+/* No due date, no track: the card ends below its last line. In a row with a due card, the grid
+   stretches it to that card's height */
+.product-card.no-due {
+	height: auto;
+}
+
+.product-card.no-due .body {
+	height: auto;
+	/* With the card's border, 12px below the last line, as below the track */
+	padding-bottom: 11px;
+}
+
+.stock-tile.no-due {
+	height: auto;
+	padding-bottom: 11px;
+}
+
 .product-card .track .fill,
 .stock-tile .track .fill {
 	height: 100%;
@@ -6327,6 +6344,23 @@ a.dlg-item {
 .nav-arrange .arr-row:nth-child(4) { border-bottom: 1px solid var(--border); border-radius: 10px 10px 0 0; margin-bottom: 26px; position: relative; }
 .nav-arrange .arr-row:nth-child(4)::after { content: "On More"; position: absolute; left: 4px; bottom: -22px; font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
 .nav-arrange .arr-row.dragging:nth-child(4) { margin-bottom: 26px; }
+
+/* Buttons right after the name, like a custom list's Edit fields pencil: on phones, where the name is
+   read out only, they lead the header's buttons */
+.title-beside {
+	display: contents;
+}
+
+@media (min-width: 900px) {
+	.page-title:has(+ .title-beside) {
+		margin-right: 0;
+	}
+
+	.title-beside {
+		display: flex;
+		margin-right: auto;
+	}
+}
 
 /* A custom list's icon before its name, where the name shows */
 .page-title svg.title-ico {
