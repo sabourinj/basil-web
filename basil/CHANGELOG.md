@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 - **Typing in a search box isn't interrupted by a refresh** ([#67](https://github.com/sabourinj/Basil/issues/67)). When the screen redrew in the background (another device changing stock, coming back to the tab), Stock's search box lost focus mid-word and the keys went nowhere. A redraw now keeps the box you're typing in focused, with what you typed and the caret where it was, on Stock, Recipes and every other screen.
 - **Search finds a product by its brand** ([#65](https://github.com/sabourinj/Basil/issues/65)). Stock's search, Shop's Add item and the meal plan's Add product match a product's brand (Basil Server's) as well as its name, and ignore apostrophes and accents, so "annie chuns" finds Annie Chun's products. Shop's and the planner's suggestions show the brand. On grocy, which has no brands, nothing changes.
