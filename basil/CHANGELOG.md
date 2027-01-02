@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **"Sub-products count toward the low alert" works** ([#79](https://github.com/sabourinj/Basil/issues/79)). The switch in Edit product › More settings saved a field Basil Server and grocy don't have, so it never showed or changed the real setting. It now does, and a generic product with it on is low when its brands' stock together is below its minimum.
+
 ## 0.8.1
 
 - **A recipe imported from a PDF gets the dish's photo too** ([#76](https://github.com/sabourinj/Basil/issues/76)). When Gemini sees a photo of the finished dish in the PDF, Basil Server takes the largest photo embedded in it (a recipe card's dish photo is its biggest) as the recipe's picture. If it has none, the recipe just has no picture.
