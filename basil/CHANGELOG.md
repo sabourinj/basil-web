@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Share with Open Food Facts starts from the product's picture.** When the product already has a picture in Basil, big enough for Open Food Facts (at least 640×160 pixels), it fills the Front photo, with a note to retake it if you didn't take it yourself. Tap it to take a new one.
+
 ## 0.8.2
 
 - **Activity's To review leaves out produce, and each row can be deleted** ([#81](https://github.com/sabourinj/Basil/issues/81)). Produce from the produce picker, picked by name or by the PLU code on its sticker, already has a clean name and its PLU as a barcode, so it no longer waits to be looked over (Basil Server leaves it out). A row's new Delete button deletes the product, after Edit product's warning; if some is in stock, the warning starts with it, as in "Milk has 2 gallons in stock."
