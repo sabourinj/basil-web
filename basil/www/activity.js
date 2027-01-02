@@ -17,7 +17,8 @@
  * A row's Share with Open Food Facts (feature "off_contribute": the server has an Open Food Facts account) asks
  * the server what OFF has for the product's barcode, then takes what the package says: the fields OFF lacks,
  * a front photo taken now (required), and photos of the ingredients and nutrition table if OFF lacks them. The
- * person confirms they took the photos and read the details off the package. Not this one stops the offer. It
+ * person confirms they took the photos and read the details off the package. The front photo starts as the
+ * product's own picture, when it has one big enough for OFF (640x160), and can be retaken. Not this one stops the offer. It
  * doesn't mark the product looked over, and looking it over doesn't send it. On a grocy server there's no such
  * feature, so no button.
  * Basil for Android has the same page, in the same words, its To review a list. Loaded after app.js. */
@@ -439,6 +440,24 @@
 		{ id: 'nutrition', label: 'Nutrition facts' }
 	];
 	const OFF_TERMS = 'https://world.openfoodfacts.org/terms-of-use';
+	const OFF_PICTURE_NOTE = 'The front photo is the product’s picture in Basil. Retake it if you didn’t take it.';
+	// Big enough for Open Food Facts: at least 640 pixels on the long side, 160 on the short
+	const fitsOff = (w, h) => Math.max(w, h) >= 640 && Math.min(w, h) >= 160;
+
+	// The product's own picture as a JPEG no wider than 1600 pixels, or null when it has none OFF would take
+	async function offPicture(p)
+	{
+		if (!p || !p.picture_file_name) return null;
+		try
+		{
+			const jpeg = await B.shrinkImage(await B.fetchPicture('/files/productpictures/' + B.b64(p.picture_file_name) + '?force_serve_as=picture'), 1600, 0.85);
+			const bmp = await createImageBitmap(jpeg);
+			const ok = fitsOff(bmp.width, bmp.height);
+			if (bmp.close) bmp.close();
+			return ok ? jpeg : null;
+		}
+		catch (e) { return null; }
+	}
 
 	// A photo as the server takes it: a JPEG data: URL, no wider than 1600 pixels
 	async function photoData(file)
@@ -457,7 +476,7 @@
 	{
 		const it = find(id);
 		if (!it) return;
-		const st = { preview: null, error: null, code: null, values: {}, photos: {}, urls: {}, confirmed: false, busy: false };
+		const st = { preview: null, error: null, code: null, values: {}, photos: {}, urls: {}, confirmed: false, busy: false, frontIsPicture: false };
 		const bc = () => st.preview && st.preview.barcodes.find((b) => b.barcode === st.code);
 		const listOf = (ids, all) => all.filter((x) => ids.includes(x.id)).map((x) => x.label.toLowerCase());
 		const words = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] || '');
@@ -511,6 +530,7 @@
 				${fields ? `<p class="faint" style="margin-bottom:6px"><b>As printed on the package</b></p><div class="off-fields">${fields}</div>` : ''}
 				<p class="faint" style="margin:10px 0 6px">Photos of the package, taken now${b.missing_images.includes('front') ? '' : '. Open Food Facts keeps its own front photo'}</p>
 				<div class="off-photos">${photos}</div>
+				${st.frontIsPicture ? `<p class="faint" style="margin:6px 0 0">${OFF_PICTURE_NOTE}</p>` : ''}
 				<label class="switch off-confirm"><span>I took these photos and read these details off the package.<small>They’re shared under Open Food Facts’ open licences. <a href="${OFF_TERMS}" target="_blank" rel="noopener">Terms</a></small></span><input type="checkbox" data-off-confirm ${st.confirmed ? 'checked' : ''}></label>
 				<div class="dlg-btns">
 					<button class="btn" data-off-decline style="white-space:nowrap">Not this one</button><span style="flex:1"></span>
@@ -525,6 +545,15 @@
 				.then((p) => { st.preview = p; const first = p.barcodes.find((x) => x.offer) || p.barcodes[0]; if (first) choose(first.barcode); })
 				.catch((e) => { st.error = e.message; })
 				.finally(redraw);
+			offPicture(asProduct(it)).then((jpeg) =>
+			{
+				// A photo taken meanwhile stays
+				if (!jpeg || st.photos.front || !box.isConnected) return;
+				st.photos.front = jpeg;
+				st.urls.front = URL.createObjectURL(jpeg);
+				st.frontIsPicture = true;
+				if (!st.busy) redraw();
+			});
 			box.addEventListener('input', (ev) =>
 			{
 				const f = ev.target.dataset.offField;
@@ -548,6 +577,7 @@
 					if (st.urls[k]) URL.revokeObjectURL(st.urls[k]);
 					st.photos[k] = file;
 					st.urls[k] = URL.createObjectURL(file);
+					if (k === 'front') st.frontIsPicture = false;
 					redraw();
 					return;
 				}
