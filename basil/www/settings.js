@@ -63,6 +63,10 @@
 			${o.arrows ? o.arrows : ''}
 		</button>`;
 
+	// The user's "Default location for new products" (grocy's product_presets_location_id), when it
+	// names a location that still exists
+	const presetLoc = () => { const id = parseInt(C.userSettings.product_presets_location_id, 10); return id > 0 ? loc(id) : null; };
+
 	function sections()
 	{
 		const dl = prefs.deviceLocation;
@@ -89,6 +93,7 @@
 			${can('stock', 'manage') ? `<div class="set-sub">Locations</div>
 			${S.data.locations.map((l) => row({ act: 'set-loc', id: l.id, icon: l.is_freezer == 1 ? 'snow' : 'pin', label: l.name, sub: l.is_freezer == 1 ? 'Freezer' : '' })).join('')}
 			${row({ act: 'set-loc', id: '', icon: 'plus', label: 'Add location' })}
+			${row({ act: 'set-new-loc', icon: 'pin', label: 'Default location for new products', value: (presetLoc() || {}).name || 'Automatic', sub: 'Where a new product goes when nothing chooses one. Kept on the server, for every Basil app.' })}
 			<div class="set-sub">Product groups</div>
 			${S.data.groups.map((g) => row({ act: 'set-group', id: g.id, iconHtml: groupIcon(g.name), label: g.name, sub: 'Due dates: ' + (STRATEGIES[B.groupStrategy(g)] || B.groupStrategy(g)) })).join('')}
 			${row({ act: 'set-group', id: '', icon: 'plus', label: 'Add product group' })}
@@ -759,6 +764,18 @@
 			C.dueSoonDays = parseInt(v, 10);
 			draw();
 			renderView();
+		},
+		'set-new-loc': async () =>
+		{
+			const now = presetLoc();
+			const items = [{ value: '-1', label: 'Automatic', sub: 'A location named Default, else the first one added; produce goes to a fridge', right: now ? '' : '✓' }]
+				.concat(S.data.locations.map((l) => ({ value: String(l.id), label: l.name, right: now && now.id == l.id ? '✓' : '' })));
+			const v = await pickDialog({ title: 'Default location for new products', items });
+			if (!v) return;
+			try { await put('/user/settings/product_presets_location_id', { value: v }); }
+			catch (e) { toast('Couldn’t save it on the server'); return; }
+			C.userSettings.product_presets_location_id = v;
+			draw();
 		},
 		'set-chores-soon': async () =>
 		{

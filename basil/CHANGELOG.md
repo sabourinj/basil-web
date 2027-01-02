@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **New products go somewhere sensible** ([#80](https://github.com/sabourinj/Basil/issues/80)). A product made with no location chosen (produce, a barcode a catalog knows, Gemini's generic products, the Create product sheet's starting location) went to whichever location sorts first by name. It now goes to your Default location for new products, new in Settings under Locations and kept on the server for every Basil app. Left on Automatic, it's a location named Default, else the first one you added; produce goes to a fridge.
+
 ## 0.8.1
 
 - **A recipe imported from a PDF gets the dish's photo too** ([#76](https://github.com/sabourinj/Basil/issues/76)). When Gemini sees a photo of the finished dish in the PDF, Basil Server takes the largest photo embedded in it (a recipe card's dish photo is its biggest) as the recipe's picture. If it has none, the recipe just has no picture.

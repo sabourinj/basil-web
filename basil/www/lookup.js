@@ -51,10 +51,24 @@
 		return q ? q.id : 1;
 	}
 
+	// Where a new product goes when nothing chose a location, as on Android and iOS: the user's
+	// "Default location for new products" (grocy's product_presets_location_id, -1 unset); for produce,
+	// a fridge; a location named Default; else the first one added (the lowest id, not the first by name)
+	function newProductLocation(locations, presetId, produce)
+	{
+		const locs = (locations || []).slice().sort((a, b) => a.id - b.id);
+		const preset = parseInt(presetId, 10);
+		return (preset > 0 && locs.find((l) => l.id == preset))
+			|| (produce && locs.find((l) => /fridge|refrigerator/i.test(l.name)))
+			|| locs.find((l) => /^default$/i.test(String(l.name || '').trim()))
+			|| locs[0] || null;
+	}
+	const defaultLocation = (produce) => newProductLocation(S.data.locations, C.userSettings.product_presets_location_id, produce);
+
 	// Creates a Grocy product. Grocy 4 has consume and price units; older Grocy refuses them.
 	async function createProduct(fields)
 	{
-		const loc = fields.location_id || (S.data.locations[0] || {}).id;
+		const loc = fields.location_id || (defaultLocation() || {}).id;
 		if (!loc) throw new Error('Add a location in Settings first, then try again.');
 		const qu = fields.qu_id || unitFor('item');
 		const body = Object.assign({ location_id: loc, qu_id_purchase: qu, qu_id_stock: qu, min_stock_amount: 0 }, fields);
@@ -119,5 +133,5 @@
 		await B.setProductPicture(productId, blob);
 	}
 
-	Object.assign(B, { categorize, suggestGroup, unitFor, createProduct, basilLookup, addFromHit, pictureFromUrl });
+	Object.assign(B, { categorize, suggestGroup, unitFor, newProductLocation, defaultLocation, createProduct, basilLookup, addFromHit, pictureFromUrl });
 })(window.Basil);

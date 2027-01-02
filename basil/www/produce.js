@@ -258,7 +258,7 @@
 			const r = await post('/objects/product_groups', { name: 'Fresh Produce' });
 			group = { id: parseInt(r.created_object_id, 10) };
 		}
-		const id = await B.createProduct(Object.assign({ name, description: `PLU ${code}`, qu_id: B.unitFor('item') }, group ? { product_group_id: group.id } : {}));
+		const id = await B.createProduct(Object.assign({ name, description: `PLU ${code}`, qu_id: B.unitFor('item'), location_id: (B.defaultLocation(true) || {}).id }, group ? { product_group_id: group.id } : {}));
 		await post('/objects/product_barcodes', { product_id: id, barcode: code, amount: 1 });
 		emojiPicture(it.emoji).then((blob) => B.setProductPicture(id, blob)).then(() => loadStock()).catch(() => {});
 		return { id, newly: true };
