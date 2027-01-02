@@ -978,7 +978,10 @@
 			}
 			else
 			{
-				const code = box.querySelector('[data-code]').value.trim();
+				const typed = box.querySelector('[data-code]').value.trim();
+				// A GS1 QR or Data Matrix code is saved as the GTIN inside (gs1.js), which every scan of it finds
+				const gs1 = window.BasilGs1 ? window.BasilGs1.parse(typed) : null;
+				const code = gs1 ? gs1.gtin : typed;
 				const amount = parseFloat(box.querySelector('[data-amount]').value);
 				const body = { product_id: parseInt(p.id, 10), barcode: code, amount: amount > 0 ? amount : null,
 					qu_id: parseInt(box.querySelector('[data-unit]').value, 10) || null, note: box.querySelector('[data-note]').value.trim() };

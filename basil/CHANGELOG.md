@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Scans GS1 QR and Data Matrix codes** ([#46](https://github.com/sabourinj/Basil/issues/46)). Packages are gaining GS1 Digital Link QR codes and GS1 Data Matrix codes beside their UPCs. Basil reads the product's GTIN inside one (on the brand's own web address too) and looks it up like the UPC, so it works on grocy and offline as well. When the code carries an expiry, best before or sell by date and the purchase asks for one, Set Expiration starts on that date, for one tap to confirm. A code saved as a product's barcode is saved as its GTIN. Other web addresses, such as a marketing QR code, are still refused, never opened. The reader is `gs1.js`, tested against the hub's shared cases.
+
 ## 0.6.0
 
 - **Movies lookup** ([#38](https://github.com/sabourinj/Basil/issues/38)). A custom field can look a movie up by its disc's barcode or a typed title, through Basil Server. When TMDB filled a field, its logo and notice show under it, as TMDB's terms ask.

@@ -304,6 +304,9 @@
 	// EAN form (a leading 0), or the other way round, so the other form is tried too.
 	async function productByBarcode(code)
 	{
+		// A GS1 QR or Data Matrix code: its GTIN (gs1.js)
+		const gs1 = window.BasilGs1 ? window.BasilGs1.parse(code) : null;
+		if (gs1) code = gs1.gtin;
 		const at = (c) => get(`/stock/products/by-barcode/${encodeURIComponent(c)}`).then((r) => ({ code: c, info: r }));
 		try
 		{
@@ -331,6 +334,10 @@
 		opts = opts || {};
 		code = String(code || '').trim();
 		if (!code) return;
+		// A GS1 QR (Digital Link) or Data Matrix code (gs1.js): looked up by the GTIN inside, on grocy too, and
+		// its date offered when the purchase asks for one. Any other web address is still refused below.
+		const gs1 = window.BasilGs1 ? window.BasilGs1.parse(code) : null;
+		if (gs1) { code = gs1.gtin; opts = Object.assign({}, opts, { gs1 }); }
 		if (S.ui.prompting)
 		{
 			// Answer the question first
@@ -404,7 +411,8 @@
 			const e = ents.find((x) => x.stock_id === entryCode[1]);
 			if (e && parseFloat(e.amount) > 0) { amount = parseFloat(e.amount); entry = { stockId: e.stock_id, amount }; }
 		}
-		const r = { mode: once === 'open' ? 'open' : m.id, spoiled: once === 'discard', code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce, entry };
+		const r = { mode: once === 'open' ? 'open' : m.id, spoiled: once === 'discard', code, p, amount, time: now(), barcodeRow: row, newly, produce: !!opts.produce, entry,
+			scannedDue: opts.gs1 ? opts.gs1.due : null };
 		if (m.id === 'purchase') return purchase(r, found.info);
 		return consumeOrOpen(r);
 	}
@@ -515,7 +523,9 @@
 		if (strategy === 'user_entry')
 		{
 			buzz([0, 150, 100, 150]);
-			due = await prompt(() => dateDialog({ title: 'Set Expiration', body: p.name, start: iso(addDays(today(), Math.max(0, days))) }));
+			// A GS1 code's own date starts the prompt, for one tap to confirm.
+			// (#45's AI-or-type choice comes before this prompt: a scanned date skips that choice.)
+			due = await prompt(() => dateDialog({ title: 'Set Expiration', body: p.name, start: r.scannedDue || iso(addDays(today(), Math.max(0, days))) }));
 			if (!due) { S.ui.result = null; return paintResult(); }
 		}
 		else if (strategy !== 'not_required' && strategy !== '')
