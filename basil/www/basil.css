@@ -1444,6 +1444,20 @@ button.card:active {
 	letter-spacing: -.01em;
 }
 
+/* Edit, as a pencil right after a recipe's name (like a custom list's Edit fields) */
+.sheet h2 .title-edit {
+	width: 36px;
+	height: 36px;
+	margin: -6px 0 -6px 4px;
+	vertical-align: middle;
+	color: var(--text-2);
+}
+
+.sheet h2 .title-edit svg {
+	width: 20px;
+	height: 20px;
+}
+
 .sheet .sheet-head {
 	display: grid;
 	grid-template-columns: 120px 1fr;
