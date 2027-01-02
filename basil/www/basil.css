@@ -1036,6 +1036,23 @@ button.card:active {
 	flex: none;
 }
 
+/* No due date, no track: the card ends below its last line. In a row with a due card, the grid
+   stretches it to that card's height */
+.product-card.no-due {
+	height: auto;
+}
+
+.product-card.no-due .body {
+	height: auto;
+	/* With the card's border, 12px below the last line, as below the track */
+	padding-bottom: 11px;
+}
+
+.stock-tile.no-due {
+	height: auto;
+	padding-bottom: 11px;
+}
+
 .product-card .track .fill,
 .stock-tile .track .fill {
 	height: 100%;
