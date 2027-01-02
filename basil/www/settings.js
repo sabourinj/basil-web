@@ -22,7 +22,7 @@
 		{ what: 'Barcode reading', who: 'zxing-wasm', license: 'MIT', href: 'https://github.com/Sec-ant/zxing-wasm' },
 		{ what: 'PLU codes', who: 'International Federation for Produce Standards', license: 'IFPS', href: 'https://www.ifpsglobal.com/' }
 	];
-	const CHORE_VIEWS = { when: 'By when', person: 'By person' };
+	const CHORE_VIEWS = { when: 'By due date', person: 'By person', mine: 'Mine' };
 	// Stock's views, as each custom list has them
 	const STOCK_VIEWS = { list: 'List', grid: 'Grid', tiles: 'Tiles' };
 	const STOCK_VIEW_ICONS = { list: 'viewList', grid: 'viewGrid', tiles: 'image' };
@@ -105,7 +105,7 @@
 		out.chores = `
 			<div class="section-label">Chores</div>
 			${row({ act: 'set-chores-soon', icon: 'timer', label: 'Due soon', value: `${choreSoon} day${choreSoon == 1 ? '' : 's'}`, sub: 'How far ahead Chores shows what’s coming up. Kept on the server, for every Basil app.' })}
-			${row({ act: 'set-chores-view', icon: 'home', label: 'Show chores', value: CHORE_VIEWS[prefs.choresView] || CHORE_VIEWS.when, sub: 'By person needs chores with someone assigned' })}`;
+			${row({ act: 'set-chores-view', icon: 'home', label: 'Show chores', value: CHORE_VIEWS[prefs.choresView] || CHORE_VIEWS.when, sub: 'By person and Mine need chores with someone assigned' })}`;
 		// Only the lists this user can set up, and Add for an admin (any user on grocy)
 		const ents = (S.data.entities || []).filter((e) => can(`entity:${e.id}`, 'manage'));
 		const addEntity = !C.modules || C.isAdmin;
@@ -746,7 +746,7 @@
 		},
 		'set-chores-view': async () =>
 		{
-			const now = prefs.choresView === 'person' ? 'person' : 'when';
+			const now = CHORE_VIEWS[prefs.choresView] ? prefs.choresView : 'when';
 			const v = await pickDialog({ title: 'Show chores', items: Object.entries(CHORE_VIEWS).map(([k, l]) => ({ value: k, label: l, right: k === now ? '✓' : '' })) });
 			if (!v) return;
 			setPref('choresView', v);
