@@ -19,12 +19,40 @@
 
 	async function loadRecipes()
 	{
-		const [list, fulfillment, checks, requests] = await Promise.all([get('/objects/recipes'), get('/recipes/fulfillment').catch(() => []), loadChecks(), loadRequests()]);
+		const [list, fulfillment, checks, requests, planned] = await Promise.all([get('/objects/recipes'), get('/recipes/fulfillment').catch(() => []), loadChecks(), loadRequests(), loadPlanned()]);
 		S.data.recipes = list;
 		S.data.fulfillment = fulfillment;
 		S.data.amountChecks = checks;
 		S.data.recipeRequests = requests;
+		S.data.recipesPlanned = planned;
 	}
+
+	// On plan: recipes on the meal plan from today on and not yet marked done, with the first day each is on. One
+	// fetch of the plan's coming days for the whole list; grocy and Basil Server answer it alike
+	const loadPlanned = () => (flag('RECIPES') && B.can('meal_plan', 'view')
+		? get(`/objects/meal_plan?query[]=day>=${iso(today())}`).then(plannedRecipes).catch(() => new Map()) : Promise.resolve(new Map()));
+	function plannedRecipes(rows)
+	{
+		const out = new Map();
+		for (const m of rows || [])
+		{
+			if (m.type !== 'recipe' || !m.recipe_id || m.done == 1) continue;
+			const id = String(m.recipe_id), day = String(m.day || '').slice(0, 10);
+			const had = out.get(id);
+			if (!had || day < had.day) out.set(id, { day, section: m.section_id });
+		}
+		return out;
+	}
+	const plannedOf = (id) => (S.data.recipesPlanned ? S.data.recipesPlanned.get(String(id)) : null) || null;
+	// "tomorrow dinner", with the section's name once the Plan screen has loaded them; a day over a week out by its date
+	function planWhen(p)
+	{
+		const d = new Date(p.day + 'T12:00');
+		if (!B.when || isNaN(d) || (d - today()) / 86400000 > 6) return isNaN(d) ? p.day : d.toLocaleDateString(C.locale, { weekday: 'short', month: 'short', day: 'numeric' });
+		const sec = B.sectionOf ? B.sectionOf(p.section) : null;
+		return B.when(p.day, sec && sec.name ? p.section : null);
+	}
+	const planTag = (p) => (p ? `<span class="tag" title="On the meal plan for ${esc(planWhen(p))}">${icon('calendar', 'tiny')}On plan</span>` : '');
 
 	// Recipes people asked to have made (Basil Server's requests), most wanted first: each person once, until
 	// it's marked done on the meal plan
@@ -209,7 +237,7 @@
 				<div class="body">
 					<div class="title">${esc(r.name)}</div>
 					<div class="meta">${esc(servingsText(parseFloat(r.desired_servings || r.base_servings) || 1))}</div>
-					${readyTag(fulfilOf(r.id))}${requestTag(requestOf(r.id))}${checksOf(r.id).length ? `<span class="tag amber">${icon('alert', 'tiny')}Check amounts</span>` : ''}
+					${planTag(plannedOf(r.id))}${readyTag(fulfilOf(r.id))}${requestTag(requestOf(r.id))}${checksOf(r.id).length ? `<span class="tag amber">${icon('alert', 'tiny')}Check amounts</span>` : ''}
 				</div>
 			</button>`).join('')}</div>`
 			: f === 'requested' && !words.length ? `<div class="empty">${icon('thumbUpLine')}<b>Nothing requested</b><div>Open a recipe and tap Request it to ask for it. Requests stay until it's marked done on the meal plan.</div></div>`
@@ -344,6 +372,7 @@
 						title="${q && q.mine ? 'Take back your request' : 'Ask for it to be made; it stays until it\'s marked done on the meal plan'}">${icon(q && q.mine ? 'thumbUp' : 'thumbUpLine')}${q && q.mine ? 'Requested' : 'Request it'}</button>` : ''}
 				</div>
 			</div>
+			${plannedOf(r.id) ? `<div class="request-line">${icon('calendar', 'tiny')}On the plan for ${esc(planWhen(plannedOf(r.id)))}</div>` : ''}
 			${q ? `<div class="request-line">${icon('thumbUp', 'tiny')}Requested by ${esc(whoAsked(q))}</div>` : ''}
 			<div class="stepper">
 				<div class="what"><div class="big">${esc(servingsText(servings))}</div><div class="muted">${r.base_servings && parseFloat(r.base_servings) !== servings ? `The recipe is for ${esc(nf.format(r.base_servings))}; amounts are scaled` : 'Amounts below are for this many'}</div></div>
@@ -431,6 +460,13 @@
 		{
 			await post('/objects/meal_plan', body);
 			toast(`Planned ${r.name} for ${B.when(slot.day, slot.section)}`);
+			// Added here rather than fetched again: just after opening, the plan's coming days would come from what
+			// was saved before this
+			const had = plannedOf(id);
+			if (S.data.recipesPlanned && slot.day >= iso(today()) && (!had || slot.day < had.day))
+				S.data.recipesPlanned.set(String(id), { day: slot.day, section: slot.section });
+			if (S.route === 'recipes') drawList();
+			redrawOpen(id);
 		}
 		catch (e) { toast(e.message, { error: true }); }
 	}
