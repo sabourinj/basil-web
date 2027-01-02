@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - **Edit fields is a pencil by a custom list's name** ([#44](https://github.com/sabourinj/Basil/issues/44)), instead of the Fields chip at the start of the filters. It opens the same editor, and shows for whoever can manage the list, as before.
 - **No empty bar on stock cards without a due date** ([#50](https://github.com/sabourinj/Basil/issues/50)). Stock's Grid cards and Tiles draw the time-remaining bar only for a product that has a due date. One that never expires (no date, or grocy's 2999-12-31) leaves the bar and its space out; next to a card with a bar it still matches that card's height.
