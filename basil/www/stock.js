@@ -1183,6 +1183,11 @@
 			toast(`Saved ${body.name}`);
 			await loadStock();
 			renderView();
+			// You stay where you were, to edit the next one; if the edit moved this one (a new name in a list
+			// sorted by name), it's brought to the middle, clear of a phone's tab bar
+			const card = $(`#stock-list [data-act="product"][data-id="${CSS.escape(String(id))}"]`);
+			const r = card && card.getBoundingClientRect();
+			if (r && (r.top < 0 || r.bottom > innerHeight - 80)) card.scrollIntoView({ block: 'center' });
 		}
 		catch (e)
 		{

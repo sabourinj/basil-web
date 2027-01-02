@@ -1753,7 +1753,12 @@
 			v.innerHTML = topbar((NAV.find((n) => n.id === r) || pageOf(r) || {}).label) + `<div class="stack">${'<div class="skeleton"></div>'.repeat(5)}</div>`;
 			return;
 		}
+		// Drawing a view again keeps your place (sabourinj/Basil#41): a view empties itself and fills back
+		// in, and a layout read in between finds the page short and scrolls it to the top. Changing
+		// screens still starts at the top: route() scrolls there after this
+		const y = window.scrollY;
 		(B.views[r] || (pageOf(r) || {}).view || B.views.more)(v);
+		if (window.scrollY !== y) window.scrollTo(0, y);
 	}
 
 	// ---------------------------------------------------------------- sheet & toast
