@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - **Importing a recipe from a photo or file makes no products** ([#76](https://github.com/sabourinj/Basil/issues/76)). With Basil Server, an ingredient none of your products matches is kept as text, and the toast names them ("Not linked to stock: …") instead of listing new products.
 - **An imported recipe's ingredients link to generic products.** Gemini sees which products are generic ("Eggs (generic)") and picks one over a brand whenever it fits, so every brand's stock counts. It also sees the produce list's plain names, so "Roma tomatoes" link to your Tomatoes.
