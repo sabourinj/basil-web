@@ -94,7 +94,10 @@
 
 	async function loadFeed()
 	{
+		// The household's people, to keep service accounts out of Who: /users leaves them out (as Chores reads it)
+		const people = S.data.users == null ? get('/users').catch(() => null) : null;
 		const r = await get(feedUrl());
+		if (people) S.data.users = await people;
 		S.data.activity = r;
 		if (r.waiting != null) S.data.recentCount = r.waiting;
 	}
@@ -255,6 +258,15 @@
 		{ id: 'device', label: 'Device', title: 'Filter by device', more: true },
 		{ id: 'when', label: 'When', title: 'Filter by day', more: true }
 	];
+	// Who's choices: people only, not service accounts (a device or integration; sabourinj/Basil#33). The
+	// server lists those after the people, and /users leaves them out, so keep the ones /users has; all of
+	// them when /users couldn't be read
+	function whoOffered(a)
+	{
+		const people = a.people || [];
+		const users = Array.isArray(S.data.users) ? new Set(S.data.users.map((u) => String(u.id))) : null;
+		return people.filter((p) => !users || users.has(String(p.id))).map((p) => ({ v: String(p.id), label: p.name }));
+	}
 	// A filter's choices, as { v, label }: the ones the server offers, and any still picked that it no longer
 	// does, so they can be unticked
 	function choicesOf(id)
@@ -268,8 +280,11 @@
 		}
 		else if (id === 'who')
 		{
-			offered = (a.people || []).map((p) => ({ v: String(p.id), label: p.name }));
+			offered = whoOffered(a);
 			picked = pickedUsers().filter((x) => x !== NO_ONE);
+			// One picked before it was hidden keeps its name, so it can be unticked
+			const named = (x) => (a.people || []).find((p) => String(p.id) === x);
+			offered = offered.concat(picked.filter((x) => !offered.some((o) => o.v === x) && named(x)).map((x) => ({ v: x, label: named(x).name })));
 		}
 		else if (id === 'device')
 		{
@@ -442,7 +457,7 @@
 		const on = picked.has(it.id);
 		const d = drafts.get(it.id) || draftFrom(it);
 		const picture = d.preview ? `<div class="thumb xs"><img src="${esc(d.preview)}" alt=""></div>` : thumb(asProduct(it), 72, 'xs');
-		const cell = (k, label, max) => `<input data-rc="${k}" data-id="${it.id}" value="${esc(d[k])}" maxlength="${max}" aria-label="${label} of ${esc(it.name)}" placeholder="${k === 'brand' ? 'No brand' : ''}">`;
+		const cell = (k, label, max) => `<input data-rc="${k}" data-id="${it.id}" value="${esc(d[k])}" maxlength="${max}" aria-label="${label} of ${esc(it.name)}" ${k === 'brand' ? 'placeholder="No brand" list="recent-brands" autocomplete="off"' : ''}>`;
 		return `
 			<tr data-rid="${it.id}" class="${on ? 'picked' : ''} ${edited(it) ? 'dirty' : ''}">
 				<td class="pick"><button type="button" class="check ${on ? 'on' : ''}" data-act="recent-pick" data-id="${it.id}" aria-label="Select ${esc(it.name)}" aria-pressed="${on}">${icon('check')}</button></td>
@@ -468,6 +483,7 @@
 					</tr></thead>
 					<tbody>${items.map(tableRow).join('')}</tbody>
 				</table>
+				${B.brandList('recent-brands')}
 			</div>
 			<p class="faint recent-hint">Enter saves a row, Esc puts it back. Saving takes it off the list.</p>`;
 	}
