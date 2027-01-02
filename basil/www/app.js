@@ -2054,6 +2054,8 @@
 		C.recipeRequests = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_requests'));
 		// A recipe shared as a public link that opens without a sign-in (/basil/recipes/{id}/share)
 		C.recipeShare = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_share'));
+		// Share with Open Food Facts from Activity's To review: the server has an OFF account (/basil/off/products/{id})
+		C.offContribute = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('off_contribute'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
 		// ...and Gemini's few words on a dashboard's section, when the server has a Gemini key this user may use
