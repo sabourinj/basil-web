@@ -1152,7 +1152,7 @@
 		{ entity: 'product_groups', name: 'expiration_strategy', caption: 'Expiration Strategy', type: 'preset-list', config: { presets: { not_required: 'Not Required', ai_estimate: 'AI Estimate', user_entry: 'User Entry' }, default_value: 'ai_estimate' } },
 		{ entity: 'product_barcodes', name: 'auto_print_label', caption: 'Auto Print Label', type: 'checkbox' },
 		{ entity: 'products', name: 'do_not_buy', caption: 'Do Not Buy', type: 'checkbox' },
-		{ entity: 'products', name: 'parent_product', caption: 'Parent Product', type: 'checkbox' },
+		{ entity: 'products', name: 'parent_product', caption: 'Generic Product', type: 'checkbox' },
 		{ entity: 'products', name: 'leftover', caption: 'Leftover', type: 'checkbox' },
 		{ entity: 'meal_plan', name: 'instructions', caption: 'Instructions', type: 'text-multi-line' },
 		{ entity: 'meal_plan', name: 'ai_generated', caption: 'AI Generated', type: 'checkbox' },
@@ -2056,6 +2056,8 @@
 		C.recipeRequests = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_requests'));
 		// A recipe shared as a public link that opens without a sign-in (/basil/recipes/{id}/share)
 		C.recipeShare = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_share'));
+		// Share with Open Food Facts from Activity's To review: the server has an OFF account (/basil/off/products/{id})
+		C.offContribute = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('off_contribute'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
 		// ...and Gemini's few words on a dashboard's section, when the server has a Gemini key this user may use

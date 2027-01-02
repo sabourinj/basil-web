@@ -29,8 +29,8 @@
 
 	// On plan: recipes on the meal plan from today on and not yet marked done, with the first day each is on. One
 	// fetch of the plan's coming days for the whole list; grocy and Basil Server answer it alike
-	const loadPlanned = () => (flag('RECIPES') && B.can('meal_plan', 'view')
-		? get(`/objects/meal_plan?query[]=day>=${iso(today())}`).then(plannedRecipes).catch(() => new Map()) : Promise.resolve(new Map()));
+	const readPlanned = () => get(`/objects/meal_plan?query[]=day>=${iso(today())}`).then(plannedRecipes);
+	const loadPlanned = () => (flag('RECIPES') && B.can('meal_plan', 'view') ? readPlanned().catch(() => new Map()) : Promise.resolve(new Map()));
 	function plannedRecipes(rows)
 	{
 		const out = new Map();
@@ -545,11 +545,9 @@
 		{
 			await post('/objects/meal_plan', body);
 			toast(`Planned ${r.name} for ${B.when(slot.day, slot.section)}`);
-			// Added here rather than fetched again: just after opening, the plan's coming days would come from what
-			// was saved before this
-			const had = plannedOf(id);
-			if (S.data.recipesPlanned && slot.day >= iso(today()) && (!had || slot.day < had.day))
-				S.data.recipesPlanned.set(String(id), { day: slot.day, section: slot.section });
+			// Read again: a write outdates what Basil read before it (sabourinj/Basil#47). If that fails, what was
+			// shown stays
+			if (S.data.recipesPlanned) S.data.recipesPlanned = await readPlanned().catch(() => S.data.recipesPlanned);
 			if (S.route === 'recipes') drawList();
 			redrawOpen(id);
 		}
