@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Importing a recipe from a photo or file makes no products** ([#76](https://github.com/sabourinj/Basil/issues/76)). With Basil Server, an ingredient none of your products matches is kept as text, and the toast names them ("Not linked to stock: …") instead of listing new products.
+- **An imported recipe's ingredients link to generic products.** Gemini sees which products are generic ("Eggs (generic)") and picks one over a brand whenever it fits, so every brand's stock counts. It also sees the produce list's plain names, so "Roma tomatoes" link to your Tomatoes.
+- **An imported recipe gets the dish's photo.** When a picture you imported shows the finished dish, that part of your picture becomes the recipe's. Only a photo of the dish counts: never a drawing or a page of text, and nothing from a PDF or text file.
+- **Text-only ingredients on the recipe, in cooking mode and in the editor.** They're listed after the others, marked "Not linked to stock", with no stock status. In the editor each can be removed, or linked to a product: it then checks that one of the product's unit is in stock and reads as written ("6 tortillas").
+- **A count reads with the word you pick.** An ingredient that only checks some is in stock and reads "6 chicken nuggets" offers chips in its editor: "chicken", "nuggets" and "chicken nuggets". Tapping one makes it read "6 nuggets". The stock check stays the same.
+
 ## 0.7.3
 
 - **A recipe's Request it is now just Request**, as on Android and iOS.

@@ -22,9 +22,11 @@
 		let steps, ingredients;
 		try
 		{
-			const [st, resolved] = await Promise.all([B.loadSteps(id), get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), B.loadConversions()]);
+			const [st, resolved, texts] = await Promise.all([B.loadSteps(id), get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), B.loadTextIngredients(id), B.loadConversions()]);
 			steps = st;
-			ingredients = resolved.map((x) => Object.assign(B.ingredientText(x), { note: x.note || '', group: (x.ingredient_group || '').trim() }));
+			ingredients = resolved.map((x) => Object.assign(B.ingredientText(x), { note: x.note || '', group: (x.ingredient_group || '').trim() }))
+				// Text-only ingredients last: linked to no product, so no stock is checked or used for them
+				.concat(texts.map((g) => ({ name: g.name, amount: g.amount_text || '', note: g.note || '', group: '', text: true })));
 		}
 		catch (e) { leave(); return toast("Couldn't open cooking mode: " + e.message, { error: true }); }
 		if (!steps.length) { leave(); return toast(`${r.name} has no steps yet. Add them with Edit.`, { error: true }); }
@@ -59,7 +61,7 @@
 						<div class="cook-n">${icon('check')}</div>
 						<p>Enjoy your ${esc(r.name)}!</p>
 						<div class="cook-end">
-							${ingredients.length && B.flag('STOCK') && B.can('recipes', 'edit') ? `<button class="btn primary" data-k="consume">${icon('dining')}Take the ingredients out of stock</button>` : ''}
+							${ingredients.some((g) => !g.text) && B.flag('STOCK') && B.can('recipes', 'edit') ? `<button class="btn primary" data-k="consume">${icon('dining')}Take the ingredients out of stock</button>` : ''}
 							<button class="btn" data-k="close">Close</button>
 							<button class="btn ghost" data-k="first">Back to step 1</button>
 						</div>
@@ -75,7 +77,7 @@
 				<div class="cook-ings-head"><b>Ingredients</b><span class="muted">${esc(nf.format(servings))} serving${servings === 1 ? '' : 's'} · tap one to tick it off</span>
 					<button class="cook-btn" data-k="ings" aria-label="Close ingredients">${icon('x')}</button></div>
 				${ingredients.length ? `<ul>${ingredients.map((g) => `<li><button data-k="tick"><span class="box">${icon('check', 'tiny')}</span>
-					<span class="what"><b>${esc(g.name)}</b>${g.note || g.group ? `<small>${esc([g.group, g.note].filter(Boolean).join(' · '))}</small>` : ''}</span><em>${esc(g.amount)}</em></button></li>`).join('')}</ul>`
+					<span class="what"><b>${esc(g.name)}</b>${g.note || g.group ? `<small>${esc([g.group, g.note].filter(Boolean).join(' · '))}</small>` : ''}${g.text ? '<small>Not linked to stock</small>' : ''}</span><em>${esc(g.amount)}</em></button></li>`).join('')}</ul>`
 					: '<p class="muted">This recipe has no ingredients listed.</p>'}
 			</div>`;
 		document.body.append(el);

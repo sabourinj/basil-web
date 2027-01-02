@@ -5364,6 +5364,20 @@ button.ingredient:hover {
 	color: var(--danger);
 }
 
+/* A text-only ingredient: linked to no product, so no stock status */
+.ingredient.text-only .mark {
+	background: var(--surface-2);
+	color: var(--text-3);
+}
+
+.ingredients.edit .ingredient.text-only {
+	gap: 6px;
+}
+
+.ingredients.edit .ingredient.text-only em {
+	margin-right: 6px;
+}
+
 .ingredient .what {
 	flex: 1;
 	min-width: 0;
