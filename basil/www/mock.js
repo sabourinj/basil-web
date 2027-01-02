@@ -141,6 +141,9 @@
 	const users = [{ id: 1, username: 'demo', display_name: 'Demo' }, { id: 2, username: 'sam', display_name: 'Sam' }];
 	// Basil Server's recipe requests: [recipe, user], each person once
 	let requests = [[1, 2]];
+	// Recipes shared as public links (Basil Server's /basil/recipes/{id}/share): recipe id -> token
+	const shared = new Map();
+	const shareState = (id) => { const t = shared.get(String(id)); return t ? { shared: true, token: t, path: '/share/' + t, url: 'https://basil.example.org/share/' + t } : { shared: false, token: null, path: null, url: null }; };
 	function recipeRequests()
 	{
 		const out = [];
@@ -746,6 +749,7 @@
 			if (path === '/stock/volatile') return { missing_products: missing(), due_products: [], overdue_products: [], expired_products: [] };
 			if (path === '/recipes/fulfillment') return fulfillment();
 			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
+			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/share$/))) return shareState(m[1]);
 			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
 			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
 			if (path === '/basil/activity') return activityFeed(new URLSearchParams(qs || ''));
@@ -977,6 +981,11 @@
 				const row = meal_plan.find((x) => x.id == m[1]);
 				if (row && row.recipe_id) requests = requests.filter((q) => q[0] != row.recipe_id);
 			}
+			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/share$/)))
+			{
+				if (!shared.has(m[1])) shared.set(m[1], (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())));
+				return shareState(m[1]);
+			}
 			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/request$/)))
 			{
 				if (!requests.some((q) => q[0] == m[1] && q[1] === 1)) requests.push([parseInt(m[1], 10), 1]);
@@ -1028,6 +1037,7 @@
 			}
 		}
 
+		if (method === 'DELETE' && (m = path.match(/^\/basil\/recipes\/(\d+)\/share$/))) { shared.delete(m[1]); return shareState(m[1]); }
 		if (method === 'DELETE' && (m = path.match(/^\/basil\/recipes\/(\d+)\/request$/)))
 		{
 			requests = requests.filter((q) => !(q[0] == m[1] && q[1] === 1));

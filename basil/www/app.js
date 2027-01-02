@@ -2038,6 +2038,8 @@
 		// Ingredient amounts that look like the wrong unit (2 eggs kept as 2 packs), asked about on a recipe
 		C.recipeChecks = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_amount_checks'));
 		C.recipeRequests = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_requests'));
+		// A recipe shared as a public link that opens without a sign-in (/basil/recipes/{id}/share)
+		C.recipeShare = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_share'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)
 		C.dashboards = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('dashboards'));
 		// ...and Gemini's few words on a dashboard's section, when the server has a Gemini key this user may use

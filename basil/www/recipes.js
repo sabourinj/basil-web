@@ -236,7 +236,7 @@
 	{
 		try
 		{
-			const [resolved, steps, checks] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadChecks(id), loadConversions()]);
+			const [resolved, steps, checks] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadChecks(id), loadConversions(), loadShare(id)]);
 			if (!sheet.isConnected) return;
 			setChecks(id, checks);
 			const r = recipeOf(id);
@@ -342,6 +342,8 @@
 					<button class="btn" data-act="recipe-edit" data-id="${r.id}">${icon('pencil')}Edit</button>
 					${C.recipeRequests ? `<button class="btn ${q && q.mine ? 'on' : ''}" data-act="recipe-request" data-id="${r.id}" aria-pressed="${q && q.mine ? 'true' : 'false'}"
 						title="${q && q.mine ? 'Take back your request' : 'Ask for it to be made; it stays until it\'s marked done on the meal plan'}">${icon(q && q.mine ? 'thumbUp' : 'thumbUpLine')}${q && q.mine ? 'Requested' : 'Request it'}</button>` : ''}
+					${C.recipeShare ? `<button class="btn ${shareOf(r.id) ? 'on' : ''}" data-act="recipe-share" data-id="${r.id}"
+						title="${shareOf(r.id) ? 'Shared: anyone with the link can see it. Copy the link, or stop sharing' : 'A link anyone can open, without signing in, to see the recipe and cook it'}">${icon('link')}${shareOf(r.id) ? 'Shared' : 'Share'}</button>` : ''}
 				</div>
 			</div>
 			${q ? `<div class="request-line">${icon('thumbUp', 'tiny')}Requested by ${esc(whoAsked(q))}</div>` : ''}
@@ -356,6 +358,89 @@
 			${f && parseFloat(f.costs) > 0 ? `<div class="faint" style="margin:8px 4px 0">About ${esc(money(parseFloat(f.costs)))} at last prices</div>` : ''}
 			${steps.length ? `<div class="section-label" style="margin-top:16px">Instructions</div>
 				<ol class="card recipe-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`;
+	}
+
+	// ---------------------------------------------------------------- sharing
+
+	// A recipe's public link (Basil Server's /basil/recipes/{id}/share), once its sheet has been opened
+	const shares = new Map();
+	const shareOf = (id) => { const s = shares.get(String(id)); return s && s.shared ? s : null; };
+	function loadShare(id)
+	{
+		if (!C.recipeShare) return Promise.resolve(null);
+		return get(`/basil/recipes/${id}/share`).then((s) => { shares.set(String(id), s); return s; }).catch(() => null);
+	}
+
+	// The whole link: at the server's public address, or the address this browser reaches it at. Behind
+	// Home Assistant Basil Web doesn't know one, and the admin page's Public address gives it.
+	function shareLink(s)
+	{
+		if (!s || !s.shared) return null;
+		if (s.url) return s.url;
+		const server = String(C.serverUrl || '').replace(/\/+$/, '');
+		return /^https?:\/\//i.test(server) ? server + s.path : null;
+	}
+
+	async function copyText(text, input)
+	{
+		try { await navigator.clipboard.writeText(text); return true; }
+		catch (e)
+		{
+			// No clipboard API (plain http): select it, and the older command copies it
+			if (!input) return false;
+			input.focus();
+			input.select();
+			try { return document.execCommand('copy'); } catch (e2) { return false; }
+		}
+	}
+
+	async function shareRecipe(id)
+	{
+		const r = recipeOf(id);
+		if (!r) return;
+		let s = shareOf(id);
+		if (!s)
+		{
+			try { s = await put(`/basil/recipes/${id}/share`); shares.set(String(id), s); }
+			catch (e) { toast(e.message, { error: true }); return; }
+			redrawOpen(id);
+		}
+		const link = shareLink(s);
+		if (link && await copyText(link)) toast('Link copied. Anyone with it can see the recipe.');
+		const canShare = !!(link && navigator.share);
+		const what = await dialog(`
+			<div class="dlg-icon">${icon('link')}</div>
+			<h3>${esc(r.name)} is shared</h3>
+			<p>Anyone with the link can see the recipe and cook it step by step, without signing in. They see its name, picture, ingredients and steps, nothing else of yours.</p>
+			${link ? `<div class="field"><label for="share-link">Link</label><input id="share-link" readonly value="${esc(link)}"></div>`
+				: `<p class="faint">Set Basil Server's public address (on its admin page, under Public address) to get a link others can open. The recipe's page is at ${esc(s.path)} on the server.</p>`}
+			<div class="dlg-btns">
+				<button class="btn danger" data-dlg="stop">Stop sharing</button>
+				${canShare ? '<button class="btn" data-dlg="send">Send…</button>' : ''}
+				${link ? '<button class="btn primary" data-dlg="copy">Copy link</button>' : '<button class="btn primary" data-dlg="cancel">Done</button>'}
+			</div>`, (box) =>
+		{
+			const input = box.querySelector('#share-link');
+			if (input) input.addEventListener('focus', () => input.select());
+		});
+		if (what === 'copy')
+		{
+			if (await copyText(link)) toast('Link copied');
+			else toast(`Copy the link: ${link}`, { error: true });
+		}
+		else if (what === 'send') navigator.share({ title: r.name, text: `${r.name}, from Basil`, url: link }).catch(() => {});
+		else if (what === 'stop') await stopSharing(id);
+	}
+
+	async function stopSharing(id)
+	{
+		const r = recipeOf(id);
+		if (!await confirmDialog({ title: `Stop sharing ${r ? r.name : 'this recipe'}?`, icon: 'link', danger: true, ok: 'Stop sharing',
+			body: 'The link stops working for anyone who has it. Sharing again makes a new link.' })) return;
+		try { shares.set(String(id), await del(`/basil/recipes/${id}/share`)); }
+		catch (e) { toast(e.message, { error: true }); return; }
+		toast('Stopped sharing: the link no longer works');
+		redrawOpen(id);
 	}
 
 	function redrawOpen(id)
@@ -979,6 +1064,7 @@
 		recipe: (el) => openRecipe(el.dataset.id),
 		'recipe-filter': (el) => { S.ui.recipeFilter = el.dataset.id; renderView(); },
 		'recipe-request': (el) => toggleRequest(el),
+		'recipe-share': (el) => shareRecipe(el.dataset.id),
 		'recipe-servings': (el) => changeServings(el.dataset.id, parseInt(el.dataset.n, 10)),
 		'recipe-cookmode': (el) => B.cookMode(el.dataset.id),
 		'recipe-shop': (el) => shopMissing(el.dataset.id),
