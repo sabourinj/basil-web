@@ -846,9 +846,14 @@
 		if (!files || !files.length) return;
 		const sheet = openSheet(`<div class="grab"></div><h2>Importing a recipe</h2>
 			<div class="ideas-loading"><canvas class="salad" width="360" height="300"></canvas>
-			<b data-import-step>Reading ${files.length === 1 ? 'it' : `the ${files.length} pages`}…</b></div>`);
+			<b data-import-step>Reading ${files.length === 1 ? 'it' : `the ${files.length} pages`}…</b>
+			<p class="faint">This takes a while. You can look around Basil meanwhile; Recipes sparkles when it's ready.</p></div>`);
 		B.chefJuggle(sheet.querySelector('canvas'));
 		const step = (t) => { const el = sheet.querySelector('[data-import-step]'); if (el) el.textContent = t; };
+		// Whether the import's sheet is still the one in front: tapping outside closes it (the import carries
+		// on), and another sheet may have taken its place. Only its own sheet is closed when it's done.
+		const watching = () => sheet.isConnected && sheet.classList.contains('open');
+		const done = () => { if (sheet.isConnected) closeSheet(true); };
 		try
 		{
 			const parts = [];
@@ -880,18 +885,44 @@
 			}
 			await Promise.all([loadRecipes(), made.some((g) => g.created) ? B.loadStock().catch(() => {}) : null]);
 			if (S.route === 'recipes') renderView();
-			closeSheet(true);
-			openRecipe(id);
+			const here = watching();
+			done();
 			const added = made.filter((g) => g.created).map((g) => g.product_name);
 			const text = made.filter((g) => g.text).map((g) => g.name);
 			const left = made.filter((g) => g.skipped).map((g) => g.name);
-			toast(`Imported ${body.name}${added.length ? `. New product${added.length === 1 ? '' : 's'} for what's missing: ${added.join(', ')}` : ''}${text.length ? `. Not linked to stock: ${text.join(', ')}` : ''}${left.length ? `. Left out as staples: ${left.join(', ')}` : ''}`);
+			const msg = `Imported ${body.name}${added.length ? `. New product${added.length === 1 ? '' : 's'} for what's missing: ${added.join(', ')}` : ''}${text.length ? `. Not linked to stock: ${text.join(', ')}` : ''}${left.length ? `. Left out as staples: ${left.join(', ')}` : ''}`;
+			if (here)
+			{
+				openRecipe(id);
+				toast(msg);
+			}
+			else
+			{
+				// You went elsewhere: Recipes sparkles, and the recipe opens when you come to it (as meal ideas do)
+				if (S.route !== 'recipes')
+				{
+					S.ui.recipeNews = id;
+					renderNav();
+				}
+				toast(msg, { action: 'Open', onAction: () => openImported(id) });
+			}
 		}
 		catch (e)
 		{
-			closeSheet(true);
+			done();
 			toast("Couldn't import the recipe: " + e.message, { error: true });
 		}
+	}
+
+	// The toast's Open, for a recipe imported while you were elsewhere. It never replaces a sheet you have
+	// open (an edit in progress): then Recipes keeps sparkling and opens it when you come to it.
+	function openImported(id)
+	{
+		if (document.querySelector('.sheet.open')) return toast('It\'s on Recipes when you\'re done here');
+		if (S.route !== 'recipes') { location.hash = '#/recipes'; return; }
+		S.ui.recipeNews = null;
+		renderNav();
+		openRecipe(id);
 	}
 
 	async function openEditor(id)
@@ -1295,7 +1326,11 @@
 	B.on('route', (r) =>
 	{
 		if (r !== 'recipes' || !S.loaded) return;
-		loadRecipes().then(renderView).catch((e) => toast(e.message, { error: true }));
+		// A recipe imported while you were elsewhere opens when you come to Recipes
+		const news = S.ui.recipeNews;
+		if (news) { S.ui.recipeNews = null; renderNav(); }
+		loadRecipes().then(renderView).then(() => { if (news && recipeOf(news) && !document.querySelector('.sheet.open')) openRecipe(news); })
+			.catch((e) => toast(e.message, { error: true }));
 	});
 
 	Object.assign(actions, {

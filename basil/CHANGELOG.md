@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Importing a recipe says you can leave while Gemini reads it** ([#84](https://github.com/sabourinj/Basil/issues/84)), as meal ideas do: "This takes a while. You can look around Basil meanwhile; Recipes sparkles when it's ready." If you went elsewhere, Recipes (and More, when Recipes is on it) sparkles, the toast has Open, and the recipe opens when you come to Recipes. When it finishes it no longer closes whatever sheet you had open then (an Edit product in progress lost its changes); it closes only its own.
+
 ## 0.8.2
 
 - **Activity's To review leaves out produce, and each row can be deleted** ([#81](https://github.com/sabourinj/Basil/issues/81)). Produce from the produce picker, picked by name or by the PLU code on its sticker, already has a clean name and its PLU as a barcode, so it no longer waits to be looked over (Basil Server leaves it out). A row's new Delete button deletes the product, after Edit product's warning; if some is in stock, the warning starts with it, as in "Milk has 2 gallons in stock."
