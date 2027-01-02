@@ -1738,13 +1738,15 @@
 		catch (e) { C.navOrder = before; renderNav(); toast('Couldn’t save the menu: ' + e.message); }
 	}
 
-	// [ico]: an icon before the title, where the title shows (a custom list's own)
-	function topbar(title, extra, ico)
+	// [ico]: an icon before the title, where the title shows (a custom list's own); [beside]: buttons
+	// right after the title, like a custom list's Edit fields pencil
+	function topbar(title, extra, ico, beside)
 	{
 		return `
 			<header class="topbar">
 				<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
 				<h1 class="page-title">${ico ? icon(ico, 'title-ico') : ''}${esc(title || '')}</h1>
+				${beside ? `<span class="title-beside">${beside}</span>` : ''}
 				${extra || ''}
 				${B.offline ? B.offline.pill() : ''}
 				<button class="icon-btn" data-act="refresh" title="Refresh">${icon('refresh')}</button>
