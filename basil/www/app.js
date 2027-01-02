@@ -1751,8 +1751,8 @@
 				<a class="brand" href="#/stock" aria-label="Basil">${brandMark()}</a>
 				<h1 class="page-title">${ico ? icon(ico, 'title-ico') : ''}${esc(title || '')}</h1>
 				${beside ? `<span class="title-beside">${beside}</span>` : ''}
-				${extra || ''}
 				${B.offline ? B.offline.pill() : ''}
+				${extra || ''}
 				<button class="icon-btn" data-act="refresh" title="Refresh">${icon('refresh')}</button>
 				<button class="icon-btn" data-act="settings" title="Settings">${icon('settings')}</button>
 			</header>`;

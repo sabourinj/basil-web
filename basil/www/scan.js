@@ -100,9 +100,9 @@
 		// result coming up under it, and the modes at the bottom, under the thumb
 		v.innerHTML = `
 			${topbar('Scan', `
-				<button class="icon-btn" data-act="leftovers" title="Add leftovers">${icon('takeout')}</button>
+				<button class="icon-btn ${S.ui.transfer ? 'on' : ''}" data-act="transfer" title="Move">${icon('moveDown')}</button>
 				<button class="icon-btn" data-act="new-product" title="New product">${icon('plus')}</button>
-				<button class="icon-btn ${S.ui.transfer ? 'on' : ''}" data-act="transfer" title="Move">${icon('moveDown')}</button>`)}
+				<button class="icon-btn" data-act="leftovers" title="Add leftovers">${icon('takeout')}</button>`)}
 			<div class="scan-screen" id="scan-screen">
 				<div class="scan-input-row">
 					<label class="search">
