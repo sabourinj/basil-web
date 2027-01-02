@@ -265,7 +265,9 @@
 				kpi('thrown_out_value', 'Money thrown out', 'money', Math.round(14 * scale), Math.round(11 * scale), 'down'),
 				kpi('used_in_time', 'Used in time', 'percent', 86, 79, 'up', `${Math.round(18 * scale)} of ${Math.round(21 * scale)} things with a date`),
 				kpi('bought', 'Bought', 'count', Math.round(19 * scale), Math.round(22 * scale)),
-				kpi('used', 'Used', 'count', Math.round(33 * scale), Math.round(30 * scale))
+				kpi('used', 'Used', 'count', Math.round(33 * scale), Math.round(30 * scale)),
+				// Basil Server adds it where it has an Open Food Facts account (#54)
+				kpi('off_shared', 'Shared with Open Food Facts', 'count', Math.round(4 * scale), Math.round(2 * scale), 'up', `${Math.round(9 * scale)} photos · 12 in all`)
 			],
 			charts: [
 				{ key: 'spent', title: 'Spent', type: 'bars', kind: 'money', series: [{ label: 'Spent', values: spent }] },
