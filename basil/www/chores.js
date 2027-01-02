@@ -177,31 +177,35 @@
 	{
 		const all = S.data.chores.filter((c) => { const d = defOf(c.chore_id); return !d || d.active != 0; });
 		const assigned = all.some((c) => c.next_execution_assigned_to_user_id);
-		const byPerson = assigned && prefs.choresView === 'person';
-		const onlyMine = !!S.ui.choresMine && assigned;
+		// By due date, By person or Mine (the chores that are the signed-in user's turn). The last two only
+		// mean something once someone is assigned to a chore, and Mine once Basil knows who is signed in
+		const canMine = C.userId != null;
+		const view = !assigned || (prefs.choresView === 'mine' && !canMine) ? 'when' : prefs.choresView;
+		const byPerson = view === 'person';
+		const onlyMine = view === 'mine';
+		const viewBtn = (v, label) => `<button type="button" class="${view === v ? 'on' : ''}" data-act="chores-view" data-v="${v}" aria-pressed="${view === v}">${label}</button>`;
 		const shown = (onlyMine ? all.filter(mine) : all).map((c) => ({ c, due: dueOf(c) }))
 			.sort((a, b) => a.due.rank - b.due.rank || String(a.c.next_estimated_execution_time).localeCompare(String(b.c.next_estimated_execution_time)) || a.c.chore_name.localeCompare(b.c.chore_name));
 		v.innerHTML = `
 			${topbar('Chores', links() ? `<a class="icon-btn" href="${U('/choresoverview')}" title="Chores in Grocy">${icon('external')}</a>` : '')}
 			${assigned ? `<div class="chore-filters">
-				<div class="seg chore-views" role="group" aria-label="Show chores"><button type="button" class="${byPerson ? '' : 'on'}" data-act="chores-view" data-v="when" aria-pressed="${!byPerson}">By when</button><button type="button" class="${byPerson ? 'on' : ''}" data-act="chores-view" data-v="person" aria-pressed="${byPerson}">By person</button></div>
-				<div class="seg chore-views" role="group" aria-label="Whose chores"><button type="button" class="${onlyMine ? '' : 'on'}" data-act="chores-mine" data-id="" aria-pressed="${!onlyMine}">Everyone’s</button><button type="button" class="${onlyMine ? 'on' : ''}" data-act="chores-mine" data-id="1" aria-pressed="${onlyMine}">My turn</button></div>
+				<div class="seg chore-views" role="group" aria-label="Show chores">${viewBtn('when', 'By due date')}${viewBtn('person', 'By person')}${canMine ? viewBtn('mine', 'Mine') : ''}</div>
 			</div>` : ''}
 			<button class="fab" data-act="chore-edit" data-id="" title="Add chore" aria-label="Add chore">${icon('plus')}</button>
-			${byPerson ? renderByPerson(all, onlyMine) : shown.length ? GROUPS.map((g) =>
+			${byPerson ? renderByPerson(all) : shown.length ? GROUPS.map((g) =>
 			{
 				const rows = shown.filter((x) => x.due.rank === g.rank);
 				if (!rows.length) return '';
 				return `<div class="section-label">${esc(g.label)} <span class="n">${rows.length}</span></div><div class="grid" style="margin-bottom:18px">${rows.map(choreCard).join('')}</div>`;
 			}).join('')
-			: all.length ? `<div class="empty">${icon('checkCircle')}<b>Nothing is your turn</b><div>Everyone’s chores are under Everyone’s.</div></div>`
+			: all.length ? `<div class="empty">${icon('checkCircle')}<b>Nothing is your turn</b><div>Everyone’s chores are under By due date.</div></div>`
 			: `<div class="empty">${icon('home')}<b>No chores yet</b><div>Add the jobs that come round again, like watering plants or changing the bed, and Basil shows when each is due.</div></div>`}`;
 	}
 
 	// By person: everyone who takes turns at something, each with what's late, due today and coming up
 	// (within the due-soon days). Chores nobody is assigned to come last, below their own divider and in a
 	// tinted card with a group icon, so they read as a shared pool rather than as one more person
-	function renderByPerson(all, onlyMine)
+	function renderByPerson(all)
 	{
 		const ids = new Set(all.filter((c) => c.next_execution_assigned_to_user_id).map((c) => String(c.next_execution_assigned_to_user_id)));
 		for (const d of S.data.choreDefs)
@@ -212,13 +216,6 @@
 		for (const c of all)
 			if (c.next_execution_assigned_user && !people.some((u) => u.id == c.next_execution_assigned_to_user_id)) people.push(c.next_execution_assigned_user);
 		const cols = people.map((u) => ({ id: u.id, name: userName(u), me: C.userId != null && u.id == C.userId, chores: all.filter((c) => c.next_execution_assigned_to_user_id == u.id) }));
-		// My turn: just your own card
-		if (onlyMine)
-		{
-			const me = cols.find((x) => x.me);
-			return me ? `<div class="grid chore-people">${personCard(me)}</div>`
-				: `<div class="empty">${icon('checkCircle')}<b>Nothing is your turn</b><div>Everyone’s chores are under Everyone’s.</div></div>`;
-		}
 		const anyone = all.filter((c) => !c.next_execution_assigned_to_user_id);
 		const shared = anyone.length ? `${cols.length ? '<div class="section-label chore-shared">Shared · anyone can do these</div>' : ''}${personCard({ id: null, name: 'Anyone', chores: anyone })}` : '';
 		return `<div class="grid chore-people">${cols.map(personCard).join('')}${shared}</div>`;
@@ -688,7 +685,6 @@
 		'chore-delete': (el) => deleteChore(el.dataset.id),
 		'chore-pause': (el) => pauseChore(el.dataset.id),
 		'chore-reschedule': (el) => rescheduleChore(el.dataset.id),
-		'chores-mine': (el) => { B.setChoresMine(!!el.dataset.id); renderView(); },
 		'chores-view': (el) => { setPref('choresView', el.dataset.v); renderView(); }
 	});
 

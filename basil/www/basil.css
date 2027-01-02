@@ -5064,7 +5064,7 @@ button.set-row:hover {
 	margin-top: 4px;
 }
 
-/* Chores: [By when | By person] and [Everyone's | My turn] side by side on one row, even on a phone,
+/* Chores: [By due date | By person | Mine] on one row, even on a phone,
    and a card per person with a row per chore */
 .chore-filters {
 	display: flex;

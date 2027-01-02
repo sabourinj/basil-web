@@ -216,28 +216,29 @@
 	};
 	const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 	const prefs = Object.assign({}, PREF_DEFAULTS, readJson(PREFS_KEY) || {});
+	if (!['when', 'person', 'mine'].includes(prefs.choresView)) prefs.choresView = 'when';
 	function setPref(key, value)
 	{
-		if (key === 'choresView' && value !== 'person') value = 'when';
+		if (key === 'choresView') value = choresView(value);
 		prefs[key] = value;
 		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-		if (VIEW_KEYS[key] && C.viewSync) saveViews({ [VIEW_KEYS[key]]: value });
+		// Mine is the server's chores_mine; By due date and By person are its chores_view, with Mine off
+		if (key === 'choresView' && C.viewSync) saveViews(value === 'mine' ? { chores_mine: true } : { chores_view: value, chores_mine: false });
+		else if (VIEW_KEYS[key] && C.viewSync) saveViews({ [VIEW_KEYS[key]]: value });
 		emit('prefs', key, value);
 	}
 
-	// How this user likes lists shown: Stock's sort and view, Chores' view and My turn filter, each custom list's
-	// view, and Plan's days to show. Basil Server keeps them (view_prefs) so they follow the person; this
-	// browser keeps a copy. On grocy they stay in this browser, and My turn isn't kept at all. A server
-	// that doesn't send plan_days (before 0.8.15) doesn't keep it, so this browser keeps its own
+	// How this user likes lists shown: Stock's sort and view, Chores' view, each custom list's view, and Plan's
+	// days to show. Basil Server keeps them (view_prefs) so they follow the person; this browser keeps a copy.
+	// On grocy they stay in this browser. A server that doesn't send plan_days (before 0.8.15) doesn't keep
+	// it, so this browser keeps its own.
+	// Chores' view is By due date ('when'), By person or Mine. Anything else, such as a choice that no longer
+	// exists, is By due date
+	const choresView = (v) => (['when', 'person', 'mine'].includes(v) ? v : 'when');
 	const VIEW_KEYS = { sort: 'stock_sort', stockView: 'stock_view', choresView: 'chores_view', entityViews: 'entities', planDays: 'plan_days' };
 	function saveViews(body)
 	{
 		put('/basil/me/views', body).catch(() => toast('Couldn’t save that on the server'));
-	}
-	function setChoresMine(on)
-	{
-		S.ui.choresMine = !!on;
-		if (C.viewSync) saveViews({ chores_mine: !!on });
 	}
 	async function loadViews()
 	{
@@ -253,6 +254,7 @@
 			if (prefs.sort && prefs.sort !== 'smart') local.stock_sort = prefs.sort;
 			if (prefs.stockView && prefs.stockView !== 'grid') local.stock_view = prefs.stockView;
 			if (prefs.choresView === 'person') local.chores_view = 'person';
+			if (prefs.choresView === 'mine') local.chores_mine = true;
 			if (prefs.entityViews && Object.keys(prefs.entityViews).length) local.entities = prefs.entityViews;
 			if (Object.keys(local).length) v = (await put('/basil/me/views', local).catch(() => null)) || v;
 		}
@@ -265,13 +267,13 @@
 			v = (await put('/basil/me/views', { plan_days: +prefs.planDays }).catch(() => null)) || v;
 		if (!ACT_AS && !synced.includes(mark)) localStorage.setItem(VIEWS_SYNCED_KEY, JSON.stringify(synced.concat(mark).slice(-20)));
 		prefs.sort = v.stock_sort || 'smart';
-		prefs.choresView = v.chores_view === 'person' ? 'person' : 'when';
+		// The server keeps Mine as chores_mine, beside chores_view: Mine wins (it was the My turn filter)
+		prefs.choresView = v.chores_mine ? 'mine' : choresView(v.chores_view);
 		prefs.entityViews = Object.assign({}, v.entities || {});
 		// A server from before 0.8.43 doesn't keep Stock's view, so this browser keeps its own
 		if ('stock_view' in v) prefs.stockView = ['list', 'tiles'].includes(v.stock_view) ? v.stock_view : 'grid';
 		if (keepsDays) prefs.planDays = [1, 3, 5, 7].includes(+v.plan_days) ? +v.plan_days : 3;
 		localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-		S.ui.choresMine = !!v.chores_mine;
 	}
 	// Gemini runs with a key saved in this browser, or through Basil Server or the add-on, which add their own
 	// An admin can turn AI off for a user on Basil Server: then not even a key of their own works
@@ -1980,7 +1982,7 @@
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
 		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
-		prefs, setPref, setChoresMine, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
+		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,
 		productPictureUrl, shrinkImage, newPictureName, setProductPicture, fetchPicture, iconPicture, uploadUserfile, uploadUserfileNamed, choosePhoto, photoMenu, viewPhoto,
 		THEMES, labels, printEntry, printProduct, sound, buzz, dialog, dlgTitle, confirmDialog, pickDialog, numberDialog, dateDialog,
