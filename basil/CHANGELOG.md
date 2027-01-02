@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
+- **Movies lookup** ([#38](https://github.com/sabourinj/Basil/issues/38)). A custom field can look a movie up by its disc's barcode or a typed title, through Basil Server. When TMDB filled a field, its logo and notice show under it, as TMDB's terms ask.
 - **Parent product is now Generic product** ([#52](https://github.com/sabourinj/Basil/issues/52)), and Edit product shows it right under Product group instead of inside More settings: both say what kind of thing a product is.
 - **A change shows at once after opening Basil** ([#47](https://github.com/sabourinj/Basil/issues/47)). For half a minute after Basil opened, reading something again right after changing it could give the answer from before the change (a recipe just planned wasn't on the plan yet). A change now outdates what was read before it.
 - **Dashboards shows what was shared with Open Food Facts** ([#54](https://github.com/sabourinj/Basil/issues/54)). Stock's figures gain "Shared with Open Food Facts" when Basil Server has an account; it comes from the server, so this is only the demo's copy.
