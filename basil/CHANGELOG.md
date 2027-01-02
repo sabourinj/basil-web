@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A recipe's card: Edit is a pencil by its name, and Request it and Share sit side by side.** The pencil right after the recipe's name opens the editor, as a custom list's Edit fields became a pencil by its name; "Add steps" stays where it was for a recipe without steps. Request it and Share now share a row (after Missing to list and Plan it, or ahead of Missing to list where there's no meal plan) ([sabourinj/Basil#36](https://github.com/sabourinj/Basil/issues/36)).
+
 ## 0.6.0
 
 - **Movies lookup** ([#38](https://github.com/sabourinj/Basil/issues/38)). A custom field can look a movie up by its disc's barcode or a typed title, through Basil Server. When TMDB filled a field, its logo and notice show under it, as TMDB's terms ask.

@@ -356,22 +356,25 @@
 		const short = resolved.filter((x) => x.need_fulfilled_with_shopping_list != 1).length;
 		const inPlan = flag('RECIPES') && !!B.slotPicker;
 		const q = requestOf(r.id);
+		// Request it and Share side by side: after Missing to list and Plan it, or before Missing to list when
+		// there's no Plan it, so a button left alone is the last and fills its row
+		const shopBtn = `<button class="btn" data-act="recipe-shop" data-id="${r.id}" ${short ? '' : 'disabled'}>${icon('cart')}Missing to list</button>`;
 		return `
 			<div class="grab"></div>
-			<h2>${esc(r.name)}</h2>
+			<h2>${esc(r.name)}<button class="icon-btn title-edit" data-act="recipe-edit" data-id="${r.id}" title="Edit the recipe" aria-label="Edit ${esc(r.name)}">${icon('pencil')}</button></h2>
 			<div class="sheet-head ${r.picture_file_name || r._emoji ? '' : 'no-pic'}">
 				${r.picture_file_name && !window.BasilMockApi ? `<span data-act="photo" data-path="${esc(picturePath(r, 256))}">${recipeThumb(r, 'lg')}</span>` : r._emoji ? recipeThumb(r, 'lg') : ''}
 				<div class="action-grid">
 					${steps.length
 						? `<button class="btn primary wide" data-act="recipe-cookmode" data-id="${r.id}" title="Cooking mode: one step at a time, full screen">${icon('utensils')}Cook step by step</button>`
 						: `<button class="btn primary wide" data-act="recipe-edit" data-id="${r.id}" title="Add the instructions, one step each, to cook it step by step">${icon('pencil')}Add steps</button>`}
-					<button class="btn" data-act="recipe-shop" data-id="${r.id}" ${short ? '' : 'disabled'}>${icon('cart')}Missing to list</button>
+					${inPlan ? shopBtn : ''}
 					${inPlan ? `<button class="btn" data-act="recipe-plan" data-id="${r.id}">${icon('calendar')}Plan it</button>` : ''}
-					<button class="btn" data-act="recipe-edit" data-id="${r.id}">${icon('pencil')}Edit</button>
 					${C.recipeRequests ? `<button class="btn ${q && q.mine ? 'on' : ''}" data-act="recipe-request" data-id="${r.id}" aria-pressed="${q && q.mine ? 'true' : 'false'}"
 						title="${q && q.mine ? 'Take back your request' : 'Ask for it to be made; it stays until it\'s marked done on the meal plan'}">${icon(q && q.mine ? 'thumbUp' : 'thumbUpLine')}${q && q.mine ? 'Requested' : 'Request it'}</button>` : ''}
 					${C.recipeShare ? `<button class="btn ${shareOf(r.id) ? 'on' : ''}" data-act="recipe-share" data-id="${r.id}"
 						title="${shareOf(r.id) ? 'Shared: anyone with the link can see it. Copy the link, or stop sharing' : 'A link anyone can open, without signing in, to see the recipe and cook it'}">${icon('link')}${shareOf(r.id) ? 'Shared' : 'Share'}</button>` : ''}
+					${inPlan ? '' : shopBtn}
 				</div>
 			</div>
 			${plannedOf(r.id) ? `<div class="request-line">${icon('calendar', 'tiny')}On the plan for ${esc(planWhen(plannedOf(r.id)))}</div>` : ''}
