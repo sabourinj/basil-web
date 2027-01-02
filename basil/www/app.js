@@ -1381,14 +1381,18 @@
 
 	const stripHtml = (h) => String(h || '').replace(/<[^>]*>/g, ' ');
 
-	// Every word of the search appears in the product's name, group, locations, notes or barcodes
+	// Text as searches compare it: lower case, accents and apostrophes dropped, so "annie chuns" finds
+	// "Annie Chun's" and "creme" finds "Crème"
+	const fold = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2018\u2019\u02bc`\u00b4]/g, '');
+
+	// Every word of the search appears in the product's name, brand, group, locations, notes or barcodes
 	function matchesQuery(row, q)
 	{
 		if (!q) return true;
 		const p = row.p;
-		const hay = [p.name, (grp(p.product_group_id) || {}).name, row.locSummary, (loc(p.location_id) || {}).name, stripHtml(p.description),
-			...((S.data.barcodesByProduct && S.data.barcodesByProduct.get(String(p.id))) || [])].join(' ').toLowerCase();
-		return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+		const hay = fold([p.name, p.brand, (grp(p.product_group_id) || {}).name, row.locSummary, (loc(p.location_id) || {}).name, stripHtml(p.description),
+			...((S.data.barcodesByProduct && S.data.barcodesByProduct.get(String(p.id))) || [])].join(' '));
+		return fold(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 	}
 
 	// Restates a stock entry with some fields changed: Grocy replaces the whole entry
@@ -2017,7 +2021,7 @@
 		C, S, ASSETS, API: () => API, PROXIED, STANDALONE, LOGIN, LINKS, links, U, flag, can, modulesPath, NEVER, api, get, post, put, del, on, emit, UNREACHABLE, unreachableStatus,
 		esc, $, b64, nf, byName, debounce, icon, groupIcon, ICONS, brandMark, flutter, hue, imgTag, hydrateImages, thumb, recipeThumb,
 		iso, parseDay, today, addDays, daysUntil, fmtDay, loc, grp, qu, quName, amountText,
-		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, realDate, stripHtml, putEntry, isParent,
+		loadStock, loadShop, refresh, dueInfo, productRows, makeRow, matchesQuery, fold, realDate, stripHtml, putEntry, isParent,
 		renderNav, renderShell, topbar, renderView, openSheet, closeSheet, toast, actions, route, restart,
 		prefs, setPref, aiReady, aiAllowed, scanOnly, raw, httpError, truthy, ufv, flagged, LEFTOVERS, UNGROUPED, groupKey, groupLabel, setProductFlag, ensureUserfields,
 		groupStrategy, nativeField, checkPassword,

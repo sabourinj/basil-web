@@ -254,20 +254,25 @@
 	// 0 starts with q, 1 a word starts with q, 2 contains q, 3 a barcode starts with q
 	function rankName(name, q)
 	{
-		const n = String(name || '').toLowerCase();
+		const n = B.fold(name);
 		const i = n.indexOf(q);
 		if (i === 0) return 0;
 		if (i > 0 && new RegExp('(^|[^\\p{L}\\p{N}])' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'u').test(n)) return 1;
 		return i > 0 ? 2 : -1;
 	}
 
+	// Names that start with the term first, then a word in the name, anywhere in the name, the brand
+	// (Basil Server's; grocy has none), and a barcode
 	function rankProducts(q, products, limit)
 	{
+		const code = String(q || '').toLowerCase();
+		q = B.fold(q);
 		const out = [];
 		for (const p of products)
 		{
 			let t = rankName(p.name, q);
-			if (t < 0 && (S.data.barcodesByProduct.get(String(p.id)) || []).some((b) => b.toLowerCase().startsWith(q))) t = 3;
+			if (t < 0 && p.brand && rankName(p.brand, q) >= 0) t = 3;
+			if (t < 0 && (S.data.barcodesByProduct.get(String(p.id)) || []).some((b) => b.toLowerCase().startsWith(code))) t = 4;
 			if (t >= 0) out.push({ p, t });
 		}
 		return out.sort((a, b) => a.t - b.t || byName(a.p, b.p)).slice(0, limit || 50).map((x) => x.p);
