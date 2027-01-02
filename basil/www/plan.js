@@ -976,7 +976,7 @@
 			}
 			const list = productChoices(st.q);
 			if (!list.length) return `<p class="faint plan-none">No product matches</p>`;
-			return list.map((r) => `<button class="dlg-item ${st.id == r.p.id ? 'on' : ''} ${stockOn && !(r.amount > 0) ? 'dim' : ''}" data-pick="${r.p.id}">${thumb(r.p, 104, 'sm')}<span><b>${esc(r.p.name)}</b>${stockOn ? `<small>${r.amount > 0 ? esc(amountText(r.amount, r.p.qu_id_stock)) + ' in stock' : 'Out of stock'}</small>` : ''}</span></button>`).join('');
+			return list.map((r) => `<button class="dlg-item ${st.id == r.p.id ? 'on' : ''} ${stockOn && !(r.amount > 0) ? 'dim' : ''}" data-pick="${r.p.id}">${thumb(r.p, 104, 'sm')}<span><b>${esc(r.p.name)}</b>${stockOn || r.p.brand ? `<small>${[r.p.brand && esc(r.p.brand), stockOn && (r.amount > 0 ? esc(amountText(r.amount, r.p.qu_id_stock)) + ' in stock' : 'Out of stock')].filter(Boolean).join(' · ')}</small>` : ''}</span></button>`).join('');
 		};
 
 		const amountHtml = () =>

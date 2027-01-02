@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Search finds a product by its brand** ([#65](https://github.com/sabourinj/Basil/issues/65)). Stock's search, Shop's Add item and the meal plan's Add product match a product's brand (Basil Server's) as well as its name, and ignore apostrophes and accents, so "annie chuns" finds Annie Chun's products. Shop's and the planner's suggestions show the brand. On grocy, which has no brands, nothing changes.
+
 ## 0.7.0
 
 - **Edit fields is a pencil by a custom list's name** ([#44](https://github.com/sabourinj/Basil/issues/44)), instead of the Fields chip at the start of the filters. It opens the same editor, and shows for whoever can manage the list, as before.

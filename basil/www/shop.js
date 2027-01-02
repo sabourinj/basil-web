@@ -385,7 +385,7 @@
 			$('#add-suggest', sheet).innerHTML = exact && hits.length === 1 ? '' : hits.map((p) =>
 			{
 				const r = S.data.rowsById.get(String(p.id));
-				return `<button class="sugg" data-act="add-pick" data-name="${esc(p.name)}">${thumb(p, 64, 'sm')}<span>${B.mark(p.name, term)}<small class="${r && r.amount > 0 ? '' : 'red'}">${r && r.amount > 0 ? esc(amountText(r.amount, p.qu_id_stock)) + ' in stock' : 'Out of stock'}</small></span></button>`;
+				return `<button class="sugg" data-act="add-pick" data-name="${esc(p.name)}">${thumb(p, 64, 'sm')}<span>${B.mark(p.name, term)}${p.brand ? ` <span class="faint">· ${esc(p.brand)}</span>` : ''}<small class="${r && r.amount > 0 ? '' : 'red'}">${r && r.amount > 0 ? esc(amountText(r.amount, p.qu_id_stock)) + ' in stock' : 'Out of stock'}</small></span></button>`;
 			}).join('');
 			const go = $('[data-act="add-go"]', sheet);
 			go.disabled = !raw;
