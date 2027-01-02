@@ -2087,6 +2087,9 @@
 		C.recipeRequests = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_requests'));
 		// A recipe shared as a public link that opens without a sign-in (/basil/recipes/{id}/share)
 		C.recipeShare = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_share'));
+		// A recipe's text-only ingredients, linked to no product (/basil/recipes/{id}/text-ingredients), and an
+		// import that makes no products ("create_products": false)
+		C.recipeTextIngredients = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('recipe_text_ingredients'));
 		// Share with Open Food Facts from Activity's To review: the server has an OFF account (/basil/off/products/{id})
 		C.offContribute = !!(C.basilServer && Array.isArray(info.server.features) && info.server.features.includes('off_contribute'));
 		// Dashboards: figures over a period, and a custom entity's Show on Dashboards (dashboard.js)

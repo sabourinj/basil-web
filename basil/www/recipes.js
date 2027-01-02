@@ -87,6 +87,10 @@
 
 	// Ingredient amounts that look like the wrong unit, every recipe's (Basil Server's amount check): 2 eggs kept
 	// as 2 packs of eggs, or 6 bags of nuggets, which servings then multiply
+	// A recipe's text-only ingredients (Basil Server's /basil/recipes/{id}/text-ingredients): written in the recipe
+	// but linked to no product, such as those an import found no product for. No stock is checked for them
+	const loadTextIngredients = (id) => (C.recipeTextIngredients ? get(`/basil/recipes/${id}/text-ingredients`).then((x) => x.ingredients || []).catch(() => []) : Promise.resolve([]));
+	const saveTextIngredients = (id, ingredients) => put(`/basil/recipes/${id}/text-ingredients`, { ingredients: ingredients.map(({ name, amount_text, note }) => ({ name, amount_text, note })) });
 	const loadChecks = (id) => (C.recipeChecks ? get(`/basil/recipes/amount-checks${id ? `?recipe_id=${id}` : ''}`).then((x) => x.checks || []).catch(() => []) : Promise.resolve([]));
 	const checksOf = (id) => (S.data.amountChecks || []).filter((c) => c.recipe_id == id);
 	function setChecks(id, checks)
@@ -264,12 +268,12 @@
 	{
 		try
 		{
-			const [resolved, steps, checks] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadChecks(id), loadConversions(), loadShare(id)]);
+			const [resolved, steps, checks, texts] = await Promise.all([get(`/objects/recipes_pos_resolved?query[]=recipe_id=${id}`), loadSteps(id), loadChecks(id), loadTextIngredients(id), loadConversions(), loadShare(id)]);
 			if (!sheet.isConnected) return;
 			setChecks(id, checks);
 			const r = recipeOf(id);
-			ingredientNames.set(String(id), resolved.map((x) => (S.data.productsById.get(String(x.product_id)) || {}).name || x.product_name || ''));
-			sheet.innerHTML = recipeHtml(r, resolved, steps);
+			ingredientNames.set(String(id), resolved.map((x) => (S.data.productsById.get(String(x.product_id)) || {}).name || x.product_name || '').concat(texts.map((g) => g.name)));
+			sheet.innerHTML = recipeHtml(r, resolved, steps, texts);
 		}
 		catch (e)
 		{
@@ -341,8 +345,20 @@
 			</div>${check ? checkHtml(check) : ''}`;
 	}
 
-	function recipeHtml(r, resolved, steps)
+	// An ingredient linked to no product: as written, with no stock to check
+	function textRow(g)
 	{
+		return `
+			<div class="ingredient text-only">
+				<span class="mark">${icon('link', 'tiny')}</span>
+				<span class="what"><b>${esc(g.name)}</b>${g.note ? `<small>${esc(g.note)}</small>` : ''}<small class="faint">Not linked to stock</small></span>
+				<em>${esc(g.amount_text || '')}</em>
+			</div>`;
+	}
+
+	function recipeHtml(r, resolved, steps, texts)
+	{
+		texts = texts || [];
 		const f = fulfilOf(r.id);
 		const servings = parseFloat(r.desired_servings || r.base_servings) || 1;
 		const groups = new Map();
@@ -386,7 +402,8 @@
 			</div>
 			<div class="section-label" style="margin-top:16px">Ingredients ${f ? readyTag(f) : ''}</div>
 			${resolved.length ? sorted.map(([g, xs]) => `${g ? `<div class="set-sub">${esc(g)}</div>` : ''}<div class="ingredients">${xs.map(ingredientRow).join('')}</div>`).join('')
-				: `<div class="card note-card"><b>No ingredients yet</b><div class="muted">Add them with Edit, and Basil checks them against your stock.</div></div>`}
+				: texts.length ? '' : `<div class="card note-card"><b>No ingredients yet</b><div class="muted">Add them with Edit, and Basil checks them against your stock.</div></div>`}
+			${texts.length ? `<div class="ingredients text-only"${resolved.length ? ' style="margin-top:8px"' : ''}>${texts.map(textRow).join('')}</div>` : ''}
 			${f && parseFloat(f.costs) > 0 ? `<div class="faint" style="margin:8px 4px 0">About ${esc(money(parseFloat(f.costs)))} at last prices</div>` : ''}
 			${steps.length ? `<div class="section-label" style="margin-top:16px">Instructions</div>
 				<ol class="card recipe-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`;
@@ -616,15 +633,43 @@
 	// ---------------------------------------------------------------- import
 
 	// A recipe from a photo or a file: Gemini reads it into the shape Basil Server's POST /basil/recipes takes (as a
-	// saved meal idea is), and the server matches each ingredient to a product, or makes one for what's missing.
-	// Android's RecipeImport asks Gemini the same, word for word: change both together.
+	// saved meal idea is), and the server matches each ingredient to a product, a brand's through its generic product.
+	// With text-only ingredients it makes no product: what matches none is kept as text ("create_products": false);
+	// without them (an older server) it makes one for what's missing. Gemini also says where a photo of the finished
+	// dish is in what's attached, and that part of the user's own picture becomes the recipe's.
+	// Android's and iOS's RecipeImport ask Gemini the same, word for word: change all three together.
 	const canImport = () => C.recipeSteps && B.aiReady();
 	const IMPORT_ACCEPT = 'image/*,application/pdf,text/plain,text/markdown,text/html,.txt,.md,.html,.htm';
 	// What Gemini is sent at most: the server passes on 20 MB, and base64 makes a file a third bigger
 	const IMPORT_MAX_BYTES = 14 * 1024 * 1024;
 	const IMPORT_MAX_PRODUCTS = 1000;
 
-	function importPrompt(products)
+	// The generic products (grocy's parents): ones another active product has as its parent, or that keep no stock
+	// of their own, as Basil Server reads them
+	function genericIds(products)
+	{
+		const out = new Set(products.filter((p) => p.parent_product_id && p.active != 0).map((p) => String(p.parent_product_id)));
+		for (const p of products) if (String(p.no_own_stock || 0) === '1' || B.isParent(p)) out.add(String(p.id));
+		return out;
+	}
+
+	// The household's active products for the prompt, sorted, a generic one marked: "Eggs (generic)"
+	function importProducts(products)
+	{
+		const generic = genericIds(products);
+		return products.filter((p) => p.active != 0).sort((a, b) => a.name.localeCompare(b.name))
+			.map((p) => (generic.has(String(p.id)) ? `${p.name} (generic)` : p.name));
+	}
+
+	// The produce catalogue's plain names (Tomatoes, Apples), for Gemini to see what a kind of produce is called
+	async function produceNames()
+	{
+		const list = await (B.loadCatalog ? B.loadCatalog().catch(() => []) : []);
+		return [...new Set(list.map((it) => it.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+	}
+
+	// [products]: names as importProducts gives them; [produce]: plain produce names
+	function importPrompt(products, produce)
 	{
 		const listed = products.slice(0, IMPORT_MAX_PRODUCTS);
 		return [
@@ -643,24 +688,35 @@
 			'- "amount": a number: 0.5 for ½, 1.5 for 1 ½, 0.33 for ⅓. For a range ("2-3"), the smaller number. null when the line has no amount ("salt to taste", "oil for frying").',
 			'- "unit": for these units, one of g, kg, mg, ml, l, tsp, tbsp, cup, oz, lb, however the recipe writes them ("tablespoons" is tbsp, "grams" is g). Any other unit as one short singular word, as written ("clove", "can", "pinch", "slice", "stick", "bunch"). "" for a plain count ("3 eggs", "2 onions"). Keep the recipe\'s own unit: never convert one unit into another. When a line gives two ("1 cup (240 ml)"), use the first.',
 			'- "note": the rest of the line, short: preparation, size and anything else ("finely chopped", "softened", "large", "optional", "plus more to serve"), and a range or second unit you didn\'t use ("2-3", "240 ml"). "" when there\'s nothing.',
-			'- "stock_item": when the ingredient is plainly one of the household\'s products listed below, that product\'s name exactly as listed; otherwise "". Only the same food: "Large Brown Eggs" for eggs, but not "Butter" for margarine or "Milk" for buttermilk.',
+			'- "stock_item": when the ingredient is plainly one of the household\'s products listed below, that product\'s name exactly as listed, without " (generic)"; otherwise "". Only the same food: not "Butter" for margarine or "Milk" for buttermilk.',
+			'  A product marked "(generic)" stands for every brand and kind of that food. Whenever a generic product fits, give it rather than a brand or a particular kind: "Eggs" for eggs, not "Large Brown Eggs".',
+			'  Fresh produce goes by its plain name, as in the produce names below: "Roma tomatoes" are Tomatoes and "Granny Smith apples" are Apples, so a listed "Tomatoes" or "Apples" fits them.',
 			'- "from": "stock" when "stock_item" is set; otherwise "staple" for salt, pepper, cooking oil and water; otherwise "buy".',
 			'',
 			'"steps": the method, in order: one step for each numbered step or paragraph, worded as the recipe words it, without the numbers. Keep the amounts, times and temperatures in them. Leave out stories, tips, nutrition and serving suggestions that aren\'t part of making it.',
+			'',
+			'"photo": where a photo of the finished dish is printed in what\'s attached, to use as the recipe\'s picture. Only a photograph of the dish as made: never a drawing, a diagram, a photo of the ingredients or of a step, or a page of text.',
+			'- "found": true when there is such a photo; otherwise false.',
+			'- "page": which attachment it is in, counting from 0 in the order they are attached.',
+			'- "box": [ymin, xmin, ymax, xmax] around the photo alone, without its caption or the page around it, each from 0 to 1000 across that attachment\'s height and width.',
+			'When there is none, "found" is false, "page" is 0 and "box" is [0, 0, 0, 0].',
 			'',
 			"The household's products:",
 			...(listed.length ? listed : ['(none)']),
 			...(products.length > listed.length ? [`(and ${products.length - listed.length} more)`] : []),
 			'',
+			'Produce names:',
+			(produce || []).join(', ') || '(none)',
+			'',
 			'Answer only with JSON in exactly this shape:',
-			'{"found": true, "problem": "", "title": "the recipe\'s name", "servings": 4, "ingredients": [{ "amount": 2, "unit": "tbsp", "name": "olive oil", "note": "", "stock_item": "Olive Oil", "from": "stock" }], "steps": ["one step of the method"]}'
+			'{"found": true, "problem": "", "title": "the recipe\'s name", "servings": 4, "ingredients": [{ "amount": 2, "unit": "tbsp", "name": "olive oil", "note": "", "stock_item": "Olive Oil", "from": "stock" }], "steps": ["one step of the method"], "photo": { "found": true, "page": 0, "box": [120, 80, 560, 920] }}'
 		].join('\n');
 	}
 
 	// The answer's shape, for Gemini's structured output
 	const IMPORT_SCHEMA = {
-		type: 'OBJECT', required: ['found', 'problem', 'title', 'servings', 'ingredients', 'steps'],
-		propertyOrdering: ['found', 'problem', 'title', 'servings', 'ingredients', 'steps'],
+		type: 'OBJECT', required: ['found', 'problem', 'title', 'servings', 'ingredients', 'steps', 'photo'],
+		propertyOrdering: ['found', 'problem', 'title', 'servings', 'ingredients', 'steps', 'photo'],
 		properties: {
 			found: { type: 'BOOLEAN' }, problem: { type: 'STRING' }, title: { type: 'STRING' }, servings: { type: 'INTEGER', nullable: true },
 			ingredients: {
@@ -674,9 +730,45 @@
 					}
 				}
 			},
-			steps: { type: 'ARRAY', items: { type: 'STRING' } }
+			steps: { type: 'ARRAY', items: { type: 'STRING' } },
+			photo: {
+				type: 'OBJECT', required: ['found', 'page', 'box'], propertyOrdering: ['found', 'page', 'box'],
+				properties: { found: { type: 'BOOLEAN' }, page: { type: 'INTEGER' }, box: { type: 'ARRAY', items: { type: 'NUMBER' } } }
+			}
 		}
 	};
+
+	// Where Gemini saw a photo of the dish: { page, box: [ymin, xmin, ymax, xmax] } on a 0–1000 scale, or null when
+	// it saw none or the box makes no sense (empty, or a sliver)
+	function importPhoto(j)
+	{
+		const ph = j && j.photo;
+		if (!ph || ph.found !== true || !Array.isArray(ph.box) || ph.box.length !== 4) return null;
+		const [y0, x0, y1, x1] = ph.box.map((n) => Math.max(0, Math.min(1000, Number(n) || 0)));
+		const page = Number.isInteger(ph.page) ? ph.page : 0;
+		return y1 - y0 >= 50 && x1 - x0 >= 50 && page >= 0 ? { page, box: [y0, x0, y1, x1] } : null;
+	}
+
+	// That part of the user's own picture, as a JPEG at most 1024 px on its long side, as recipe pictures are kept
+	async function cropPhoto(file, box)
+	{
+		let bmp;
+		try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+		catch (e) { bmp = await createImageBitmap(file); }
+		const [y0, x0, y1, x1] = box;
+		const sx = (x0 / 1000) * bmp.width, sy = (y0 / 1000) * bmp.height;
+		const sw = ((x1 - x0) / 1000) * bmp.width, sh = ((y1 - y0) / 1000) * bmp.height;
+		const scale = Math.min(1, 1024 / Math.max(sw, sh));
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.max(1, Math.round(sw * scale));
+		canvas.height = Math.max(1, Math.round(sh * scale));
+		const ctx = canvas.getContext('2d');
+		ctx.fillStyle = '#fff';
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+		if (bmp.close) bmp.close();
+		return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture couldn’t be read.'))), 'image/jpeg', 0.85));
+	}
 
 	// Gemini's answer as the body of POST /basil/recipes; an Error saying what's wrong when it found no recipe
 	function parseImport(j)
@@ -748,19 +840,31 @@
 			for (const f of files) parts.push(await importPart(f));
 			if (parts.reduce((n, x) => n + x.size, 0) > IMPORT_MAX_BYTES) throw new Error('That’s too much to send at once. Try fewer pages, or a smaller file.');
 			step('Gemini is reading the recipe…');
-			const products = S.data.products.filter((x) => x.active != 0).map((x) => x.name).sort((a, b) => a.localeCompare(b));
-			const body = parseImport(await B.ai.json(importPrompt(products), 0, IMPORT_SCHEMA, parts.map(({ size, ...x }) => x)));
+			const answer = await B.ai.json(importPrompt(importProducts(S.data.products), await produceNames()), 0, IMPORT_SCHEMA, parts.map(({ size, ...x }) => x));
+			const body = parseImport(answer);
 			body.name = freeName(body.name);
+			// Nothing new in stock: what no product matches is kept as text
+			if (C.recipeTextIngredients) body.create_products = false;
 			step(`Saving ${body.name}…`);
 			const res = await post('/basil/recipes', body);
+			const id = res.created_object_id;
 			const made = res.ingredients || [];
+			// The dish's photo, cut from the user's own picture (a PDF or text file has none to cut)
+			const photo = importPhoto(answer);
+			const file = photo && files[photo.page];
+			if (file && (file.type || '').startsWith('image/'))
+			{
+				try { await savePicture(id, await cropPhoto(file, photo.box)); }
+				catch (e) { /* the recipe is saved; it just has no picture */ }
+			}
 			await Promise.all([loadRecipes(), made.some((g) => g.created) ? B.loadStock().catch(() => {}) : null]);
 			if (S.route === 'recipes') renderView();
 			closeSheet(true);
-			openRecipe(res.created_object_id);
+			openRecipe(id);
 			const added = made.filter((g) => g.created).map((g) => g.product_name);
+			const text = made.filter((g) => g.text).map((g) => g.name);
 			const left = made.filter((g) => g.skipped).map((g) => g.name);
-			toast(`Imported ${body.name}${added.length ? `. New product${added.length === 1 ? '' : 's'} for what's missing: ${added.join(', ')}` : ''}${left.length ? `. Left out as staples: ${left.join(', ')}` : ''}`);
+			toast(`Imported ${body.name}${added.length ? `. New product${added.length === 1 ? '' : 's'} for what's missing: ${added.join(', ')}` : ''}${text.length ? `. Not linked to stock: ${text.join(', ')}` : ''}${left.length ? `. Left out as staples: ${left.join(', ')}` : ''}`);
 		}
 		catch (e)
 		{
@@ -787,11 +891,12 @@
 		const id = sheet.dataset.recipe;
 		const r = recipeOf(id);
 		const st = sheet._st;
-		let pos = [];
-		try { [pos] = await Promise.all([get(`/objects/recipes_pos?query[]=recipe_id=${id}`), loadConversions()]); }
+		let pos = [], texts = [];
+		try { [pos, texts] = await Promise.all([get(`/objects/recipes_pos?query[]=recipe_id=${id}`), loadTextIngredients(id), loadConversions()]); }
 		catch (e) { toast(e.message, { error: true }); }
 		if (!sheet.isConnected) return;
 		sheet._pos = pos;
+		sheet._texts = texts;
 		sheet.innerHTML = `
 			<div class="grab"></div>
 			<div class="edit-head">
@@ -813,7 +918,13 @@
 						<span class="what"><b>${esc(p ? p.name : `Product #${x.product_id}`)}</b>${x.ingredient_group || x.note ? `<small>${esc([x.ingredient_group, x.note].filter(Boolean).join(' · '))}</small>` : ''}</span>
 						<em>${esc(x.variable_amount || `${nf.format(shown)} ${quName(x.qu_id, shown)}`.trim())}</em>${icon('pencil', 'tiny')}
 					</button>`;
-				}).join('') || '<p class="faint" style="margin:4px">None yet</p>'}
+				}).join('') || (texts.length ? '' : '<p class="faint" style="margin:4px">None yet</p>')}
+				${texts.map((g, i) => `<div class="ingredient text-only">
+					<span class="what"><b>${esc(g.name)}</b><small>${esc([g.note, 'Not linked to stock'].filter(Boolean).join(' · '))}</small></span>
+					<em>${esc(g.amount_text || '')}</em>
+					<button type="button" class="icon-btn" data-act="text-ing-link" data-i="${i}" title="Link to a product" aria-label="Link ${esc(g.name)} to a product">${icon('link')}</button>
+					<button type="button" class="icon-btn" data-act="text-ing-remove" data-i="${i}" title="Remove" aria-label="Remove ${esc(g.name)}">${icon('x')}</button>
+				</div>`).join('')}
 			</div>
 			<button type="button" class="btn block" data-act="ing-edit" data-id="" style="margin:8px 0 14px">${icon('plus')}Add ingredient</button>
 			<label class="dlg-label">Steps</label>
@@ -930,18 +1041,23 @@
 		if (S.route === 'recipes') renderView();
 	}
 
+	// A JPEG as the recipe's picture
+	async function savePicture(id, jpeg)
+	{
+		const name = B.newPictureName();
+		await raw('PUT', '/files/recipepictures/' + btoa(name), jpeg);
+		await put(`/objects/recipes/${id}`, { picture_file_name: name });
+		const r = recipeOf(id);
+		if (r) { r.picture_file_name = name; delete r._emoji; }
+	}
+
 	async function recipePhoto(id)
 	{
 		const file = await B.photoMenu({ title: recipeOf(id)?.name });
 		if (!file) return;
 		try
 		{
-			const jpeg = await B.shrinkImage(file, 1024, 0.85);
-			const name = B.newPictureName();
-			await raw('PUT', '/files/recipepictures/' + btoa(name), jpeg);
-			await put(`/objects/recipes/${id}`, { picture_file_name: name });
-			const r = recipeOf(id);
-			if (r) { r.picture_file_name = name; delete r._emoji; }
+			await savePicture(id, await B.shrinkImage(file, 1024, 0.85));
 			toast('Picture saved');
 		}
 		catch (e) { return toast("Couldn't save the picture: " + e.message, { error: true }); }
@@ -951,35 +1067,66 @@
 	}
 
 	// One ingredient: a product, how much of it in which unit, and an optional group and note
-	async function editIngredient(posId)
+	// A count's label ("6 chicken nuggets"), as Basil Server writes one for a count no unit converts: the number,
+	// and the words to choose from for what it counts ("chicken", "nuggets", "chicken nuggets"); null for another
+	function countLabel(text)
+	{
+		const m = String(text || '').trim().match(/^(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?|\d*\s*[½⅓⅔¼¾⅛])\s+(.+)$/);
+		if (!m) return null;
+		const words = m[2].split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+		if (!words.length) return null;
+		const phrase = words.join(' ');
+		return { n: m[1].trim(), chips: [...new Set(words.concat(words.length > 1 ? [phrase] : []))] };
+	}
+
+	// One ingredient: a product, how much of it in which unit, and an optional group and note. With [textIndex],
+	// the editor's text-only ingredient of that index is linked to the product picked: an ingredient row that checks
+	// one of the product's stock unit is in stock and reads as written ("6 tortillas"), and it leaves the text list
+	async function editIngredient(posId, textIndex)
 	{
 		const sheet = $('.sheet.open.recipe-edit');
 		if (!sheet) return;
 		const recipeId = sheet.dataset.recipe;
 		const x = posId ? (sheet._pos || []).find((y) => y.id == posId) : null;
+		const linking = textIndex != null && !isNaN(textIndex) ? (sheet._texts || [])[textIndex] : null;
+		if (textIndex != null && !isNaN(textIndex) && !linking) return;
 		const groups = [...new Set((sheet._pos || []).map((y) => (y.ingredient_group || '').trim()).filter(Boolean))];
 		const st = {
 			productId: x ? String(x.product_id) : '',
 			quId: x ? String(x.qu_id || '') : '',
 			amount: x ? (parseFloat(x.amount) || 0) * factor(x.product_id, x.qu_id) : 1,
-			note: x ? x.note || '' : '',
-			group: x ? x.ingredient_group || '' : ''
+			note: x ? x.note || '' : linking ? linking.note || '' : '',
+			group: x ? x.ingredient_group || '' : '',
+			label: x ? x.variable_amount || '' : ''
 		};
+		// A count that only checks some is in stock reads with a word of its label, picked from chips
+		const count = x && x.only_check_single_unit_in_stock == 1 ? countLabel(x.variable_amount) : null;
 		const product = () => S.data.productsById.get(st.productId);
 		const r = await dialog(`
-			${B.dlgTitle(x ? 'Edit ingredient' : 'Add ingredient', x && 'Remove ingredient')}
-			<div class="field"><label>Product</label><input data-q autocomplete="off" placeholder="Search products" value="${esc(product() ? product().name : '')}"></div>
+			${B.dlgTitle(linking ? 'Link to a product' : x ? 'Edit ingredient' : 'Add ingredient', x && 'Remove ingredient')}
+			${linking ? `<p class="faint" style="margin:-4px 0 10px">${esc([linking.amount_text, linking.name].filter(Boolean).join(' '))}: pick the product it is, and Basil checks it against your stock.</p>` : ''}
+			<div class="field"><label>Product</label><input data-q autocomplete="off" placeholder="Search products" value="${esc(product() ? product().name : linking ? linking.name : '')}"></div>
 			<div class="suggest static" data-sugg></div>
-			<div class="field-grid">
+			<div class="field-grid"${linking ? ' hidden' : ''}>
 				<div class="field"><label>Amount</label><input data-amount type="number" min="0" step="any" inputmode="decimal" value="${esc(String(Math.round(st.amount * 1000) / 1000))}"></div>
 				<div class="field"><label>Group</label><input data-group list="ing-groups" value="${esc(st.group)}" placeholder="e.g. Sauce"><datalist id="ing-groups">${groups.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></div>
 			</div>
-			<label class="dlg-label">Unit</label>
-			<div class="chips" data-units></div>
+			${count ? `<label class="dlg-label">Reads as</label><div class="chips" data-count></div>` : ''}
+			<div${linking ? ' hidden' : ''}><label class="dlg-label">Unit</label>
+			<div class="chips" data-units></div></div>
 			<div class="field"><label>Note</label><input data-note value="${esc(st.note)}" maxlength="200" placeholder="e.g. finely chopped"></div>
-			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">Save</button></div>`, (box) =>
+			<div class="dlg-btns"><button class="btn" data-dlg="cancel">Cancel</button><button class="btn primary" data-dlg="ok">${linking ? 'Link' : 'Save'}</button></div>`, (box) =>
 		{
 			const q = box.querySelector('[data-q]');
+			const drawCount = () =>
+			{
+				if (!count) return;
+				box.querySelector('[data-count]').innerHTML = count.chips.map((w) =>
+				{
+					const label = `${count.n} ${w}`;
+					return `<button class="chip ${label === st.label ? 'on' : ''}" data-label="${esc(label)}">${esc(w)}</button>`;
+				}).join('');
+			};
 			const drawUnits = () =>
 			{
 				const p = product();
@@ -1026,7 +1173,7 @@
 						q.value = product() ? product().name : q.value;
 						drawSugg();
 						drawUnits();
-						box.querySelector('[data-amount]').focus();
+						box.querySelector(linking ? '[data-dlg="ok"]' : '[data-amount]').focus();
 					}).catch((err) => { pr.disabled = false; toast(err.message, { error: true }); });
 				}
 				if (s)
@@ -1035,12 +1182,18 @@
 					q.value = product().name;
 					drawSugg();
 					drawUnits();
-					box.querySelector('[data-amount]').focus();
+					box.querySelector(linking ? '[data-dlg="ok"]' : '[data-amount]').focus();
 				}
 				if (u)
 				{
 					st.quId = u.dataset.qu;
 					drawUnits();
+				}
+				const c = e.target.closest('[data-label]');
+				if (c)
+				{
+					st.label = c.dataset.label;
+					drawCount();
 				}
 			});
 			box._read = () =>
@@ -1049,7 +1202,10 @@
 				st.note = box.querySelector('[data-note]').value.trim();
 				st.group = box.querySelector('[data-group]').value.trim();
 			};
-			drawUnits();
+			drawCount();
+			// Linking: the products named like it are offered at once
+			if (linking) { q.dispatchEvent(new Event('input')); }
+			else drawUnits();
 			if (!x) setTimeout(() => q.focus(), 50);
 			S.ui.dlgBox = box;
 		});
@@ -1061,6 +1217,19 @@
 			{
 				await del(`/objects/recipes_pos/${x.id}`);
 			}
+			else if (linking)
+			{
+				// One of its stock unit in stock is what's checked; it reads as the recipe wrote it
+				const p = product();
+				if (!p) return toast('Pick a product.', { error: true });
+				await post('/objects/recipes_pos', {
+					recipe_id: parseInt(recipeId, 10), product_id: parseInt(p.id, 10), qu_id: parseInt(p.qu_id_stock, 10), amount: 1,
+					only_check_single_unit_in_stock: 1, variable_amount: [linking.amount_text, linking.name].filter(Boolean).join(' ').slice(0, 60) || null,
+					note: st.note || null
+				});
+				await saveTextIngredients(recipeId, sheet._texts.filter((g) => g !== linking));
+				toast(`Linked ${linking.name} to ${p.name}`);
+			}
 			else
 			{
 				if (!st.amount) return toast('Give it an amount.', { error: true });
@@ -1068,12 +1237,26 @@
 					recipe_id: parseInt(recipeId, 10), product_id: parseInt(st.productId, 10), qu_id: parseInt(st.quId, 10),
 					amount: st.amount / factor(st.productId, st.quId), note: st.note || null, ingredient_group: st.group || null
 				};
+				// A count chip changes only how it reads; the stock check stays as it is
+				if (count && st.label !== (x.variable_amount || '')) body.variable_amount = st.label;
 				if (x) await put(`/objects/recipes_pos/${x.id}`, body);
 				else await post('/objects/recipes_pos', body);
 			}
 		}
 		catch (e) { return toast(e.message, { error: true }); }
 		S.data.fulfillment = await get('/recipes/fulfillment').catch(() => S.data.fulfillment);
+		fillEditor(sheet);
+	}
+
+	// A text-only ingredient off the recipe, from the editor
+	async function removeText(i)
+	{
+		const sheet = $('.sheet.open.recipe-edit');
+		const g = sheet && (sheet._texts || [])[i];
+		if (!g) return;
+		try { await saveTextIngredients(sheet.dataset.recipe, sheet._texts.filter((y) => y !== g)); }
+		catch (e) { return toast(e.message, { error: true }); }
+		toast(`Removed ${g.name}`);
 		fillEditor(sheet);
 	}
 
@@ -1109,10 +1292,12 @@
 		'recipe-delete': (el) => deleteRecipe(el.dataset.id),
 		'recipe-photo': (el) => recipePhoto(el.dataset.id),
 		'ing-edit': (el) => editIngredient(el.dataset.id),
+		'text-ing-link': (el) => editIngredient('', parseInt(el.dataset.i, 10)),
+		'text-ing-remove': (el) => removeText(parseInt(el.dataset.i, 10)),
 		'recipe-amount': (el) => settleAmount(el)
 	});
 	// The product sheet's picture action, for recipe pictures too
 	if (!actions.photo) actions.photo = (el) => viewPhoto(el.dataset.path);
 
-	Object.assign(B, { loadRecipes, openRecipe, loadSteps, splitSteps, ingredientText, loadConversions, cookRecipe: cook, recipeOf });
+	Object.assign(B, { loadRecipes, openRecipe, loadSteps, loadTextIngredients, splitSteps, ingredientText, loadConversions, cookRecipe: cook, recipeOf });
 })(window.Basil);

@@ -126,6 +126,9 @@
 		[5, 5, 3, 6, '', ''], [5, 15, 1, 2, '', 'a handful'], [5, 26, 1, 2, '', ''],
 		[6, 12, 1, 5, '', ''], [6, 17, 1, 6, '', 'ripe'], [6, 5, 1, 6, '', '']
 	].map(([recipe_id, product_id, amount, qu_id, ingredient_group, note]) => ({ id: nextPos++, recipe_id, product_id, amount, qu_id, ingredient_group: ingredient_group || null, note: note || null, variable_amount: null, only_check_single_unit_in_stock: 0, not_check_stock_fulfillment: 0, price_factor: 1 }));
+	// A count of what's in a bag, as Basil Server writes one no unit converts: it checks a bag is in stock and reads
+	// "12 chicken nuggets" (its editor offers "12 nuggets")
+	recipes_pos.push({ id: nextPos++, recipe_id: 3, product_id: 6, amount: 1, qu_id: 2, ingredient_group: null, note: null, variable_amount: '12 chicken nuggets', only_check_single_unit_in_stock: 1, not_check_stock_fulfillment: 0, price_factor: 1 });
 	const meal_plan_sections = [
 		{ id: -1, name: '', sort_number: -1, time_info: '' },
 		{ id: 1, name: 'Breakfast', sort_number: 1, time_info: '07:30' },
@@ -148,6 +151,9 @@
 	let requests = [[1, 2]];
 	// Recipes shared as public links (Basil Server's /basil/recipes/{id}/share): recipe id -> token
 	const shared = new Map();
+	// Text-only ingredients (Basil Server's /basil/recipes/{id}/text-ingredients), linked to no product: recipe id -> list
+	const textIngredients = new Map([['1', [{ name: 'tortillas', amount_text: '8', note: 'warmed' }, { name: 'cumin', amount_text: '1 pinch', note: null }]]]);
+	const textState = (id) => ({ ingredients: (textIngredients.get(String(id)) || []).map((g) => Object.assign({}, g)) });
 	const shareState = (id) => { const t = shared.get(String(id)); return t ? { shared: true, token: t, path: '/share/' + t, url: 'https://basil.example.org/share/' + t } : { shared: false, token: null, path: null, url: null }; };
 	function recipeRequests()
 	{
@@ -804,6 +810,7 @@
 			if (path === '/recipes/fulfillment') return fulfillment();
 			if (path === '/basil/recipes/requests') return { requests: recipeRequests() };
 			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/share$/))) return shareState(m[1]);
+			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/text-ingredients$/))) return textState(m[1]);
 			if ((m = path.match(/^\/basil\/off\/products\/(\d+)$/))) return offPreview(m[1]);
 			if (path === '/basil/products/recent') { const items = recentProducts(); return { count: items.length, items }; }
 			if (path === '/basil/products/recent/count') return { count: recentProducts().length };
@@ -970,13 +977,20 @@
 					description: (body.steps || []).map((x) => `<p>${String(x).replace(/</g, '&lt;')}</p>`).join(''), picture_file_name: null, not_check_shoppinglist: 0 };
 				recipes.push(recipe);
 				const norm = (x) => String(x || '').trim().toLowerCase().replace(/(es|s)$/, '');
+				// "create_products": false (an import): what no product matches is kept as text
+				const texts = [];
 				const made = (body.ingredients || []).map((g) =>
 				{
 					let p = products.find((x) => norm(x.name) === norm(g.stock_item)) || products.find((x) => norm(x.name) === norm(g.name));
 					let created = false;
 					if (!p)
 					{
-						if (g.from === 'staple' || /^(water|ice)$/i.test(g.name)) return { name: g.name, product_id: null, product_name: null, created: false, skipped: true };
+						if (g.from === 'staple' || /^(water|ice)$/i.test(g.name)) return { name: g.name, product_id: null, product_name: null, created: false, skipped: true, text: false };
+						if (body.create_products === false)
+						{
+							texts.push({ name: g.name, amount_text: [g.amount, g.unit].filter((x) => x != null && x !== '').join(' ') || null, note: g.note || null });
+							return { name: g.name, product_id: null, product_name: null, created: false, skipped: false, text: true };
+						}
 						const name = g.name[0].toUpperCase() + g.name.slice(1);
 						p = { id: nextId('products'), name, active: 1, location_id: 3, qu_id_stock: 1, qu_id_purchase: 1, qu_id_consume: 1, product_group_id: null, picture_file_name: null, description: '', min_stock_amount: 0, default_best_before_days: 0, due_type: 1 };
 						products.push(p);
@@ -984,8 +998,9 @@
 					}
 					recipes_pos.push({ id: nextPos++, recipe_id: recipe.id, product_id: p.id, amount: 1, qu_id: p.qu_id_stock, ingredient_group: null, note: g.note || null,
 						variable_amount: [g.amount, g.unit].filter((x) => x != null && x !== '').join(' ') || null, only_check_single_unit_in_stock: 1, not_check_stock_fulfillment: 0, price_factor: 1 });
-					return { name: g.name, product_id: p.id, product_name: p.name, created, skipped: false };
+					return { name: g.name, product_id: p.id, product_name: p.name, created, skipped: false, text: false };
 				});
+				if (texts.length) textIngredients.set(String(recipe.id), texts);
 				return { created_object_id: recipe.id, ingredients: made };
 			}
 			if ((m = path.match(/^\/basil\/off\/products\/(\d+)$/))) return offSend(m[1], body);
@@ -1046,6 +1061,13 @@
 			{
 				const row = meal_plan.find((x) => x.id == m[1]);
 				if (row && row.recipe_id) requests = requests.filter((q) => q[0] != row.recipe_id);
+			}
+			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/text-ingredients$/)))
+			{
+				const list = (body.ingredients || []).filter((g) => String(g.name || '').trim())
+					.map((g) => ({ name: String(g.name).trim(), amount_text: String(g.amount_text || '').trim() || null, note: String(g.note || '').trim() || null }));
+				textIngredients.set(m[1], list);
+				return textState(m[1]);
 			}
 			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/share$/)))
 			{
@@ -1124,6 +1146,7 @@
 				if (t === 'recipes')
 				{
 					for (let j = recipes_pos.length - 1; j >= 0; j--) if (recipes_pos[j].recipe_id == m[2]) recipes_pos.splice(j, 1);
+					textIngredients.delete(String(m[2]));
 					meal_plan = meal_plan.filter((x) => !(x.type === 'recipe' && x.recipe_id == m[2]));
 				}
 				if (t === 'products')
