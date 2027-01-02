@@ -6658,29 +6658,18 @@ a.dlg-item {
 
 /* ---------- Dashboards (dashboard.js) ---------- */
 
-/* The period, and the dashboard picked (with more than one) on the right, as Shop's list picker */
+/* The heading names the dashboard on screen and switches it (as Shop's, with .list-head and .list-switch) */
 .dash-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
 	gap: 8px 12px;
 	margin: 8px 0 16px;
+	min-height: 48px;
 }
 
+/* The period on the right of the heading's row; on a row too narrow for both, below it, still on the right */
 .dash-period {
-	flex: 1 1 280px;
-	max-width: 420px;
-	margin: 0; /* .seg's own, which would sit it 3px above the dashboard picker */
-}
-
-.dash-board {
-	margin-left: auto;
-}
-
-select.chip.dash-board {
-	font-size: 14px;
-	padding: 8px 30px 8px 14px;
-	background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23d3d3d3'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 8px center / 18px;
+	flex: 0 1 380px;
+	min-width: 0;
+	margin: 0 0 0 auto; /* .seg's own margin would sit it off the heading's line */
 }
 
 .dash-kpis {

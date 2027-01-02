@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Dashboards' heading names the dashboard and switches it** ([#90](https://github.com/sabourinj/Basil/issues/90)), as Shop's does lists. On the left, the heading is the dashboard you're looking at; with more than one it has a small arrow, and tapping it opens your dashboards to switch to. The separate dashboard picker is gone. The period (7 days to Year) moves to the right of the same row, or below it on a phone.
+
 ## 0.8.4
 
 - **Shop's heading switches lists** ([#88](https://github.com/sabourinj/Basil/issues/88)). The heading is still the list's own name; with more than one list it now has a small arrow, and tapping it opens your lists to switch to. The separate list picker on the right is gone. With one list, the heading is plain text.
