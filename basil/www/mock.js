@@ -76,7 +76,7 @@
 		min_stock_amount: min, default_best_before_days: due, due_type: dueType, active: 1, picture_file_name: null, description: '',
 		qu_id_consume: q, qu_id_price: q, shopping_location_id: null, default_consume_location_id: null, parent_product_id: null, calories: null,
 		quick_consume_amount: 1, quick_open_amount: 1, enable_tare_weight_handling: 0, tare_weight: 0, move_on_open: 0, treat_opened_as_out_of_stock: 1,
-		cumulate_min_stock_amount_with_sub_products: 0, not_check_stock_fulfillment_for_recipes: 0, disable_open: 0, no_own_stock: 0, hide_on_stock_overview: 0,
+		cumulate_min_stock_amount_of_sub_products: 0, not_check_stock_fulfillment_for_recipes: 0, disable_open: 0, no_own_stock: 0, hide_on_stock_overview: 0,
 		default_stock_label_type: 0, auto_reprint_stock_label: 0
 	}));
 	
