@@ -4746,7 +4746,7 @@ body.dragging-meal * {
 	text-align: center;
 }
 
-/* A recipe's Request it, pressed: the caller asked for it */
+/* A recipe's Request, pressed: the caller asked for it */
 .btn.on {
 	background: var(--accent-soft);
 	color: var(--accent);

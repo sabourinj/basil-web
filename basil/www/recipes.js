@@ -240,7 +240,7 @@
 					${planTag(plannedOf(r.id))}${readyTag(fulfilOf(r.id))}${requestTag(requestOf(r.id))}${checksOf(r.id).length ? `<span class="tag amber">${icon('alert', 'tiny')}Check amounts</span>` : ''}
 				</div>
 			</button>`).join('')}</div>`
-			: f === 'requested' && !words.length ? `<div class="empty">${icon('thumbUpLine')}<b>Nothing requested</b><div>Open a recipe and tap Request it to ask for it. Requests stay until it's marked done on the meal plan.</div></div>`
+			: f === 'requested' && !words.length ? `<div class="empty">${icon('thumbUpLine')}<b>Nothing requested</b><div>Open a recipe and tap Request to ask for it. Requests stay until it's marked done on the meal plan.</div></div>`
 			: recipes().length ? `<div class="empty">${icon('search')}<div>No recipes match.</div></div>`
 			: `<div class="empty">${icon('book')}<b>No recipes yet</b><div>Add one here with its ingredients, and Basil shows when you have everything to cook it.</div></div>`;
 	}
@@ -356,7 +356,7 @@
 		const short = resolved.filter((x) => x.need_fulfilled_with_shopping_list != 1).length;
 		const inPlan = flag('RECIPES') && !!B.slotPicker;
 		const q = requestOf(r.id);
-		// Request it and Share side by side: after Missing to list and Plan it, or before Missing to list when
+		// Request and Share side by side: after Missing to list and Plan it, or before Missing to list when
 		// there's no Plan it, so a button left alone is the last and fills its row
 		const shopBtn = `<button class="btn" data-act="recipe-shop" data-id="${r.id}" ${short ? '' : 'disabled'}>${icon('cart')}Missing to list</button>`;
 		return `
@@ -371,7 +371,7 @@
 					${inPlan ? shopBtn : ''}
 					${inPlan ? `<button class="btn" data-act="recipe-plan" data-id="${r.id}">${icon('calendar')}Plan it</button>` : ''}
 					${C.recipeRequests ? `<button class="btn ${q && q.mine ? 'on' : ''}" data-act="recipe-request" data-id="${r.id}" aria-pressed="${q && q.mine ? 'true' : 'false'}"
-						title="${q && q.mine ? 'Take back your request' : 'Ask for it to be made; it stays until it\'s marked done on the meal plan'}">${icon(q && q.mine ? 'thumbUp' : 'thumbUpLine')}${q && q.mine ? 'Requested' : 'Request it'}</button>` : ''}
+						title="${q && q.mine ? 'Take back your request' : 'Ask for it to be made; it stays until it\'s marked done on the meal plan'}">${icon(q && q.mine ? 'thumbUp' : 'thumbUpLine')}${q && q.mine ? 'Requested' : 'Request'}</button>` : ''}
 					${C.recipeShare ? `<button class="btn ${shareOf(r.id) ? 'on' : ''}" data-act="recipe-share" data-id="${r.id}"
 						title="${shareOf(r.id) ? 'Shared: anyone with the link can see it. Copy the link, or stop sharing' : 'A link anyone can open, without signing in, to see the recipe and cook it'}">${icon('link')}${shareOf(r.id) ? 'Shared' : 'Share'}</button>` : ''}
 					${inPlan ? '' : shopBtn}
@@ -439,7 +439,6 @@
 		}
 		const link = shareLink(s);
 		if (link && await copyText(link)) toast('Link copied. Anyone with it can see the recipe.');
-		const canShare = !!(link && navigator.share);
 		const what = await dialog(`
 			<div class="dlg-icon">${icon('link')}</div>
 			<h3>${esc(r.name)} is shared</h3>
@@ -448,7 +447,6 @@
 				: `<p class="faint">Set Basil Server's public address (on its admin page, under Public address) to get a link others can open. The recipe's page is at ${esc(s.path)} on the server.</p>`}
 			<div class="dlg-btns">
 				<button class="btn danger" data-dlg="stop">Stop sharing</button>
-				${canShare ? '<button class="btn" data-dlg="send">Send…</button>' : ''}
 				${link ? '<button class="btn primary" data-dlg="copy">Copy link</button>' : '<button class="btn primary" data-dlg="cancel">Done</button>'}
 			</div>`, (box) =>
 		{
@@ -460,7 +458,6 @@
 			if (await copyText(link)) toast('Link copied');
 			else toast(`Copy the link: ${link}`, { error: true });
 		}
-		else if (what === 'send') navigator.share({ title: r.name, text: `${r.name}, from Basil`, url: link }).catch(() => {});
 		else if (what === 'stop') await stopSharing(id);
 	}
 
