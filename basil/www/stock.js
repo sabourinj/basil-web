@@ -818,10 +818,10 @@
 	// Active: no list shows an inactive product, so there'd be no way back to switch it on. Delete instead.
 	const MORE_SWITCHES = [
 		['treat_opened_as_out_of_stock', 'Opened counts as used up', 'For the low alert, an opened one doesn’t count'],
-		['cumulate_min_stock_amount_with_sub_products', 'Sub-products count toward the low alert', 'For a parent product'],
+		['cumulate_min_stock_amount_with_sub_products', 'Sub-products count toward the low alert', 'For a generic product'],
 		['not_check_stock_fulfillment_for_recipes', 'Don’t check stock for recipes', 'Recipes treat it as always there, like salt'],
 		['disable_open', 'Can’t be opened', 'Hides Open for it'],
-		['no_own_stock', 'No stock of its own', 'A parent that only gathers its sub-products'],
+		['no_own_stock', 'No stock of its own', 'A generic product that only gathers its sub-products'],
 		['hide_on_stock_overview', 'Hide on Stock', 'Left out of the stock overview'],
 		// Basil Server's own column (product_fields); grocy keeps it in a custom field
 		['bulk', 'Bulk', 'Shows on Basil Bulk’s touch panel']
@@ -860,6 +860,16 @@
 	// What the folded Due dates section says it holds: "Best before, 7 days"
 	const dueSummary = (st) => `${st.due_type === 2 ? 'Expires' : 'Best before'}${st.days === -1 ? ', never due' : st.days > 0 ? `, ${nf.format(st.days)} ${st.days === 1 ? 'day' : 'days'}` : ''}`;
 
+	// The generic product this one is a kind of ("Tortilla Chips" for "Café Style Tortilla Chips"): grocy's parent
+	// product. Beside Product group, since both say what kind of thing it is (sabourinj/Basil#52). Saved with
+	// More settings' fields (data-x), sent only when changed.
+	function genericPick(p)
+	{
+		if (!('parent_product_id' in p)) return '';
+		const generics = S.data.products.filter((x) => x.id != p.id && !x.parent_product_id).sort(byName);
+		return `<div class="field"><label>Generic product</label><select data-x="parent_product_id" data-kind="id"><option value="">None</option>${generics.map((r) => `<option value="${r.id}" ${r.id == p.parent_product_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+	}
+
 	function moreFields(p)
 	{
 		const has = (k) => k in p;
@@ -867,7 +877,6 @@
 		const pick = (k, label, rows, none) => (has(k) ? `<div class="field"><label>${label}</label><select data-x="${k}" data-kind="id"><option value="">${none}</option>${rows.map((r) => `<option value="${r.id}" ${r.id == p[k] ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>` : '');
 		const num = (k, label) => (has(k) ? `<div class="field"><label>${label}</label><input type="number" min="0" step="any" inputmode="decimal" data-x="${k}" data-kind="num" value="${p[k] == null ? '' : esc(p[k])}"></div>` : '');
 		const sw = ([k, label, help]) => (has(k) ? `<label class="switch"><input type="checkbox" data-x="${k}" data-kind="bool" ${p[k] == 1 ? 'checked' : ''}><span>${label}<small>${help}</small></span></label>` : '');
-		const parents = S.data.products.filter((x) => x.id != p.id && !x.parent_product_id);
 		return `
 			<details class="more-fields">
 				<summary>${icon('chevD')}More settings</summary>
@@ -878,7 +887,6 @@
 				<button type="button" class="chip" data-act="edit-conv" data-product="${p.id}">${icon('plus')}Add conversion</button>
 				${flag('STOCK_PRICE_TRACKING') && has('shopping_location_id') ? `<label class="dlg-label">Where</label>
 				<div class="field-grid">${pick('shopping_location_id', 'Usual store', S.data.stores, 'None')}</div>` : ''}
-				${pick('parent_product_id', 'Parent product', parents, 'None')}
 				<label class="dlg-label">Amounts</label>
 				<div class="field-grid">${num('quick_consume_amount', 'Quick use amount')}${num('quick_open_amount', 'Quick open amount')}${num('calories', 'Calories per unit')}</div>
 				${has('enable_tare_weight_handling') ? `${sw(['enable_tare_weight_handling', 'Weigh it in its container', 'Amounts are the scale reading, less the container’s weight'])}
@@ -1043,6 +1051,7 @@
 				${foldPick('location_id', 'Default location', locName(st.location_id), locChips(st.location_id))}
 				${useFirst(p, st)}
 				${foldPick('product_group_id', 'Product group', grpName(st.product_group_id), `${S.data.groups.map((g) => `<button type="button" class="chip ${String(g.id) === st.product_group_id ? 'on' : ''}" data-v="${g.id}">${esc(g.name)}</button>`).join('')}<button type="button" class="chip ${st.product_group_id ? '' : 'on'}" data-v="">Ungrouped</button>`)}
+				${genericPick(p)}
 				<label class="dlg-label">Low alert at</label>
 				<div class="stepper small"><div class="what"><div class="big" data-out="min">${nf.format(st.min)}</div><div class="muted">${esc(B.quName(p.qu_id_stock, 2))}</div></div>
 					<button type="button" class="round" data-step="-1">${icon('minus')}</button><button type="button" class="round" data-step="1">${icon('plus')}</button></div>
