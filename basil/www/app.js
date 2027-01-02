@@ -1772,8 +1772,31 @@
 		// in, and a layout read in between finds the page short and scrolls it to the top. Changing
 		// screens still starts at the top: route() scrolls there after this
 		const y = window.scrollY;
+		const typing = typingIn(v);
 		(B.views[r] || (pageOf(r) || {}).view || B.views.more)(v);
 		if (window.scrollY !== y) window.scrollTo(0, y);
+		if (typing) keepTyping(v, typing);
+	}
+
+	// A redraw keeps the box you're typing in (sabourinj/Basil#67): a refresh in the background (another
+	// device changing stock, coming back to the tab, a loader finishing) draws the view anew, which
+	// replaced the search box mid-word and dropped the focus. The new box with the same id gets back the
+	// focus, what was typed (a debounced box may not have saved its last keys yet) and the caret
+	function typingIn(v)
+	{
+		const a = document.activeElement;
+		if (!a || !a.id || !v.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return null;
+		let start = null, end = null, dir;
+		try { start = a.selectionStart; end = a.selectionEnd; dir = a.selectionDirection; } catch (e) { /* a number field */ }
+		return { id: a.id, value: a.value, start, end, dir };
+	}
+	function keepTyping(v, t)
+	{
+		const n = document.getElementById(t.id);
+		if (!n || n === document.activeElement || !v.contains(n) || !/^(INPUT|TEXTAREA)$/.test(n.tagName)) return;
+		if (n.value !== t.value) n.value = t.value;
+		n.focus({ preventScroll: true });
+		try { if (t.start != null) n.setSelectionRange(t.start, t.end, t.dir); } catch (e) { /* a number field */ }
 	}
 
 	// ---------------------------------------------------------------- sheet & toast
