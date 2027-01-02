@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.4
 
 - **Shop's heading switches lists** ([#88](https://github.com/sabourinj/Basil/issues/88)). The heading is still the list's own name; with more than one list it now has a small arrow, and tapping it opens your lists to switch to. The separate list picker on the right is gone. With one list, the heading is plain text.
 - **Importing a recipe says you can leave while Gemini reads it** ([#84](https://github.com/sabourinj/Basil/issues/84)), as meal ideas do: "This takes a while. You can look around Basil meanwhile; Recipes sparkles when it's ready." If you went elsewhere, Recipes (and More, when Recipes is on it) sparkles, the toast has Open, and the recipe opens when you come to Recipes. When it finishes it no longer closes whatever sheet you had open then (an Edit product in progress lost its changes); it closes only its own.
