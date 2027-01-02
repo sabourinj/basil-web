@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The header's buttons are in Android's order.** The offline pill comes first, right after the title, so the buttons don't shift when it appears. Then each screen's own buttons, with the ones two screens share nearest Refresh and Settings: on Scan, Move, New product, then Add leftovers; on Plan, Recipes, then Save leftovers.
+- **Tap to Scan has a solid border**, as on Android, instead of a dashed one.
+
 ## 0.7.1
 
 - **Typing in a search box isn't interrupted by a refresh** ([#67](https://github.com/sabourinj/Basil/issues/67)). When the screen redrew in the background (another device changing stock, coming back to the tab), Stock's search box lost focus mid-word and the keys went nowhere. A redraw now keeps the box you're typing in focused, with what you typed and the caret where it was, on Stock, Recipes and every other screen.

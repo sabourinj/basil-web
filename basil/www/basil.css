@@ -1845,7 +1845,8 @@ button.card:active {
 }
 
 .scan-hero {
-	border: 2px dashed var(--border);
+	/* Solid, as Android's camera card */
+	border: 1px solid var(--border-strong);
 	border-radius: 28px;
 	padding: 40px 20px;
 	text-align: center;

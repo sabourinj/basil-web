@@ -561,7 +561,7 @@
 		const yesterday = onToday ? entriesOn(iso(addDays(today(), -1))).filter((m) => m.done != 1 && !m.basil_school && entryInfo(m)) : [];
 		const leftoversBtn = canSave ? `<button class="icon-btn" data-act="leftovers" title="Save leftovers">${icon('takeout')}</button>` : '';
 		v.innerHTML = `
-			${topbar('Plan', leftoversBtn + (B.pageOf('recipes') ? `<a class="icon-btn" href="#/recipes" title="Recipes">${icon('book')}</a>` : '') + (links() ? `<a class="icon-btn" href="${U('/mealplan')}" title="Edit the meal plan in Grocy">${icon('external')}</a>` : ''))}
+			${topbar('Plan', (B.pageOf('recipes') ? `<a class="icon-btn" href="#/recipes" title="Recipes">${icon('book')}</a>` : '') + (links() ? `<a class="icon-btn" href="${U('/mealplan')}" title="Edit the meal plan in Grocy">${icon('external')}</a>` : '') + leftoversBtn)}
 			<div class="week-nav" id="week-nav">
 				<button class="icon-btn" data-act="week" data-id="-1" title="Previous ${nDays}">${icon('chevL')}</button>
 				<button class="label" data-act="week-today" ${off ? '' : 'disabled'}><b>${esc(titleText)}</b><span>${esc(range)}${off ? ' · tap for today' : ''}</span></button>
