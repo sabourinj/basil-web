@@ -207,6 +207,8 @@
 		if (r.mode === 'purchase' && r.stock > 0 && !r.undone && !r.transfer)
 		{
 			if (r.stockId) acts.push(`<button class="pill" data-act="r-qty">${icon('plus', 'tiny')}×${nf.format(r.amount)}</button>`);
+			// The date read from a GS1 code: shown, and a tap corrects it
+			if (r.dueFromCode && r.due && r.stockId) acts.push(`<button class="pill" data-act="r-due" title="Read from the code. Tap to change it">${icon('calendar', 'tiny')}Due ${esc(fmtDay(parseDay(r.due), { month: 'short', day: 'numeric', year: 'numeric' }))}</button>`);
 			if (labels()) acts.push(`<button class="pill ${r.printing ? 'pulse' : ''}" data-act="r-print">${icon('printer', 'tiny')}Print</button>`);
 			acts.push(`<button class="pill ${r.opened ? 'done' : ''}" data-act="r-open" ${r.opened ? 'disabled' : ''}>${icon(r.opened ? 'check' : 'open', 'tiny')}Open</button>`);
 			if (r.code && !/^grcy:/i.test(r.code)) acts.push(`<button class="pill" data-act="r-link">${icon('addLink', 'tiny')}Link</button>`);
@@ -335,7 +337,7 @@
 		code = String(code || '').trim();
 		if (!code) return;
 		// A GS1 QR (Digital Link) or Data Matrix code (gs1.js): looked up by the GTIN inside, on grocy too, and
-		// its date offered when the purchase asks for one. Any other web address is still refused below.
+		// the date it carries booked with the purchase. Any other web address is still refused below.
 		const gs1 = window.BasilGs1 ? window.BasilGs1.parse(code) : null;
 		if (gs1) { code = gs1.gtin; opts = Object.assign({}, opts, { gs1 }); }
 		if (S.ui.prompting)
@@ -520,12 +522,17 @@
 		const strategy = B.groupStrategy(group);
 		const days = shelfLife(p, dl);
 		let due = null;
-		if (strategy === 'user_entry')
+		if (r.scannedDue)
+		{
+			// A GS1 code's own date (expiry, else best before, else sell by) is booked as it is, with no prompt
+			// (nor #45's read-or-type choice): the result shows it, and tapping it changes it
+			due = r.scannedDue;
+			r.dueFromCode = true;
+		}
+		else if (strategy === 'user_entry')
 		{
 			buzz([0, 150, 100, 150]);
-			// A GS1 code's own date starts the prompt, for one tap to confirm.
-			// (#45's AI-or-type choice comes before this prompt: a scanned date skips that choice.)
-			due = await prompt(() => dateDialog({ title: 'Set Expiration', body: p.name, start: r.scannedDue || iso(addDays(today(), Math.max(0, days))) }));
+			due = await prompt(() => dateDialog({ title: 'Set Expiration', body: p.name, start: iso(addDays(today(), Math.max(0, days))) }));
 			if (!due) { S.ui.result = null; return paintResult(); }
 		}
 		else if (strategy !== 'not_required' && strategy !== '')
@@ -689,6 +696,29 @@
 			toast(/undone/i.test(e.message) ? 'Already undone' : e.message, { error: true });
 		}
 		paintResult();
+	}
+
+	// Corrects the due date a GS1 code gave the purchase
+	async function changeDue()
+	{
+		const r = S.ui.result;
+		if (!r || !r.stockId) return;
+		const due = await prompt(() => dateDialog({ title: 'Set Expiration', body: r.p.name, start: r.due }));
+		if (!due || due === r.due) return;
+		try
+		{
+			const ents = await get(`/stock/products/${r.p.id}/entries`);
+			const e = ents.find((x) => x.stock_id === r.stockId);
+			if (!e) return toast("That stock entry is gone, so its date can't change.", { error: true });
+			laterBooking(r, await putEntry(e, { best_before_date: due }));
+			r.due = due;
+			paintResult();
+			loadStock().then(() => renderNav()).catch(() => {});
+		}
+		catch (e)
+		{
+			toast(e.message, { error: true });
+		}
 	}
 
 	async function changeQty()
@@ -1628,6 +1658,7 @@
 		'cam-start': () => startLiveCam(),
 		'result-close': () => { if (S.ui.link) cancelLink(); else { S.ui.result = null; paintResult(); } },
 		'r-qty': () => changeQty(),
+		'r-due': () => changeDue(),
 		'r-used': () => changeUsed(),
 		'r-print': () => S.ui.result && printPurchase(S.ui.result),
 		'r-open': () => openAfterPurchase(),

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Scans GS1 QR and Data Matrix codes** ([#46](https://github.com/sabourinj/Basil/issues/46)). Packages are gaining GS1 Digital Link QR codes and GS1 Data Matrix codes beside their UPCs. Basil reads the product's GTIN inside one (on the brand's own web address too) and looks it up like the UPC, so it works on grocy and offline as well. When the code carries an expiry, best before or sell by date and the purchase asks for one, Set Expiration starts on that date, for one tap to confirm. A code saved as a product's barcode is saved as its GTIN. Other web addresses, such as a marketing QR code, are still refused, never opened. The reader is `gs1.js`, tested against the hub's shared cases.
+- **Scans GS1 QR and Data Matrix codes** ([#46](https://github.com/sabourinj/Basil/issues/46)). Packages are gaining GS1 Digital Link QR codes and GS1 Data Matrix codes beside their UPCs. Basil reads the product's GTIN inside one (on the brand's own web address too) and looks it up like the UPC, so it works on grocy and offline as well. When the code carries an expiry, best before or sell by date, the purchase is booked with that date without asking, and the result shows it ("Due Dec 31, 2027"): tap it to change a date read wrong. Set Expiration is asked only when the code has no date and the product's group needs one, as before. A code saved as a product's barcode is saved as its GTIN. Other web addresses, such as a marketing QR code, are still refused, never opened. The reader is `gs1.js`, tested against the hub's shared cases.
 
 ## 0.6.0
 
