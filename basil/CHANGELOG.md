@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2
 
 - **The header's buttons are in Android's order.** The offline pill comes first, right after the title, so the buttons don't shift when it appears. Then each screen's own buttons, with the ones two screens share nearest Refresh and Settings: on Scan, Move, New product, then Add leftovers; on Plan, Recipes, then Save leftovers.
 - **Tap to Scan has a solid border**, as on Android, instead of a dashed one.
