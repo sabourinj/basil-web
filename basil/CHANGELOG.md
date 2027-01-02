@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Parent product is now Generic product** ([#52](https://github.com/sabourinj/Basil/issues/52)), and Edit product shows it right under Product group instead of inside More settings: both say what kind of thing a product is.
+- **A change shows at once after opening Basil** ([#47](https://github.com/sabourinj/Basil/issues/47)). For half a minute after Basil opened, reading something again right after changing it could give the answer from before the change (a recipe just planned wasn't on the plan yet). A change now outdates what was read before it.
+- **Dashboards shows what was shared with Open Food Facts** ([#54](https://github.com/sabourinj/Basil/issues/54)). Stock's figures gain "Shared with Open Food Facts" when Basil Server has an account; it comes from the server, so this is only the demo's copy.
+- **Share with Open Food Facts from To review** ([#31](https://github.com/sabourinj/Basil/issues/31)). When Basil Server has an Open Food Facts account, each product on Activity's To review has a Share button: it shows what Open Food Facts already has for the barcode, asks only for what it lacks (name, brand, quantity, and photos, the front one required), and adds that without changing anything Open Food Facts has. Not this one hides it. Needs a Basil Server with the off_contribute feature.
+- **Attributions credit the sources your server uses.** Settings › About › Attributions now lists, after Basil's own credits, the outside sources whose data Basil keeps: Open Food Facts and the other barcode catalogs that are on, the databases your custom lists look codes up in, Gemini, and school menu services. Only the ones in use are listed. Needs Basil Server with the `attributions` feature.
+
 ## 0.5.136
 
 - **A purchase ticks its shopping list item** ([#40](https://github.com/sabourinj/Basil/issues/40)). Basil Server 0.8.52 lowers or ticks the list item a purchase covers, and undoing the purchase puts it back; the shopping list is read again after a purchase or an undo. On a grocy server the list stays as it was.
