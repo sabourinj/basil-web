@@ -1238,8 +1238,10 @@
 	}
 
 	// "This removes the product and all its stock. It also comes out of 2 recipes (Chili, Tacos), ..."
-	function deleteWarning(i)
+	// With i.stock (what's in stock, read just before: Activity's To review), it starts "Milk has 2 gallons in stock."
+	function deleteWarning(i, name)
 	{
+		const has = i.stock ? `${name || 'It'} has ${i.stock} in stock. ` : '';
 		const s = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 		const names = i.recipes.slice(0, 3).join(', ') + (i.recipes.length > 3 ? ` and ${i.recipes.length - 3} more` : '');
 		const parts = [
@@ -1249,7 +1251,7 @@
 			i.shopping && 'comes off the shopping list'
 		].filter(Boolean);
 		const also = parts.length ? ` It also ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.` : '';
-		return `This removes the product and all its stock.${also} It can't be undone.`;
+		return `${has}This removes the product and all its stock.${also} It can't be undone.`;
 	}
 
 	async function deleteProduct(id)
@@ -1389,7 +1391,7 @@
 		}
 	});
 
-	Object.assign(B, { renderStock, renderStockDynamic, openProduct, reopenProductIfOpen, stockAction, undoTransaction, showCode, findByBarcode,
+	Object.assign(B, { deleteImpact, deleteWarning, renderStock, renderStockDynamic, openProduct, reopenProductIfOpen, stockAction, undoTransaction, showCode, findByBarcode,
 		rankProducts, mark, htmlToText, textToHtml, openEdit, batchesOf, scoped, sortRows, rowLocs, labelChoices, tryLadder, dueFor, isFreezer, locIcon,
 		foldPick, foldTo, locChips });
 })(window.Basil);

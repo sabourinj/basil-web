@@ -223,6 +223,8 @@
 	function recentProducts()
 	{
 		const rows = [...review.entries()].map(([id, r]) => [products.find((p) => p.id === id), r]).filter(([p]) => p && !+p.no_own_stock)
+			// Produce from the produce picker (a PLU barcode) never waits, as on Basil Server
+			.filter(([p]) => !product_barcodes.some((b) => b.product_id == p.id && /^(\d{4}|9\d{4})$/.test(b.barcode)))
 			.sort((a, b) => a[1].hours - b[1].hours);
 		return rows.map(([p, r]) => ({ id: p.id, name: p.name, brand: p.brand || null, product_group_id: p.product_group_id, location_id: p.location_id,
 			picture_file_name: p.picture_file_name, active: p.active == 1, created: stamp(ago(r.hours)), created_by: r.by,

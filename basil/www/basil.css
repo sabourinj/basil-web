@@ -7115,19 +7115,19 @@ select.chip.dash-board,
 }
 
 .recent-table td.acts {
-	width: 52px;
+	width: 96px;
 	text-align: right;
 	padding-right: 8px;
+	white-space: nowrap;
 }
 
 .recent-table .icon-btn.save {
 	color: var(--accent);
 }
 
-/* Share with Open Food Facts beside Save */
+/* Delete, Share with Open Food Facts and Save */
 .recent-table.off td.acts {
-	width: 96px;
-	white-space: nowrap;
+	width: 140px;
 }
 
 /* Share with Open Food Facts: the package's photos, as tiles to tap */
