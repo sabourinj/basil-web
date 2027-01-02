@@ -1003,6 +1003,17 @@
 				if (texts.length) textIngredients.set(String(recipe.id), texts);
 				return { created_object_id: recipe.id, ingredients: made };
 			}
+			// Basil Server's picture from a PDF page's embedded photo, roughly: pages from 0 up to 3 have one, later
+			// ones none (the mock can't read the PDF, which a raw call doesn't pass it anyway)
+			if ((m = path.match(/^\/basil\/recipes\/(\d+)\/picture-from-pdf$/)))
+			{
+				const recipe = recipes.find((r) => r.id == m[1]);
+				if (!recipe) throw err(404, 'Recipe does not exist');
+				const page = parseInt(new URLSearchParams(qs || '').get('page') || '0', 10);
+				if (!(page >= 0 && page <= 3)) throw err(404, 'No photo was found on that page of the PDF');
+				recipe.picture_file_name = `pdf-${recipe.id}-${page}.jpg`;
+				return { picture_file_name: recipe.picture_file_name };
+			}
 			if ((m = path.match(/^\/basil\/off\/products\/(\d+)$/))) return offSend(m[1], body);
 			if ((m = path.match(/^\/basil\/off\/products\/(\d+)\/decline$/)))
 			{
