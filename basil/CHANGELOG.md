@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **A recipe imported from a PDF gets the dish's photo too** ([#76](https://github.com/sabourinj/Basil/issues/76)). When Gemini sees a photo of the finished dish on a page of the PDF, Basil Server takes the photo embedded in that page as the recipe's picture. If the page has none, the recipe just has no picture.
+- **A recipe imported from a PDF gets the dish's photo too** ([#76](https://github.com/sabourinj/Basil/issues/76)). When Gemini sees a photo of the finished dish in the PDF, Basil Server takes the largest photo embedded in it (a recipe card's dish photo is its biggest) as the recipe's picture. If it has none, the recipe just has no picture.
 
 ## 0.8.0
 

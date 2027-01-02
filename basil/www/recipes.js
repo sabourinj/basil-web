@@ -802,11 +802,12 @@
 
 	const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
 
-	// A PDF page's dish photo as the recipe's picture: Basil Server takes the largest photo embedded in that page
-	// (page from 0), and answers 404 when it has none
-	async function pdfPicture(id, file, page)
+	// A PDF's dish photo as the recipe's picture: Basil Server takes the largest photo embedded in it (a recipe card's
+	// dish photo is its biggest), and answers 404 when it has none. No page is sent: Gemini's photo.page counts
+	// attachments, not the PDF's pages
+	async function pdfPicture(id, file)
 	{
-		const res = await raw('POST', `/basil/recipes/${id}/picture-from-pdf?page=${page}`, file, 'application/pdf');
+		const res = await raw('POST', `/basil/recipes/${id}/picture-from-pdf`, file, 'application/pdf');
 		const name = res && res.picture_file_name;
 		if (!name) return;
 		const r = recipeOf(id);
@@ -874,7 +875,7 @@
 			// From a PDF, Basil Server takes the photo embedded in that page
 			else if (file && isPdf(file) && C.recipePdfPicture)
 			{
-				try { await pdfPicture(id, file, photo.page); }
+				try { await pdfPicture(id, file); }
 				catch (e) { /* the recipe is saved; it just has no picture */ }
 			}
 			await Promise.all([loadRecipes(), made.some((g) => g.created) ? B.loadStock().catch(() => {}) : null]);
