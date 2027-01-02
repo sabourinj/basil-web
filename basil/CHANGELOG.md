@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.3
 
-- **Share with Open Food Facts starts from the product's picture.** When the product already has a picture in Basil, big enough for Open Food Facts (at least 640×160 pixels), it fills the Front photo, with a note to retake it if you didn't take it yourself. Tap it to take a new one.
+- **Share with Open Food Facts starts from the product's picture** ([#86](https://github.com/sabourinj/Basil/issues/86)). When the product already has a picture in Basil, big enough for Open Food Facts (at least 640×160 pixels), it fills the Front photo, with a note to retake it if you didn't take it yourself. Tap it to take a new one.
 
 ## 0.8.2
 
