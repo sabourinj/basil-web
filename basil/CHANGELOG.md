@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Activity's To review leaves out produce, and each row can be deleted** ([#81](https://github.com/sabourinj/Basil/issues/81)). Produce from the produce picker, picked by name or by the PLU code on its sticker, already has a clean name and its PLU as a barcode, so it no longer waits to be looked over (Basil Server leaves it out). A row's new Delete button deletes the product, after Edit product's warning; if some is in stock, the warning starts with it, as in "Milk has 2 gallons in stock."
+
 ## 0.8.1
 
 - **A recipe imported from a PDF gets the dish's photo too** ([#76](https://github.com/sabourinj/Basil/issues/76)). When Gemini sees a photo of the finished dish in the PDF, Basil Server takes the largest photo embedded in it (a recipe card's dish photo is its biggest) as the recipe's picture. If it has none, the recipe just has no picture.

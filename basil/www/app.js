@@ -162,7 +162,7 @@
 		'set-list': L_MANAGE, 'set-section': M_MANAGE, 'set-section-move': M_MANAGE,
 		// Recently added is for whoever sets up Stock (recent.js)
 		'recent-pick': S_MANAGE, 'recent-pick-all': S_MANAGE, 'recent-dismiss': S_MANAGE, 'act-review': S_MANAGE,
-		'recent-photo': S_MANAGE, 'recent-row-ok': S_MANAGE, 'recent-save-edits': S_MANAGE,
+		'recent-photo': S_MANAGE, 'recent-delete': S_MANAGE, 'recent-row-ok': S_MANAGE, 'recent-save-edits': S_MANAGE,
 		// Custom entities: rows are Edit, fields and the entity itself Manage, a new entity an admin's
 		'item-edit': (el) => (el.dataset.id ? null : [entityModule(el), 'edit']),
 		'item-save': (el) => ownOr(el, [entityModule(el), 'edit']),

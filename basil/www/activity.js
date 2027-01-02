@@ -11,7 +11,9 @@
  * To review, for anyone with Manage on Stock: the new products no one has looked over yet (feature
  * "product_review"), as a table whose cells are edited in place. Saving a row's fix takes it off, as Dismiss
  * does for the ticked ones (or all of them, after asking), for everyone, in every app. A phone stacks each
- * row's cells. The count beside Activity in the menu is how many are waiting.
+ * row's cells. The count beside Activity in the menu is how many are waiting. Produce from the produce picker
+ * never waits (the server leaves out a product with a PLU barcode). A row's Delete deletes the product, after
+ * Edit product's warning, which starts with what's in stock, read just then ("Milk has 2 gallons in stock.").
  * A row's Share with Open Food Facts (feature "off_contribute": the server has an Open Food Facts account) asks
  * the server what OFF has for the product's barcode, then takes what the package says: the fields OFF lacks,
  * a front photo taken now (required), and photos of the ingredients and nutrition table if OFF lacks them. The
@@ -22,7 +24,7 @@
 (function (B)
 {
 	'use strict';
-	const { C, S, get, post, put, esc, icon, thumb, topbar, renderView, renderNav, toast, actions, confirmDialog, setPref } = B;
+	const { C, S, get, post, put, del, esc, icon, thumb, topbar, renderView, renderNav, toast, actions, confirmDialog, setPref } = B;
 
 	// To review: the server has it (Basil Server 0.8.30), and this user may set up Stock
 	const reviews = () => !!C.productReview && B.can('stock', 'manage');
@@ -623,7 +625,8 @@
 	const offButton = (it) => (offOn() && hasBarcode(it) && !offDeclined.has(it.id)
 		? `<button type="button" class="icon-btn" data-act="recent-off" data-id="${it.id}" title="Share with Open Food Facts" aria-label="Share ${esc(it.name)} with Open Food Facts">${icon('cloudUpload')}</button>`
 		: '');
-	const rowButton = (it) => offButton(it) + (edited(it)
+	const rowButton = (it) => `<button type="button" class="icon-btn danger" data-act="recent-delete" data-id="${it.id}" title="Delete product" aria-label="Delete ${esc(it.name)}">${icon('trash')}</button>`
+		+ offButton(it) + (edited(it)
 		? `<button type="button" class="icon-btn save" data-act="recent-row-ok" data-id="${it.id}" title="Save" aria-label="Save ${esc(it.name)}">${icon('check')}</button>`
 		: '');
 
@@ -654,7 +657,7 @@
 				<table class="recent-table ${offOn() ? 'off' : ''}">
 					<thead><tr>
 						<th class="pick"><button type="button" class="check ${all ? 'on' : ''}" data-act="recent-pick-all" aria-label="${all ? 'Select none' : 'Select all'}" aria-pressed="${all}">${icon('check')}</button></th>
-						<th class="name">Name</th><th>Brand</th><th>Product group</th><th>Default location</th><th>Added</th><th>By</th><th class="acts"><span class="sr-only">Save</span></th>
+						<th class="name">Name</th><th>Brand</th><th>Product group</th><th>Default location</th><th>Added</th><th>By</th><th class="acts"><span class="sr-only">Actions</span></th>
 					</tr></thead>
 					<tbody>${items.map(tableRow).join('')}</tbody>
 				</table>
@@ -796,6 +799,37 @@
 		return [fixed && `Saved ${fixed}`, ok.length - fixed && `Dismissed ${ok.length - fixed}`].filter(Boolean).join(' · ');
 	}
 
+	// Deletes a row's product, after Edit product's warning, which starts with what's in stock (read now:
+	// someone may have added some since it was made). As on Android and iOS
+	async function deleteRow(id)
+	{
+		const it = find(id);
+		if (!it) return;
+		const [impact, st] = await Promise.all([B.deleteImpact(it.id), get(`/stock/products/${it.id}`).catch(() => null)]);
+		const amount = st ? parseFloat(st.stock_amount) || 0 : 0;
+		if (amount > 0) impact.stock = B.amountText(amount, (st.quantity_unit_stock || {}).id || (st.product || {}).qu_id_stock);
+		if (!await confirmDialog({ icon: 'trash', danger: true, title: `Delete ${it.name}?`, ok: 'Delete', body: B.deleteWarning(impact, it.name) })) return;
+		try
+		{
+			await del(`/objects/products/${it.id}`);
+		}
+		catch (e)
+		{
+			return toast(e.message, { error: true });
+		}
+		const d = drafts.get(it.id);
+		if (d && d.preview) URL.revokeObjectURL(d.preview);
+		drafts.delete(it.id);
+		picked.delete(it.id);
+		S.data.recent = (S.data.recent || []).filter((i) => i.id !== it.id);
+		S.data.recentCount = Math.max(0, S.data.recentCount - 1);
+		toast(`Deleted ${it.name}`);
+		renderView();
+		renderNav();
+		// Stock and the rest lose it without waiting for the next sync
+		if (B.loadStock) B.loadStock().then(() => renderNav()).catch(() => {});
+	}
+
 	// A new picture for a row
 	async function pickPhoto(id)
 	{
@@ -901,6 +935,7 @@
 			if (ok) commit(ids);
 		},
 		'recent-photo': (el) => pickPhoto(el.dataset.id),
+		'recent-delete': (el) => deleteRow(el.dataset.id),
 		'recent-off': (el) => shareOff(el.dataset.id)
 	});
 
