@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A recipe's Request it is now just Request**, as on Android and iOS.
+- **The recipe share window has no Send… button.** Copy link is there, and the link is copied when the window opens.
+
 ## 0.7.2
 
 - **The header's buttons are in Android's order.** The offline pill comes first, right after the title, so the buttons don't shift when it appears. Then each screen's own buttons, with the ones two screens share nearest Refresh and Settings: on Scan, Move, New product, then Add leftovers; on Plan, Recipes, then Save leftovers.
