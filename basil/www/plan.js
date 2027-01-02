@@ -533,9 +533,9 @@
 				if (earlier.length) nowCol += `<h2 class="plan-h">Earlier today</h2><div class="card pday lines">${earlier.map((x) => group(day0, x, mineIn(es0, x))).join('')}</div>`;
 			}
 
-			// Leftovers still good, as picture cards, for the next open meal; ideas for the one after.
-			// The two go together, leftovers first, under whichever column is shorter (placeExtras).
-			let extra = '';
+			// Leftovers still good, for the next open meal, and ideas for the one after, as one card: a row of picture
+			// tiles, the leftovers first, then Gemini's ask and the recipes stock covers. It goes under whichever
+			// column is shorter (placeExtras).
 			const slots = openMeals(2);
 			// Leftovers already planned: notes from today on, as a leftover is planned (addPlanNote). Not recipes or
 			// products: a leftover is named after the meal it came from, so tonight's dinner would hide its own.
@@ -543,16 +543,12 @@
 			const planned = new Set(notes.map((m) => (entryInfo(m) || {}).title).filter(Boolean).map((t) => t.toLowerCase()));
 			const linked = new Set(notes.map((m) => String(m.product_id || '')).filter(Boolean));
 			const leftovers = leftoversFor(slots.length ? slots[0].day : day0).filter((x) => !planned.has(x.p.name.toLowerCase()) && !linked.has(String(x.p.id)));
-			if (leftovers.length)
-			{
-				const slot = slots[0];
-				extra += `<h2 class="plan-h">Leftovers to eat${slot ? `<small>for ${esc(periodLabel(slotKey(slot)))}</small>` : ''}</h2>
-					<div class="shelf">${leftovers.map((r) => `<div class="lo">${thumb(r.p, 320, 'lo-pic')}<div class="lb"><b>${esc(r.p.name)}</b><small>${esc(goodText(r))}</small>
-						<button class="btn" data-act="lo-plan" data-id="${r.p.id}" data-day="${slot ? slot.day : day0}" data-section="${slot && slot.section ? slot.section.id : ''}">${icon('calendar')}Plan</button></div></div>`).join('')}
-						${canSave ? `<button class="lo save" data-act="leftovers">${icon('takeout')}Save leftovers</button>` : ''}</div>`;
-			}
+			const loSlot = slots[0];
+			const loTiles = leftovers.map((r) => `<div class="lo left">${thumb(r.p, 320, 'lo-pic')}<span class="lo-tag">${icon('takeout')}Leftover</span><div class="lb"><b>${esc(r.p.name)}</b><small>${esc(goodText(r))}</small>
+				<button class="btn" data-act="lo-plan" data-id="${r.p.id}" data-day="${loSlot ? loSlot.day : day0}" data-section="${loSlot && loSlot.section ? loSlot.section.id : ''}">${icon('calendar')}Plan</button></div></div>`).join('');
+			const loSub = leftovers.length ? `Leftovers first${loSlot ? `, for ${periodLabel(slotKey(loSlot)).toLowerCase()}` : ''}` : '';
 			const ideaSlot = leftovers.length ? slots[1] || slots[0] : slots[0];
-			if (ideaSlot) extra += ideasCard(ideaSlot);
+			const extra = ideaSlot ? ideasCard(ideaSlot, { lead: loTiles, sub: loSub }) : leftovers.length ? eatCard(loTiles, loSub) : '';
 			if (extra) nowCol += `<div class="now-extra">${extra}</div>`;
 		}
 
@@ -586,7 +582,7 @@
 		placeExtras();
 	}
 
-	// Leftovers to eat and What can I make? sit under whichever column is shorter when the two are
+	// What to eat (leftovers, then ideas) sits under whichever column is shorter when the two are
 	// side by side, and under today's meals when they're stacked, so a wall tablet scrolls less
 	let ideasObs = null;
 	function placeExtras()
@@ -656,12 +652,15 @@
 		return d <= 0 ? 'Good through today' : d === 1 ? 'Good through tomorrow' : 'Good until ' + fmtDay(parseDay(r.dueDate), { weekday: 'short', month: 'short', day: 'numeric' });
 	}
 
-	// The ideas card, from ideas.js (Gemini) when it's there; Grocy's own recipes otherwise
-	function ideasCard(slot)
+	// The ideas card, from ideas.js (Gemini) when it's there, led by the leftover tiles (o.lead, o.sub)
+	function ideasCard(slot, o)
 	{
-		if (B.ideasCard) return B.ideasCard(slot);
-		return '';
+		if (B.ideasCard) return B.ideasCard(slot, o);
+		return o && o.lead ? eatCard(o.lead, o.sub) : '';
 	}
+
+	// The card with only the leftovers in it: no open meal for ideas, or no ideas.js
+	const eatCard = (lead, sub) => `<div class="card ideas"><div class="card-head"><div><b>What to eat</b>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div></div><div class="shelf">${lead}</div></div>`;
 
 	// ---------------------------------------------------------------- change day or meal
 
