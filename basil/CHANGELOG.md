@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Share with Open Food Facts from To review** ([#31](https://github.com/sabourinj/Basil/issues/31)). When Basil Server has an Open Food Facts account, each product on Activity's To review has a Share button: it shows what Open Food Facts already has for the barcode, asks only for what it lacks (name, brand, quantity, and photos, the front one required), and adds that without changing anything Open Food Facts has. Not this one hides it. Needs a Basil Server with the off_contribute feature.
+
 ## 0.5.136
 
 - **A purchase ticks its shopping list item** ([#40](https://github.com/sabourinj/Basil/issues/40)). Basil Server 0.8.52 lowers or ticks the list item a purchase covers, and undoing the purchase puts it back; the shopping list is read again after a purchase or an undo. On a grocy server the list stays as it was.
