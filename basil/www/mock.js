@@ -139,6 +139,8 @@
 
 	// Chores and who does them
 	const users = [{ id: 1, username: 'demo', display_name: 'Demo' }, { id: 2, username: 'sam', display_name: 'Sam' }];
+	// Service accounts (a device or integration): Basil Server's /users leaves them out, Activity names them
+	const serviceUsers = [{ id: 3, username: 'kitchen-capture', display_name: 'Kitchen Capture' }];
 	// Basil Server's recipe requests: [recipe, user], each person once
 	let requests = [[1, 2]];
 	function recipeRequests()
@@ -246,7 +248,7 @@
 	}
 	function activityFeed(params)
 	{
-		const name = (id) => (users.find((u) => u.id == id) || {}).display_name || null;
+		const name = (id) => (users.concat(serviceUsers).find((u) => u.id == id) || {}).display_name || null;
 		const pname = (id) => (products.find((p) => p.id == id) || {}).name || 'a product';
 		const lname = (id) => (locations.find((l) => l.id == id) || {}).name || '';
 		const unit = (p, n) => { const q = quantity_units.find((u) => u.id == (p && p.qu_id_stock)); return q ? (n == 1 ? q.name : q.name_plural || q.name) : ''; };
@@ -274,6 +276,7 @@
 			`For ${new Date(m.day + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`, 1, 'Basil Web'));
 		userobjects.filter((o) => o.userentity_id == 1).forEach((o) => add('entity:1', 'userobjects:' + o.id, stamp(ago(o.id * 40)), 'Added an item', o.basil_code || '', 1, 'Basil Web', { object_id: o.id }));
 		add('admin', 'basil_devices:1', stamp(ago(60)), 'Paired Kitchen', 'Basil Capture', 1, 'Basil Web');
+		add('stock', 'stock_log:900', stamp(ago(5)), `Added ${pname(1)}`, '1 · Scanned', 3, 'Basil Capture · Kitchen', { product_id: 1 });
 		add('admin', 'sessions:4', stamp(ago(3)), 'Signed in', 'Chrome on Mac', 2, null);
 		// Meals the school menu sync added: no one, from "School menus"
 		[['Chicken Fingers', 1], ['Cheese Pizza / Pepperoni Pizza', 2]].forEach(([dish, n]) => add('meal_plan', 'meal_plan:' + (900 + n), stamp(ago(n * 6 + 1)), `Planned ${dish}`,
@@ -296,7 +299,7 @@
 		const limit = parseInt(params.get('limit'), 10) || 100;
 		const page = list.slice(0, limit);
 		const last = page[page.length - 1];
-		const people = users.map((u) => ({ id: u.id, name: name(u.id) })).filter((p) => p.name);
+		const people = users.concat(serviceUsers).map((u) => ({ id: u.id, name: name(u.id) })).filter((p) => p.name);
 		const devices = [...new Set(items.map((e) => e.via).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 		return { sources, items: page, next: list.length > limit && last ? `${last.at}|${last.id}` : null, waiting: recentProducts().length,
 			people, devices };
